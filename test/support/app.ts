@@ -42,8 +42,8 @@ export class TestIdp {
     );
   }
 
-  token(oid: string, over: { audience?: string; expiresIn?: string; issuer?: string } = {}): Promise<string> {
-    return new SignJWT({ oid })
+  token(oid: string, over: { audience?: string; expiresIn?: string; issuer?: string; claims?: Record<string, unknown> } = {}): Promise<string> {
+    return new SignJWT({ ...over.claims, oid })
       .setProtectedHeader({ alg: 'RS256', kid: 'k1' })
       .setIssuer(over.issuer ?? this.issuer)
       .setAudience(over.audience ?? this.audience)

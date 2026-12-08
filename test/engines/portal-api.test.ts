@@ -6,6 +6,7 @@ import { DelegationService } from '../../src/platform/delegation/delegation.serv
 import { ProfileService } from '../../src/platform/profile/profile.service';
 import { FieldTypeRegistry } from '../../src/platform/renderer/field-types';
 import { RendererService } from '../../src/platform/renderer/renderer.service';
+import { currentTx } from '../../src/platform/shared/database/request-context';
 import { BaseTaskService } from '../../src/platform/task/base-task.service';
 import { TaskTypeRegistry } from '../../src/platform/task/task-type-registry';
 import { closePools, createTenant, pool, type TenantFixture } from '../support/db';
@@ -98,7 +99,6 @@ describe('portal API', () => {
     it('app_rw cannot update app_user directly; only the definer function changes the caller row', async () => {
       await expect(
         asUser(t, t.alice, async () => {
-          const { currentTx } = await import('../../src/platform/shared/database/request-context');
           await currentTx().query(`UPDATE app.app_user SET locale = 'ar' WHERE id = $1`, [t.bob]);
         }),
       ).rejects.toMatchObject({ code: '42501' });

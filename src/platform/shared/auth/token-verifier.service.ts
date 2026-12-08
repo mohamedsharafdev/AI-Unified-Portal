@@ -28,7 +28,10 @@ export const KEY_SET_FACTORY = Symbol('KEY_SET_FACTORY');
  * OIDC provider) and resolves the platform principal.
  *   1. The unverified issuer selects the tenant_idp row (tenant, audience, JWKS).
  *   2. The signature, issuer, audience and lifetime are verified against that JWKS.
- *   3. The subject claim maps to app_user.external_id inside that tenant.
+ *   3. The subject claim maps to app_user.external_id inside that tenant. On a
+ *      principal-cache miss app.provision_principal() creates the user at first
+ *      sign-in (when the IdP allows it), refreshes name and email, and syncs
+ *      IdP group memberships from the groups claim.
  * The issuer is only trusted after step 2; an unknown issuer is rejected before
  * any network call.
  */
@@ -74,7 +77,7 @@ export class TokenVerifierService {
     const subject = payload[idp.subject_claim];
     if (typeof subject !== 'string' || subject.length === 0) throw new UnauthorizedException('Token has no subject');
 
-    const principal = await this.resolvePrincipal(idp.tenant_id, subject);
+    const principal = await this.resolvePrincipal(idp.tenant_id, unverified.iss, subject, payload);
     if (!principal) throw new UnauthorizedException('User is not provisioned or inactive');
     return principal;
   }
@@ -102,11 +105,18 @@ export class TokenVerifierService {
     return value;
   }
 
-  private async resolvePrincipal(tenantId: string, externalId: string): Promise<Principal | null> {
+  private async resolvePrincipal(tenantId: string, issuer: string, externalId: string, claims: JWTPayload): Promise<Principal | null> {
     const key = `${tenantId}:${externalId}`;
     const cached = this.principalCache.get(key);
     if (cached !== undefined) return cached;
-    const { rows } = await this.db.query<PrincipalRow>('rw', 'SELECT * FROM app.resolve_principal($1, $2)', [tenantId, externalId]);
+    const c = identityClaims(claims);
+    const { rows } = await this.db.query<PrincipalRow>('rw', 'SELECT * FROM app.provision_principal($1, $2, $3, $4, $5)', [
+      issuer,
+      externalId,
+      c.email,
+      c.name,
+      c.groups,
+    ]);
     const row = rows[0];
     const value: Principal | null = row
       ? { tenantId, userId: row.user_id, externalId, companyIds: row.company_ids, groupIds: row.group_ids, roles: row.roles }
@@ -114,6 +124,19 @@ export class TokenVerifierService {
     this.principalCache.set(key, value);
     return value;
   }
+}
+
+/**
+ * Identity claims used for first-sign-in provisioning. Entra ID v2 access tokens
+ * carry preferred_username (usually the UPN, an email-shaped name); v1 tokens
+ * carry upn. groups is absent when not configured or on overage (too many
+ * groups); null then means "leave memberships as they are".
+ */
+export function identityClaims(p: JWTPayload): { email: string | null; name: string | null; groups: string[] | null } {
+  const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  const email = [p.email, p.preferred_username, p.upn].map(str).find((v) => v !== null && /^[^@\s]+@[^@\s]+$/.test(v)) ?? null;
+  const groups = Array.isArray(p.groups) && p.groups.every((g) => typeof g === 'string') ? (p.groups as string[]).slice(0, 1000) : null;
+  return { email, name: str(p.name), groups };
 }
 
 export const remoteKeySetFactory: KeySetFactory = (jwksUri) =>

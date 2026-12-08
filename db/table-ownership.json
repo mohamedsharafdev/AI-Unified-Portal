@@ -60,6 +60,9 @@
     ],
     "platform/search": [
       "task_search"
+    ],
+    "modules/case-workflow": [
+      "workflow_case"
     ]
   }
 }

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CaseWorkflowModule } from './modules/case-workflow/public-api';
 import { ApprovalModule } from './platform/approval/public-api';
 import { AttachmentModule } from './platform/attachment/public-api';
 import { CatalogModule } from './platform/catalog/public-api';
@@ -25,6 +26,7 @@ import { BaseTaskModule } from './platform/task/public-api';
     BaseTaskModule,
     SearchModule,
     ProfileModule,
+    CaseWorkflowModule,
   ],
 })
 export class AppModule {}
