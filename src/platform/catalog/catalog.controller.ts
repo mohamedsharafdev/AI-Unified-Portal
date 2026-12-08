@@ -1,12 +1,8 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { localeOf } from '../shared/http/locale';
 import { parseBody } from '../shared/http/validation';
 import { CatalogService } from './catalog.service';
-
-/** Locale from Accept-Language: Arabic when preferred, English otherwise. */
-export function localeOf(acceptLanguage?: string): 'ar' | 'en' {
-  return /^\s*ar\b/i.test(acceptLanguage ?? '') ? 'ar' : 'en';
-}
 
 @Controller('catalog')
 export class CatalogController {

@@ -401,6 +401,21 @@ export class ApprovalService {
     }));
   }
 
+  /** Number of distinct steps waiting for the current user (directly or through an active delegation). */
+  async inboxCount(): Promise<number> {
+    const { tenantId, userId } = this.ctx();
+    const { rows } = await currentTx().query<{ n: number }>(
+      `WITH me AS (SELECT $2::uuid AS user_id UNION ALL SELECT unnest(app.delegators_of($1, $2, now())))
+       SELECT count(DISTINCT a.step_id)::int AS n
+         FROM app.approval_step_approver a
+         JOIN me ON me.user_id = a.user_id
+         JOIN app.task t ON t.tenant_id = a.tenant_id AND t.id = a.task_id AND t.deleted_at IS NULL
+        WHERE a.tenant_id = $1 AND a.pending`,
+      [tenantId, userId],
+    );
+    return rows[0]?.n ?? 0;
+  }
+
   async forTask(taskId: string): Promise<{
     instance: Pick<InstanceRow, 'id' | 'state' | 'current_stage' | 'round'> & { stages: SnapshotStage[] };
     steps: (StepRow & { approvers: { user_id: string; pending: boolean; source: string }[] })[];

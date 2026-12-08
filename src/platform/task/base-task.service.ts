@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { ApprovalService } from '../approval/public-api';
 import { CatalogService, type PublishedService } from '../catalog/public-api';
-import { RendererService } from '../renderer/public-api';
+import { type FormSchema, RendererService } from '../renderer/public-api';
 import { currentDbContext, currentTx } from '../shared/database/request-context';
 import { isPgError } from '../shared/database/sql';
 import { conflict, forbidden, invalid, notFound } from '../shared/errors/domain-error';
@@ -36,8 +36,19 @@ export interface TaskView {
   version: number;
 }
 
+export interface TaskService {
+  code: string;
+  name: string;
+  versionNo: number;
+  /** published, or retired when a newer version replaced it (a draft on a retired version cannot be submitted). */
+  status: string;
+}
+
 export interface TaskDetail extends TaskView {
   request: RequestData | null;
+  /** The catalog service and the frozen form the request was made with; null for tasks not created from the catalog. */
+  service: TaskService | null;
+  form: FormSchema | null;
   extension: Record<string, unknown>;
 }
 
@@ -47,7 +58,19 @@ export interface Page<T> {
   nextCursor: string | null;
 }
 
-export type MyRequestsFilter = 'draft' | 'open' | 'completed';
+export type MyRequestsFilter = 'draft' | 'open' | 'completed' | 'archived';
+
+/** Closed requests stay in "Completed" for this many days, then move to "Archived". */
+export const COMPLETED_WINDOW_DAYS = 90;
+
+export interface TaskCounters {
+  draft: number;
+  open: number;
+  completed: number;
+  archived: number;
+  /** Assigned to me, or to one of my groups and not yet picked up. */
+  todo: number;
+}
 
 const TASK_COLUMNS = `t.id, t.number, t.sys_class_name, t.company_id, t.state, t.priority, t.short_description, t.opened_by,
   t.assigned_to, t.assignment_group_id, t.parent_id, t.created_at, t.updated_at, t.closed_at, t.version,
@@ -136,7 +159,7 @@ export class BaseTaskService {
     return this.get(taskId);
   }
 
-  async get(taskId: string): Promise<TaskDetail> {
+  async get(taskId: string, locale = 'en'): Promise<TaskDetail> {
     const tx = currentTx();
     const { tenantId } = currentDbContext();
     const { rows } = await tx.query<TaskRow>(`SELECT ${TASK_COLUMNS} FROM app.task t WHERE t.tenant_id = $1 AND t.id = $2 AND t.deleted_at IS NULL`, [tenantId, taskId]);
@@ -144,9 +167,13 @@ export class BaseTaskService {
     const view = toView(rows[0]);
     const handler = this.types.get(view.sysClassName);
     const key = { tenantId, taskId };
+    const request = handler ? await handler.loadRequest(tx, key) : null;
+    const svc = request ? await this.catalog.getVersion(request.serviceVersionId, locale) : null;
     return {
       ...view,
-      request: handler ? await handler.loadRequest(tx, key) : null,
+      request,
+      service: svc ? { code: svc.code, name: svc.name, versionNo: svc.versionNo, status: svc.status } : null,
+      form: svc ? svc.form : null,
       extension: handler ? await handler.detail(tx, key) : {},
     };
   }
@@ -190,7 +217,8 @@ export class BaseTaskService {
     const stateCond = {
       draft: `t.state = 'draft'`,
       open: `t.state <> 'draft' AND t.closed_at IS NULL`,
-      completed: `t.closed_at IS NOT NULL`,
+      completed: `t.closed_at >= now() - make_interval(days => ${COMPLETED_WINDOW_DAYS})`,
+      archived: `t.closed_at < now() - make_interval(days => ${COMPLETED_WINDOW_DAYS})`,
     }[filter];
     const { rows } = await currentTx().query<TaskRow>(
       `SELECT ${TASK_COLUMNS} FROM app.task t
@@ -200,6 +228,55 @@ export class BaseTaskService {
       [tenantId, userId, cur?.at ?? null, cur?.id ?? null, n + 1],
     );
     return page(rows, n);
+  }
+
+  /**
+   * To-Do: open work assigned to me, or to one of my groups with nobody picked
+   * yet. Approvals are not here; they are in the approval inbox.
+   */
+  async todo(limit = 50, after?: string): Promise<Page<TaskView>> {
+    const { tenantId, userId, groupIds } = userCtx();
+    const cur = decodeCursor(after);
+    const n = clampLimit(limit);
+    const { rows } = await currentTx().query<TaskRow>(
+      `SELECT ${TASK_COLUMNS} FROM app.task t
+        WHERE t.tenant_id = $1 AND t.deleted_at IS NULL AND t.closed_at IS NULL AND t.state <> 'draft'
+          AND (t.assigned_to = $2 OR (t.assigned_to IS NULL AND t.assignment_group_id = ANY ($3::uuid[])))
+          AND ($4::timestamptz IS NULL OR (t.created_at, t.id) < ($4::timestamptz, $5::uuid))
+        ORDER BY t.created_at DESC, t.id DESC LIMIT $6`,
+      [tenantId, userId, groupIds, cur?.at ?? null, cur?.id ?? null, n + 1],
+    );
+    return page(rows, n);
+  }
+
+  /** Badge counts for the portal menu, in one round trip. The approval inbox count comes from ApprovalService. */
+  async counters(): Promise<TaskCounters & { inbox: number }> {
+    const { tenantId, userId, groupIds } = userCtx();
+    const { rows } = await currentTx().query<{ draft: number; open: number; completed: number; archived: number; todo: number }>(
+      `SELECT
+         (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL AND t.state = 'draft') AS draft,
+         (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL
+             AND t.state <> 'draft' AND t.closed_at IS NULL) AS open,
+         (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL
+             AND t.closed_at >= now() - make_interval(days => ${COMPLETED_WINDOW_DAYS})) AS completed,
+         (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL
+             AND t.closed_at < now() - make_interval(days => ${COMPLETED_WINDOW_DAYS})) AS archived,
+         (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.deleted_at IS NULL AND t.closed_at IS NULL AND t.state <> 'draft'
+             AND (t.assigned_to = $2 OR (t.assigned_to IS NULL AND t.assignment_group_id = ANY ($3::uuid[])))) AS todo`,
+      [tenantId, userId, groupIds],
+    );
+    const inbox = await this.approvals.inboxCount();
+    return { ...rows[0]!, inbox };
+  }
+
+  /** Discards the caller's own draft (soft delete; the row stays for audit). */
+  async discardDraft(taskId: string): Promise<void> {
+    const { task } = await this.lockOwnDraftRow(taskId);
+    await currentTx().query(`UPDATE app.task SET deleted_at = now(), deleted_by = $3 WHERE tenant_id = $1 AND id = $2`, [
+      task.tenant_id,
+      taskId,
+      task.opened_by,
+    ]);
   }
 
   /** Class registry with this tenant's configuration and whether a handler is installed. */
@@ -243,6 +320,16 @@ export class BaseTaskService {
 
   private async lockOwnDraft(taskId: string) {
     const tx = currentTx();
+    const { tenantId } = userCtx();
+    const { task } = await this.lockOwnDraftRow(taskId);
+    const handler = this.handlerFor(task.sys_class_name);
+    const request = await handler.loadRequest(tx, { tenantId, taskId });
+    if (!request) throw conflict('task_not_from_catalog', 'This draft was not created from the catalog');
+    return { task, handler, request };
+  }
+
+  private async lockOwnDraftRow(taskId: string) {
+    const tx = currentTx();
     const { tenantId, userId } = userCtx();
     const { rows } = await tx.query<{ tenant_id: string; sys_class_name: string; opened_by: string; state: string }>(
       `SELECT tenant_id, sys_class_name, opened_by, state FROM app.task WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL FOR UPDATE`,
@@ -252,10 +339,7 @@ export class BaseTaskService {
     if (!task) throw notFound('Task');
     if (task.opened_by !== userId) throw forbidden('not_requester', 'Only the author can change a draft');
     if (task.state !== 'draft') throw conflict('task_not_draft', 'The request has already been submitted');
-    const handler = this.handlerFor(task.sys_class_name);
-    const request = await handler.loadRequest(tx, { tenantId, taskId });
-    if (!request) throw conflict('task_not_from_catalog', 'This draft was not created from the catalog');
-    return { task, handler, request };
+    return { task };
   }
 
   private async assertVisible(taskId: string): Promise<void> {
@@ -264,10 +348,10 @@ export class BaseTaskService {
   }
 }
 
-function userCtx(): { tenantId: string; userId: string; companyIds: readonly string[] } {
+function userCtx(): { tenantId: string; userId: string; companyIds: readonly string[]; groupIds: readonly string[] } {
   const c = currentDbContext();
   if (!c.userId) throw forbidden('user_required', 'This action needs a signed-in user');
-  return { tenantId: c.tenantId, userId: c.userId, companyIds: c.companyIds ?? [] };
+  return { tenantId: c.tenantId, userId: c.userId, companyIds: c.companyIds ?? [], groupIds: c.groupIds ?? [] };
 }
 
 function parse<T extends z.ZodType>(schema: T, input: unknown): z.infer<T> {

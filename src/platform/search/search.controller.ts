@@ -1,5 +1,5 @@
 import { Controller, Get, Headers, Query } from '@nestjs/common';
-import { localeOf } from '../catalog/public-api';
+import { localeOf } from '../shared/http/locale';
 import { SearchService } from './search.service';
 
 @Controller('search')

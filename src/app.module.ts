@@ -4,6 +4,7 @@ import { AttachmentModule } from './platform/attachment/public-api';
 import { CatalogModule } from './platform/catalog/public-api';
 import { DelegationModule } from './platform/delegation/public-api';
 import { NotificationModule } from './platform/notification/public-api';
+import { ProfileModule } from './platform/profile/public-api';
 import { RendererModule } from './platform/renderer/public-api';
 import { SearchModule } from './platform/search/public-api';
 import { SharedPlatformModule } from './platform/shared/shared.module';
@@ -23,6 +24,7 @@ import { BaseTaskModule } from './platform/task/public-api';
     CatalogModule,
     BaseTaskModule,
     SearchModule,
+    ProfileModule,
   ],
 })
 export class AppModule {}

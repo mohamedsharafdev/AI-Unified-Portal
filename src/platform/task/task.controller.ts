@@ -1,12 +1,13 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { localeOf } from '../shared/http/locale';
 import { parseBody } from '../shared/http/validation';
 import { BaseTaskService, type MyRequestsFilter } from './base-task.service';
 import { Customer360Aggregator } from './customer-360';
 
 const submitBody = z.object({ formData: z.record(z.string(), z.unknown()).optional() }).strict();
 const draftBody = z.object({ formData: z.record(z.string(), z.unknown()) }).strict();
-const listFilter = z.enum(['draft', 'open', 'completed']);
+const listFilter = z.enum(['draft', 'open', 'completed', 'archived']);
 
 @Controller()
 export class TaskController {
@@ -26,9 +27,19 @@ export class TaskController {
     return this.tasks.myRequests(parseBody(listFilter, filter) as MyRequestsFilter, limit ? Number(limit) : 50, after);
   }
 
+  @Get('tasks/todo')
+  todo(@Query('limit') limit?: string, @Query('after') after?: string) {
+    return this.tasks.todo(limit ? Number(limit) : 50, after);
+  }
+
+  @Get('tasks/counters')
+  counters() {
+    return this.tasks.counters();
+  }
+
   @Get('tasks/:id')
-  get(@Param('id', ParseUUIDPipe) id: string) {
-    return this.tasks.get(id);
+  get(@Param('id', ParseUUIDPipe) id: string, @Headers('accept-language') lang?: string) {
+    return this.tasks.get(id, localeOf(lang));
   }
 
   @Get('tasks/:id/children')
@@ -44,6 +55,12 @@ export class TaskController {
   @Put('tasks/:id/draft')
   updateDraft(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
     return this.tasks.updateDraft(id, parseBody(draftBody, body).formData);
+  }
+
+  @Delete('tasks/:id/draft')
+  @HttpCode(204)
+  async discardDraft(@Param('id', ParseUUIDPipe) id: string) {
+    await this.tasks.discardDraft(id);
   }
 
   @Post('tasks/:id/submit')

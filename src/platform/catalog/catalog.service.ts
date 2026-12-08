@@ -222,15 +222,16 @@ export class CatalogService {
    * A specific service version, published or retired, for a request that was
    * started from it (drafts and running requests keep their version).
    */
-  async getVersion(serviceVersionId: string): Promise<PublishedService & { status: string }> {
+  async getVersion(serviceVersionId: string, locale = 'en'): Promise<PublishedService & { status: string }> {
     const { rows } = await currentTx().query<ServiceRow>(
-      `SELECT s.code, s.sys_class_name, sv.id AS service_version_id, sv.version_no, sv.category, sv.description, sv.name AS display_name,
+      `SELECT s.code, s.sys_class_name, sv.id AS service_version_id, sv.version_no, sv.category, sv.description,
+              CASE WHEN $2 = 'ar' AND sv.name_ar IS NOT NULL THEN sv.name_ar ELSE sv.name END AS display_name,
               sv.form_version_id, sv.approval_definition_version_id, sv.default_priority, sv.status, fv.schema
          FROM app.service_version sv
          JOIN app.service s ON s.tenant_id = sv.tenant_id AND s.id = sv.service_id
          JOIN app.form_version fv ON fv.tenant_id = sv.tenant_id AND fv.id = sv.form_version_id
         WHERE sv.tenant_id = (SELECT app.ctx_tenant()) AND sv.id = $1 AND sv.status <> 'draft'`,
-      [serviceVersionId],
+      [serviceVersionId, locale],
     );
     const r = rows[0];
     if (!r) throw notFound('Service version');
