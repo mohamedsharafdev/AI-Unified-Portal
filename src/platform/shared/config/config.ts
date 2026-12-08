@@ -1,0 +1,41 @@
+import { z } from 'zod';
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  /** API runtime connection (role app_rw). */
+  DATABASE_URL_RW: z.string().url(),
+  /** Worker connection (role app_worker). */
+  DATABASE_URL_WORKER: z.string().url(),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(200).default(20),
+  /** verify-full in every deployed environment; see docs/runbook.md. */
+  DATABASE_SSL_MODE: z.enum(['disable', 'verify-full']).default('verify-full'),
+  DATABASE_SSL_CA_FILE: z.string().optional(),
+  REDIS_URL: z.string().url(),
+  /** Seconds a resolved principal (companies, groups, roles) is cached. Bounds revocation lag. */
+  PRINCIPAL_CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(300).default(60),
+  /** Seconds an issuer -> tenant mapping is cached. */
+  IDP_CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(3600).default(300),
+  AUTH_CLOCK_TOLERANCE_SECONDS: z.coerce.number().int().min(0).max(300).default(30),
+  OUTBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(1000).default(100),
+  OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(10).max(60_000).default(250),
+  OUTBOX_LEASE_SECONDS: z.coerce.number().int().min(5).max(3600).default(60),
+  OUTBOX_RETENTION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  PROCESSED_EVENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+});
+
+export type AppConfig = z.infer<typeof schema>;
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  const parsed = schema.safeParse(env);
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+    throw new Error(`Invalid configuration: ${issues}`);
+  }
+  if (parsed.data.NODE_ENV === 'production' && parsed.data.DATABASE_SSL_MODE !== 'verify-full') {
+    throw new Error('Invalid configuration: DATABASE_SSL_MODE must be verify-full in production');
+  }
+  return parsed.data;
+}
+
+export const APP_CONFIG = Symbol('APP_CONFIG');

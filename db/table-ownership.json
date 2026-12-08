@@ -1,0 +1,7 @@
+{
+  "$comment": "Which code area may reference which tables in SQL. Checked in CI by scripts/check-table-ownership.mjs. 'common' tables are readable by every area; an area's own tables are listed under it. Anything else must go through the owner's public-api.ts or events.",
+  "common": ["task", "task_state", "task_priority", "class_registry", "tenant", "company", "app_user", "app_group", "app_group_member", "app_user_company", "app_role_grant"],
+  "owners": {
+    "platform/shared": ["tenant_idp", "outbox_event", "processed_event", "idempotency_key", "sys_audit", "number_sequence", "task_text"]
+  }
+}

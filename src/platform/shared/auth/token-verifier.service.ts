@@ -1,0 +1,120 @@
+import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { createRemoteJWKSet, decodeJwt, type JWTPayload, jwtVerify } from 'jose';
+import { APP_CONFIG, type AppConfig } from '../config/config';
+import { DatabaseService } from '../database/database.service';
+import type { Principal } from './principal';
+import { TtlCache } from './ttl-cache';
+
+interface IdpConfig {
+  tenant_id: string;
+  audience: string;
+  jwks_uri: string;
+  subject_claim: string;
+}
+
+interface PrincipalRow {
+  user_id: string;
+  company_ids: string[];
+  group_ids: string[];
+  roles: string[];
+}
+
+export type KeySetFactory = (jwksUri: string) => Parameters<typeof jwtVerify>[1];
+
+export const KEY_SET_FACTORY = Symbol('KEY_SET_FACTORY');
+
+/**
+ * Verifies OIDC access tokens issued by a tenant's own IdP (Entra ID or any
+ * OIDC provider) and resolves the platform principal.
+ *   1. The unverified issuer selects the tenant_idp row (tenant, audience, JWKS).
+ *   2. The signature, issuer, audience and lifetime are verified against that JWKS.
+ *   3. The subject claim maps to app_user.external_id inside that tenant.
+ * The issuer is only trusted after step 2; an unknown issuer is rejected before
+ * any network call.
+ */
+@Injectable()
+export class TokenVerifierService {
+  private readonly idpCache: TtlCache<IdpConfig | null>;
+  private readonly principalCache: TtlCache<Principal | null>;
+  private readonly keySets = new Map<string, Parameters<typeof jwtVerify>[1]>();
+
+  constructor(
+    private readonly db: DatabaseService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Inject(KEY_SET_FACTORY) private readonly keySetFactory: KeySetFactory,
+  ) {
+    this.idpCache = new TtlCache(config.IDP_CACHE_TTL_SECONDS * 1000, 1000);
+    this.principalCache = new TtlCache(config.PRINCIPAL_CACHE_TTL_SECONDS * 1000, 50_000);
+  }
+
+  async verify(token: string): Promise<Principal> {
+    let unverified: JWTPayload;
+    try {
+      unverified = decodeJwt(token);
+    } catch {
+      throw new UnauthorizedException('Malformed token');
+    }
+    if (typeof unverified.iss !== 'string') throw new UnauthorizedException('Token has no issuer');
+
+    const idp = await this.resolveIdp(unverified.iss);
+    if (!idp) throw new UnauthorizedException('Unknown issuer');
+
+    let payload: JWTPayload;
+    try {
+      ({ payload } = await jwtVerify(token, this.keySet(idp.jwks_uri), {
+        issuer: unverified.iss,
+        audience: idp.audience,
+        algorithms: ['RS256', 'PS256', 'ES256'],
+        clockTolerance: this.config.AUTH_CLOCK_TOLERANCE_SECONDS,
+        requiredClaims: ['exp', 'iat', idp.subject_claim],
+      }));
+    } catch {
+      throw new UnauthorizedException('Invalid token');
+    }
+    const subject = payload[idp.subject_claim];
+    if (typeof subject !== 'string' || subject.length === 0) throw new UnauthorizedException('Token has no subject');
+
+    const principal = await this.resolvePrincipal(idp.tenant_id, subject);
+    if (!principal) throw new UnauthorizedException('User is not provisioned or inactive');
+    return principal;
+  }
+
+  /** Drops cached membership so a revocation applies on the next request. */
+  evictPrincipal(tenantId: string, externalId: string): void {
+    this.principalCache.delete(`${tenantId}:${externalId}`);
+  }
+
+  private keySet(jwksUri: string): Parameters<typeof jwtVerify>[1] {
+    let ks = this.keySets.get(jwksUri);
+    if (!ks) {
+      ks = this.keySetFactory(jwksUri);
+      this.keySets.set(jwksUri, ks);
+    }
+    return ks;
+  }
+
+  private async resolveIdp(issuer: string): Promise<IdpConfig | null> {
+    const cached = this.idpCache.get(issuer);
+    if (cached !== undefined) return cached;
+    const { rows } = await this.db.query<IdpConfig>('rw', 'SELECT * FROM app.resolve_idp($1)', [issuer]);
+    const value = rows[0] ?? null;
+    this.idpCache.set(issuer, value);
+    return value;
+  }
+
+  private async resolvePrincipal(tenantId: string, externalId: string): Promise<Principal | null> {
+    const key = `${tenantId}:${externalId}`;
+    const cached = this.principalCache.get(key);
+    if (cached !== undefined) return cached;
+    const { rows } = await this.db.query<PrincipalRow>('rw', 'SELECT * FROM app.resolve_principal($1, $2)', [tenantId, externalId]);
+    const row = rows[0];
+    const value: Principal | null = row
+      ? { tenantId, userId: row.user_id, externalId, companyIds: row.company_ids, groupIds: row.group_ids, roles: row.roles }
+      : null;
+    this.principalCache.set(key, value);
+    return value;
+  }
+}
+
+export const remoteKeySetFactory: KeySetFactory = (jwksUri) =>
+  createRemoteJWKSet(new URL(jwksUri), { cooldownDuration: 30_000, cacheMaxAge: 10 * 60_000 });

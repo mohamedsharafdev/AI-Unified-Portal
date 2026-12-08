@@ -1,0 +1,55 @@
+{
+  "name": "unified-portal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Unified enterprise platform: ITSM, CRM, CTS and Case Workflow on one Base Task model.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "commonjs",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "start:worker": "node dist/worker.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "boundaries": "depcruise src --config .dependency-cruiser.cjs",
+    "db:bootstrap": "node scripts/db-bootstrap.mjs",
+    "db:migrate": "node-pg-migrate -m db/migrations -j sql --migrations-table pgmigrations --migrations-schema public --check-order up",
+    "db:rollback": "node-pg-migrate -m db/migrations -j sql --migrations-table pgmigrations --migrations-schema public down",
+    "db:check-reversible": "node scripts/check-reversible.mjs",
+    "test": "vitest run",
+    "test:db": "vitest run test/db",
+    "test:unit": "vitest run test/unit"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.6.3",
+    "@nestjs/core": "^12.6.3",
+    "@nestjs/platform-express": "^12.6.3",
+    "bullmq": "^6.7.13",
+    "ioredis": "^6.1.1",
+    "jose": "^6.3.1",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@nestjs/testing": "^12.6.3",
+    "@swc/core": "^1.16.30",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.16.0",
+    "node-pg-migrate": "^9.0.1",
+    "supertest": "^7.3.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^5.1.2"
+  }
+}
