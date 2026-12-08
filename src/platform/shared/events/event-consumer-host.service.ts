@@ -28,7 +28,7 @@ export class EventConsumerHost implements OnApplicationShutdown {
     for (const sub of this.registry.all()) {
       const worker = new Worker(queueName(sub.consumer), (job: Job<DomainEvent>) => this.handle(sub.consumer, job.data), {
         connection: this.redis.connection().duplicate(),
-        concurrency,
+        concurrency: sub.concurrency ?? concurrency,
       });
       worker.on('failed', (job, err) => this.logger.warn(`${sub.consumer} failed on ${job?.data.type} ${job?.id}: ${err.message}`));
       this.workers.push(worker);

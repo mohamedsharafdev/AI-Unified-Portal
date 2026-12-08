@@ -129,6 +129,7 @@ export interface NewTask {
   assignedTo?: string | null;
   assignmentGroupId?: string | null;
   shortDescription?: string;
+  priority?: number;
 }
 
 /** Inserts a task and its extension row in the caller's transaction. */
@@ -136,8 +137,8 @@ export async function insertTask(c: pg.PoolClient, tenantId: string, t: NewTask)
   const cls = t.sysClassName ?? 'test_dummy';
   const { rows } = await c.query<{ id: string; number: string | null }>(
     `INSERT INTO app.task (tenant_id, company_id, sys_class_name, opened_by, state, parent_id, assigned_to,
-                           assignment_group_id, short_description)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, number`,
+                           assignment_group_id, short_description, priority)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id, number`,
     [
       tenantId,
       t.companyId,
@@ -148,6 +149,7 @@ export async function insertTask(c: pg.PoolClient, tenantId: string, t: NewTask)
       t.assignedTo ?? null,
       t.assignmentGroupId ?? null,
       t.shortDescription ?? 'Test task',
+      t.priority ?? 4,
     ],
   );
   const row = rows[0]!;

@@ -9,6 +9,8 @@ export interface Subscription {
   consumer: string;
   eventTypes: readonly string[];
   handler: EventHandler;
+  /** Parallel jobs for this consumer; 1 keeps per-tenant event order. Default 4. */
+  concurrency?: number;
 }
 
 const CONSUMER_PATTERN = /^[a-z][a-z0-9_.-]{1,99}$/;

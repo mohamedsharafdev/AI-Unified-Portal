@@ -22,6 +22,8 @@ const schema = z.object({
   OUTBOX_LEASE_SECONDS: z.coerce.number().int().min(5).max(3600).default(60),
   OUTBOX_RETENTION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   PROCESSED_EVENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  SLA_SCAN_INTERVAL_MS: z.coerce.number().int().min(1000).max(600_000).default(30_000),
+  NOTIFICATION_POLL_INTERVAL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
 });
 
 export type AppConfig = z.infer<typeof schema>;
