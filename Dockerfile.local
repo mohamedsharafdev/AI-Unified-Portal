@@ -1,0 +1,13 @@
+# Local testing image ONLY: test sign-in server, demo data, API, worker and the
+# portal in one container. Never use it for production.
+# The full image already has openssl and curl, which the start script needs.
+FROM node:22-bookworm
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web/package.json web/package-lock.json web/
+RUN cd web && npm ci --no-audit --no-fund
+COPY . .
+ENV WEB_MODE=preview WEB_HOST=0.0.0.0 FOLLOW=1
+EXPOSE 5173 8443
+CMD ["bash", "scripts/dev/portal-stack.sh"]

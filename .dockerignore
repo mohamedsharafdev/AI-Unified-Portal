@@ -1,0 +1,11 @@
+node_modules
+web/node_modules
+dist
+web/dist
+.tmp
+web/.tmp
+web/test-results
+web/playwright-report
+.git
+.env
+.env.*

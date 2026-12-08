@@ -7,7 +7,9 @@
 #   REDIS_URL=redis://localhost:6379/3 scripts/dev/portal-stack.sh
 #
 # Optional: APP_DB_NAME (default portal_dev), WEB_MODE=dev|preview (default dev;
-# CI uses preview, the production build). Logs and PIDs go to .tmp/stack/.
+# CI uses preview, the production build), WEB_HOST (default localhost; Docker uses
+# 0.0.0.0), FOLLOW=1 to stay in the foreground and print the logs (Docker).
+# Logs and PIDs go to .tmp/stack/.
 # Stop with: kill $(cat .tmp/stack/*.pid)
 set -euo pipefail
 
@@ -17,6 +19,7 @@ cd "$root"
 : "${REDIS_URL:?set REDIS_URL}"
 db="${APP_DB_NAME:-portal_dev}"
 web_mode="${WEB_MODE:-dev}"
+web_host="${WEB_HOST:-localhost}"
 state="$root/.tmp/stack"
 mkdir -p "$state" web/.tmp
 
@@ -65,10 +68,18 @@ wait_for http://localhost:3000/api/v1/public/login-config?tenant=demo api
 if [[ "$web_mode" == preview ]]; then
   # NODE_ENV is development for the API above; the web build must be production.
   (cd web && NODE_ENV=production npm run --silent build)
-  start web npm --prefix web run preview -- --port 5173 --strictPort
+  start web npm --prefix web run preview -- --host "$web_host" --port 5173 --strictPort
 else
-  start web npm --prefix web run dev -- --port 5173 --strictPort
+  start web npm --prefix web run dev -- --host "$web_host" --port 5173 --strictPort
 fi
 wait_for http://localhost:5173/ web
 
 echo "Portal: http://localhost:5173/?tenant=demo (sign in as any user listed; logs in $state)"
+
+if [[ "${FOLLOW:-0}" == 1 ]]; then
+  trap 'kill $(cat "$state"/*.pid) 2>/dev/null; exit 0' TERM INT
+  tail -n +1 -F "$state"/*.log &
+  wait -n $(cat "$state"/{idp,api,worker,web}.pid) 2>/dev/null || true
+  echo "A portal process stopped; see the logs above." >&2
+  exit 1
+fi
