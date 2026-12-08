@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/
 import { APP_CONFIG, type AppConfig } from '../shared/config/config';
 import { DatabaseService } from '../shared/database/database.service';
 
-/** Periodically marks warnings and breaches (app.sla_scan, SKIP LOCKED, safe with many workers). */
+/** Periodically marks warnings and breaches (the sla_scan function, SKIP LOCKED, safe with many workers). */
 @Injectable()
 export class SlaScannerService implements OnApplicationShutdown {
   private readonly logger = new Logger(SlaScannerService.name);

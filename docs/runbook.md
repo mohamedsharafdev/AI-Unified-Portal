@@ -1,11 +1,13 @@
-# Runbook (Phase 0)
+# Runbook
 
 ## Processes
 
 | Process | Command | Role | Notes |
 | --- | --- | --- | --- |
 | API | `node dist/main.js` | `app_rw` | Stateless; scale horizontally |
-| Worker | `node dist/worker.js` | `app_worker` | Outbox relay, event consumers, maintenance jobs; run 2+ for HA (claims use SKIP LOCKED) |
+| Worker | `node dist/worker.js` | `app_worker` | Outbox relay, event consumers (approval, SLA, notification planner, attachment scanner), SLA scanner, notification delivery, maintenance jobs; run 2+ for HA (claims use SKIP LOCKED) |
+| ClamAV | `clamd` on `CLAMD_HOST:CLAMD_PORT` | | Required by the attachment scanner; keep signatures updated (freshclam) |
+| Object storage | S3 API (`S3_*` settings) | | Bucket private, versioning on, lifecycle rule deleting `quarantine/` after 30 days |
 
 Configuration is read from environment variables and validated at start (`src/platform/shared/config/config.ts`). See `.env.example`.
 
@@ -64,3 +66,11 @@ User and group changes apply within `PRINCIPAL_CACHE_TTL_SECONDS` (default 60 s)
 | app_rw | 15 s | 5 s | 30 s |
 | app_worker | 60 s | 5 s | 60 s |
 | app_ro | 120 s | default | 60 s |
+
+## Phase 1 engines
+
+- **SLA:** the scanner runs every `SLA_SCAN_INTERVAL_MS` in every worker (SKIP LOCKED, safe in parallel). Each tenant needs one default business calendar before timers start; tasks of classes without a matrix rule get no task timer.
+- **Notifications:** SMTP is configured with `SMTP_URL` and `SMTP_FROM`. Messages are retried 5 times with backoff, then marked `dead`. To resend, set the row back to `queued` (worker role). `skipped` means no adapter for that channel yet.
+- **Attachments:** a file stuck in `scanning` means clamd was unreachable; the job retries. Infected files stay in `quarantine/<key>` for investigation. Raise `ATTACHMENT_LINK_TTL_SECONDS` only with security approval.
+- **Search backfill:** migration 0107 backfills `task_search` in one statement. On a large existing database, run the backfill in batches of 50,000 tasks before deploying instead (one statement on 1.2M rows took about 45 s and holds locks).
+- **Volume check:** `psql -v tasks=1000000 -v noise=200000 -f scripts/perf/seed.sql <scratch db>` then `TEST_DB_NAME=<scratch db> npm run perf:explain` regenerates `docs/db/explain-baselines.md`; it fails if any baseline query exceeds 100 ms.

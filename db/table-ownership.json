@@ -1,7 +1,65 @@
 {
   "$comment": "Which code area may reference which tables in SQL. Checked in CI by scripts/check-table-ownership.mjs. 'common' tables are readable by every area; an area's own tables are listed under it. Anything else must go through the owner's public-api.ts or events.",
-  "common": ["task", "task_state", "task_priority", "class_registry", "tenant", "company", "app_user", "app_group", "app_group_member", "app_user_company", "app_role_grant"],
+  "common": [
+    "task",
+    "task_state",
+    "task_priority",
+    "class_registry",
+    "tenant",
+    "company",
+    "app_user",
+    "app_group",
+    "app_group_member",
+    "app_user_company",
+    "app_role_grant",
+    "class_config"
+  ],
   "owners": {
-    "platform/shared": ["tenant_idp", "outbox_event", "processed_event", "idempotency_key", "sys_audit", "number_sequence", "task_text"]
+    "platform/shared": [
+      "tenant_idp",
+      "outbox_event",
+      "processed_event",
+      "idempotency_key",
+      "sys_audit",
+      "number_sequence",
+      "task_text"
+    ],
+    "platform/catalog": [
+      "form_definition",
+      "form_version",
+      "service",
+      "service_version",
+      "service_audience"
+    ],
+    "platform/approval": [
+      "approval_definition",
+      "approval_definition_version",
+      "approval_instance",
+      "approval_step",
+      "approval_step_approver",
+      "approval_decision"
+    ],
+    "platform/delegation": [
+      "delegation"
+    ],
+    "platform/sla": [
+      "business_calendar",
+      "calendar_holiday",
+      "sla_definition",
+      "sla_matrix_rule",
+      "task_sla",
+      "task_sla_pause"
+    ],
+    "platform/notification": [
+      "notification_template",
+      "notification_template_body",
+      "notification_message"
+    ],
+    "platform/attachment": [
+      "attachment"
+    ],
+    "platform/search": [
+      "task_search"
+    ]
   }
 }

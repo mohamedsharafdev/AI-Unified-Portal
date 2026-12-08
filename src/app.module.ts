@@ -1,5 +1,28 @@
 import { Module } from '@nestjs/common';
+import { ApprovalModule } from './platform/approval/public-api';
+import { AttachmentModule } from './platform/attachment/public-api';
+import { CatalogModule } from './platform/catalog/public-api';
+import { DelegationModule } from './platform/delegation/public-api';
+import { NotificationModule } from './platform/notification/public-api';
+import { RendererModule } from './platform/renderer/public-api';
+import { SearchModule } from './platform/search/public-api';
 import { SharedPlatformModule } from './platform/shared/shared.module';
+import { SlaModule } from './platform/sla/public-api';
+import { BaseTaskModule } from './platform/task/public-api';
 
-@Module({ imports: [SharedPlatformModule] })
+/** HTTP API process. Type modules (Phase 4 onwards) are added here and register into the BaseTask registries. */
+@Module({
+  imports: [
+    SharedPlatformModule,
+    RendererModule,
+    ApprovalModule,
+    DelegationModule,
+    SlaModule,
+    NotificationModule,
+    AttachmentModule,
+    CatalogModule,
+    BaseTaskModule,
+    SearchModule,
+  ],
+})
 export class AppModule {}

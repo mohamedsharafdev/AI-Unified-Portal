@@ -2,7 +2,7 @@
 
 One platform for ITSM, CRM, CTS and Case Workflow on a single Base Task model, shared engines and one Development Studio. Multi-tenant SaaS.
 
-**Status:** Phase 0 (foundation) complete. Phase 1 (shared engines) in progress.
+**Status:** Phase 0 (foundation) and Phase 1 (shared engines) built; Phase 1 awaiting review.
 
 ## Layout
 
@@ -11,16 +11,19 @@ db/bootstrap/        roles and database bootstrap (DBA, once per environment)
 db/migrations/       versioned SQL migrations (up + down)
 db/test-migrations/  test-only task classes (never deployed)
 src/platform/shared/ config, database + RLS context, SSO auth, idempotency, outbox relay, consumers, maintenance
-src/platform/<engine>/  shared engines (Phase 1)
+src/platform/<engine>/  shared engines: approval, delegation, sla, notification, attachment, renderer, catalog, task (BaseTask), search
 src/modules/<module>/   business modules (Phase 4 onwards)
 test/db/             database gate tests (section 10)
 test/e2e/            HTTP and event pipeline tests
+test/engines/        engine contract tests on the test-only task class
+test/gate/           Phase gate tests (Phase 1: engines are type-agnostic, end to end over HTTP)
+test/perf/           EXPLAIN baselines on a seeded 1M-task database (not part of npm test)
 docs/                decisions, ERD, index plan, hardening checklist, runbook
 ```
 
 ## Local development
 
-Requirements: Node 22, PostgreSQL 16, Redis 7.
+Requirements: Node 22, PostgreSQL 16, Redis 7, and an S3 API for the attachment tests (MinIO, or `TEST_S3_ENDPOINT` pointing elsewhere). ClamAV is simulated in tests by a small INSTREAM server.
 
 ```
 npm ci

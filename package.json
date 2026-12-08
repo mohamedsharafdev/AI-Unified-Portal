@@ -20,6 +20,7 @@
     "db:rollback": "node-pg-migrate -m db/migrations -j sql --migrations-table pgmigrations --migrations-schema public down",
     "db:check-reversible": "node scripts/check-reversible.mjs",
     "test": "vitest run",
+    "perf:explain": "vitest run -c vitest.perf.config.mts",
     "test:db": "vitest run test/db",
     "test:unit": "vitest run test/unit"
   },

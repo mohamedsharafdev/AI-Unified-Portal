@@ -9,9 +9,13 @@ Status legend: **Done** (enforced and tested), **Ops** (environment setting, ver
 | Roles | Objects owned by `app_migrator`; runtime roles never own tables | Done | migrations run as `app_migrator` |
 | Roles | No function in `app` executable by PUBLIC (SECURITY DEFINER safety) | Done | role-wide default privilege + test |
 | Roles | SECURITY DEFINER functions pin `search_path` | Done | every definer function has `SET search_path` |
+| Roles | No volatile function with a SET clause claims PARALLEL SAFE | Done | `test/db/roles.test.ts` |
 | Roles | Per-role `statement_timeout`, `lock_timeout`, `idle_in_transaction_session_timeout` | Done | `db/bootstrap/roles.sql` |
 | Roles | `app_ro` and `app_audit` default to read-only transactions | Done | `db/bootstrap/roles.sql` |
-| RLS | RLS enabled on every tenant-owned table | Done | migrations; Phase 1 adds a CI catalogue check |
+| RLS | RLS enabled on every tenant-owned table, with tenant isolation on every policy | Done | `test/db/rls-catalogue.test.ts` (catalogue-wide, fails on any new table without it) |
+| RLS | Tables without RLS are only global lookups (read-only to runtime roles) and function-only tables (no runtime grants); partitions not directly accessible | Done | `test/db/rls-catalogue.test.ts` |
+| RLS | SECURITY DEFINER search returns exactly what RLS allows | Done | `test/db/search-visibility.test.ts` |
+| RLS | Policies are index-friendly at 1M rows (no per-row function calls) | Done | `docs/db/explain-baselines.md`, `npm run perf:explain` |
 | RLS | Tenant isolation is a RESTRICTIVE policy (cannot be widened) | Done | `test/db/rls.test.ts` |
 | RLS | Missing context fails closed (no rows) | Done | `test/db/rls.test.ts` |
 | RLS | Context set with `set_config(..., true)` only (PgBouncer transaction mode safe) | Done | `DatabaseService.applyContext` |
@@ -24,6 +28,8 @@ Status legend: **Done** (enforced and tested), **Ops** (environment setting, ver
 | Audit | `sys_audit` append-only (no grants, row and TRUNCATE triggers) | Done | `test/db/audit.test.ts` |
 | Audit | Read audit available (`app.audit_read`) | Done | `test/db/audit.test.ts` |
 | Audit | Monthly partitions created ahead by a daily job | Done | `MaintenanceService` |
+| Attachments | Only the worker role sets a scan verdict; verdicts are final; downloads read-audited | Done | `test/engines/attachment.test.ts` |
+| Definitions | Published definitions frozen; maker-checker enforced by CHECK | Done | `test/engines/catalog-task.test.ts`, `test/engines/approval.test.ts` |
 | Audit | Optional hash chain | Open (Phase 5) | decision: not needed until an auditor asks; partitions are immutable |
 | Network | TLS `verify-full` enforced in production config | Done | `loadConfig()` refuses anything else |
 | Network | PgBouncer in transaction mode | Ops | runbook |

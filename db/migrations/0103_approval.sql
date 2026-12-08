@@ -176,6 +176,8 @@ CREATE INDEX approval_step_approver_inbox_idx ON app.approval_step_approver (ten
   WHERE pending;
 -- Task visibility for approvers (any time, also after decision).
 CREATE INDEX approval_step_approver_task_idx ON app.approval_step_approver (tenant_id, task_id, user_id);
+-- Tasks an approver can read (all rows; the inbox index is pending-only).
+CREATE INDEX approval_step_approver_user_task_idx ON app.approval_step_approver (tenant_id, user_id, task_id);
 
 CREATE TABLE app.approval_decision (
   id              uuid        NOT NULL DEFAULT app.uuid_v7(),
@@ -303,18 +305,21 @@ CREATE TRIGGER approval_instance_keys_immutable BEFORE UPDATE ON app.approval_in
 -- Visibility. An approver (or someone acting for one) can see the task.
 -- SECURITY DEFINER avoids recursive RLS between task and approver tables.
 -- ---------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION app.is_task_approver(p_tenant uuid, p_task uuid) RETURNS boolean
+-- The set of tasks the current user approves (directly or as a delegate) is
+-- computed once per query, and the policy tests membership with an
+-- uncorrelated IN, which PostgreSQL runs as a hashed subplan. A per-row
+-- function call here cost 19 s on 1M tasks (see docs/db/explain-baselines.md).
+CREATE OR REPLACE FUNCTION app.approver_task_ids() RETURNS SETOF uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, app AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM app.approval_step_approver a
-     WHERE a.tenant_id = p_tenant AND a.task_id = p_task
-       AND (a.user_id = app.ctx_user()
-            OR a.user_id = ANY (app.delegators_of(p_tenant, app.ctx_user(), now()))));
+  SELECT DISTINCT a.task_id
+    FROM app.approval_step_approver a
+   WHERE a.tenant_id = app.ctx_tenant()
+     AND a.user_id = ANY (app.ctx_user() || app.delegators_of(app.ctx_tenant(), app.ctx_user(), now()));
 $$;
-GRANT EXECUTE ON FUNCTION app.is_task_approver(uuid, uuid), app.delegators_of(uuid, uuid, timestamptz) TO app_rw, app_worker, app_ro;
+GRANT EXECUTE ON FUNCTION app.approver_task_ids(), app.delegators_of(uuid, uuid, timestamptz) TO app_rw, app_worker, app_ro;
 
 CREATE POLICY task_approver_read ON app.task FOR SELECT TO app_rw, app_ro
-  USING (app.is_task_approver(tenant_id, id));
+  USING (id IN (SELECT app.approver_task_ids()));
 
 DO $$
 DECLARE
@@ -375,7 +380,7 @@ GRANT INSERT ON app.approval_decision TO app_rw, app_worker;
 
 -- Down Migration
 DROP POLICY IF EXISTS task_approver_read ON app.task;
-DROP FUNCTION IF EXISTS app.is_task_approver(uuid, uuid);
+DROP FUNCTION IF EXISTS app.approver_task_ids();
 DROP TABLE IF EXISTS app.approval_decision;
 DROP TABLE IF EXISTS app.approval_step_approver;
 DROP TABLE IF EXISTS app.approval_step;

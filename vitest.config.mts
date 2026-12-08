@@ -6,6 +6,8 @@ export default defineConfig({
   test: {
     globalSetup: ['test/support/global-setup.ts'],
     include: ['test/**/*.test.ts'],
+    // Volume baselines run separately against a seeded database (npm run perf:explain).
+    exclude: ['test/perf/**', 'node_modules/**'],
     testTimeout: 60_000,
     hookTimeout: 120_000,
     // DB tests share one database per run; files run one at a time to keep

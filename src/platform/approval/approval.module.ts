@@ -3,8 +3,13 @@ import { ApprovalConsumer } from './approval.consumer';
 import { ApprovalController } from './approval.controller';
 import { ApprovalService } from './approval.service';
 
-@Module({ controllers: [ApprovalController], providers: [ApprovalService, ApprovalConsumer], exports: [ApprovalService] })
+/** The service alone, for modules that call the approval engine (catalog, task). One instance per app. */
+@Module({ providers: [ApprovalService], exports: [ApprovalService] })
+export class ApprovalCoreModule {}
+
+/** HTTP side. Consumers run only in the worker process. */
+@Module({ imports: [ApprovalCoreModule], controllers: [ApprovalController], exports: [ApprovalCoreModule] })
 export class ApprovalModule {}
 
-@Module({ providers: [ApprovalService, ApprovalConsumer], exports: [ApprovalService] })
+@Module({ imports: [ApprovalCoreModule], providers: [ApprovalConsumer], exports: [ApprovalCoreModule] })
 export class ApprovalWorkerModule {}

@@ -109,6 +109,15 @@ export class ApprovalService {
 
   // ---------------------------------------------------------------- execution
 
+  /** Status of a definition version (draft, published, retired), or null when it does not exist. For catalog checks. */
+  async definitionVersionStatus(versionId: string): Promise<string | null> {
+    const { rows } = await currentTx().query<{ status: string }>(
+      `SELECT status FROM app.approval_definition_version WHERE tenant_id = $1 AND id = $2`,
+      [this.ctx().tenantId, versionId],
+    );
+    return rows[0]?.status ?? null;
+  }
+
   async start(input: StartApprovalInput): Promise<{ instanceId: string; stepId: string }> {
     const tx = currentTx();
     const { tenantId } = this.ctx();
@@ -244,7 +253,7 @@ export class ApprovalService {
           ]);
           if ((left.rowCount ?? 0) > 0) return { instanceState: 'running', nextStepId: step.id };
         }
-        await this.closeStep(tx, tenantId, input.taskId, step, 'approved');
+        await this.closeStep(tx, tenantId, input.taskId, step, 'approved', inst);
         const next = inst.approval_snapshot.stages[step.stage_index + 1];
         if (next) {
           await tx.query(`UPDATE app.approval_instance SET current_stage = $3 WHERE tenant_id = $1 AND id = $2`, [tenantId, inst.id, next.index]);
@@ -255,11 +264,11 @@ export class ApprovalService {
         return { instanceState: 'approved', nextStepId: null };
       }
       case 'reject':
-        await this.closeStep(tx, tenantId, input.taskId, step, 'rejected');
+        await this.closeStep(tx, tenantId, input.taskId, step, 'rejected', inst);
         await this.complete(tx, tenantId, inst, 'rejected');
         return { instanceState: 'rejected', nextStepId: null };
       case 'return':
-        await this.closeStep(tx, tenantId, input.taskId, step, 'returned');
+        await this.closeStep(tx, tenantId, input.taskId, step, 'returned', inst);
         await tx.query(`UPDATE app.approval_instance SET state = 'returned' WHERE tenant_id = $1 AND id = $2`, [tenantId, inst.id]);
         await emitEvent(tx, 'approval.returned.v1', 'task', input.taskId, tenantId, {
           task_id: input.taskId,
@@ -310,7 +319,7 @@ export class ApprovalService {
     if (!['running', 'returned'].includes(inst.state)) throw conflict('approval_finished', `Approval is ${inst.state}`);
     if (userId && userId !== inst.requester_id) throw forbidden('not_requester', 'Only the requester can cancel');
     const step = await this.openStepOf(tx, tenantId, inst.id);
-    if (step) await this.closeStep(tx, tenantId, taskId, step, 'cancelled');
+    if (step) await this.closeStep(tx, tenantId, taskId, step, 'cancelled', inst);
     await this.complete(tx, tenantId, inst, 'cancelled');
   }
 
@@ -490,7 +499,8 @@ export class ApprovalService {
     return stepId;
   }
 
-  private async closeStep(tx: PoolClient, tenantId: string, taskId: string, step: StepRow, outcome: string): Promise<void> {
+  private async closeStep(tx: PoolClient, tenantId: string, taskId: string, step: StepRow, outcome: string, inst: InstanceRow): Promise<void> {
+    const stage = inst.approval_snapshot.stages[step.stage_index];
     await tx.query(`UPDATE app.approval_step SET state = $3, closed_at = now() WHERE tenant_id = $1 AND id = $2`, [tenantId, step.id, outcome]);
     await tx.query(`UPDATE app.approval_step_approver SET pending = false WHERE tenant_id = $1 AND step_id = $2 AND pending`, [tenantId, step.id]);
     await emitEvent(tx, 'approval.step_closed.v1', 'task', taskId, tenantId, {
@@ -498,6 +508,8 @@ export class ApprovalService {
       step_id: step.id,
       stage_key: step.stage_key,
       outcome,
+      // Lets the SLA engine ignore stages that never had a timer.
+      has_sla: typeof stage?.slaMinutes === 'number',
     });
   }
 

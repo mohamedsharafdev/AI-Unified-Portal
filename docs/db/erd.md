@@ -1,4 +1,4 @@
-# Data model (Phase 0)
+# Data model
 
 Every tenant-owned table is keyed by `(tenant_id, id)` and every foreign key carries `tenant_id`, so a row can never reference another tenant's row.
 
@@ -92,3 +92,44 @@ erDiagram
 - FK `(tenant_id, id, sys_class_name) → task (tenant_id, id, sys_class_name) ON DELETE CASCADE ON UPDATE RESTRICT`
 
 `sys_audit` has no foreign keys on purpose: audit rows must survive the rows they describe.
+
+## Phase 1: shared engines
+
+All tables below are tenant-owned (`tenant_id` in the key and in every FK) and under RLS. Definitions (`*_version`) are frozen once published.
+
+```mermaid
+erDiagram
+  form_definition ||--o{ form_version : "versions"
+  service ||--o{ service_version : "versions"
+  service ||--o{ service_audience : "visible to"
+  form_version ||--o{ service_version : "form of"
+  approval_definition ||--o{ approval_definition_version : "versions"
+  approval_definition_version ||--o{ service_version : "flow of"
+  class_registry ||--o{ service : "creates tasks of"
+  class_registry ||--o{ class_config : "per tenant"
+
+  task ||--o| approval_instance : "approval"
+  approval_definition_version ||--o{ approval_instance : "snapshot of"
+  approval_instance ||--o{ approval_step : "stages"
+  approval_step ||--o{ approval_step_approver : "who may decide"
+  approval_step ||--o{ approval_decision : "append-only"
+  app_user ||--o{ delegation : "delegates"
+
+  business_calendar ||--o{ calendar_holiday : ""
+  business_calendar ||--o{ sla_definition : ""
+  sla_definition ||--o{ sla_matrix_rule : "class / priority / company"
+  task ||--o{ task_sla : "task and stage timers"
+  task_sla ||--o{ task_sla_pause : ""
+
+  notification_template ||--o{ notification_template_body : "per locale"
+  notification_template ||--o{ notification_message : "planned"
+  task ||--o{ notification_message : ""
+
+  task ||--o{ attachment : ""
+  task ||--|| task_search : "search document + visibility keys"
+```
+
+- `service_version` points at a frozen `form_version` and (optionally) a frozen `approval_definition_version`; a request records which `service_version` it came from in its type's extension row.
+- `approval_instance.approval_snapshot` holds the stages that apply and the approvers resolved at submit, so later changes to groups or definitions do not change a running approval.
+- `task_sla.scope` is `task` (one per task) or `stage` (one per approval step, `stage_ref` = step id).
+- `task_search` is derived data, maintained by triggers on `task` and `task_text`.

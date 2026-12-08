@@ -42,6 +42,25 @@ The approval Inbox is served by Phase 1 tables (`approval_step`), not by `task`.
 | `sys_audit_actor_idx (tenant_id, actor_id, occurred_at)` | "What did this user do" |
 | membership indexes on `app_group_member`, `app_user_company`, `app_role_grant` | `resolve_principal()` on login and cache refresh |
 
+## Phase 1 tables
+
+Measured on 1.2M tasks: see `docs/db/explain-baselines.md` (regenerate with `npm run perf:explain` on a database seeded by `scripts/perf/seed.sql`).
+
+| Index | Query |
+| --- | --- |
+| `approval_step_approver_inbox_idx (tenant_id, user_id, opened_at DESC, step_id) WHERE pending` | Inbox, keyset paging |
+| `approval_step_approver_user_task_idx (tenant_id, user_id, task_id)` | `approver_task_ids()` for the task read policy |
+| `approval_step_approver_task_idx (tenant_id, task_id, user_id)` | Approvers of a task (decision checks) |
+| `task_search_document_idx GIN (document)` | Full-text search |
+| `task_search_number_prefix_idx (tenant_id, number text_pattern_ops)` | Number prefix search (a trigram index was 50x slower: all numbers share trigrams) |
+| `task_search_recent_idx (tenant_id, created_at DESC, task_id DESC) WHERE deleted_at IS NULL` | Search for `task.read_all` users, newest first |
+| `task_search_opened_by_idx`, `task_search_assigned_idx`, `task_search_group_idx` | Search for participants: one index-driven branch per way of seeing a task |
+| `task_sla` due and warning partial indexes | `app.sla_scan()` finds due timers without scanning stopped ones |
+| `notification_message` queued partial index | Delivery poller claim |
+| `service_version_published_idx`, `service_version_name_trgm_idx` | Catalog listing and service search |
+
+Write cost: `task_search` has seven indexes, so each task insert or visibility change writes about eight index entries there. Accepted: searches are interactive, task writes are not hot-path at this scale.
+
 ## Partitioning threshold
 
 `task` and its extension tables stay unpartitioned. Revisit at about 50M rows in `task` or when autovacuum on `task` cannot keep up. Keys are already UUID v7 (time ordered) and `created_at` is present, so range partitioning by `created_at` is possible later. `sys_audit` is partitioned monthly from day one because it is append-only, the largest table, and retention drops whole months.

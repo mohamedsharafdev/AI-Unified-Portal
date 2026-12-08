@@ -23,6 +23,20 @@ const schema = z.object({
   OUTBOX_RETENTION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   PROCESSED_EVENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   SLA_SCAN_INTERVAL_MS: z.coerce.number().int().min(1000).max(600_000).default(30_000),
+  /** smtp(s)://user:pass@host:port; unset = email channel disabled (messages are marked skipped). */
+  SMTP_URL: z.string().optional(),
+  SMTP_FROM: z.string().default('Service Portal <no-reply@localhost>'),
+  PORTAL_BASE_URL: z.string().url().default('http://localhost:3000'),
+  S3_ENDPOINT: z.string().url().optional(),
+  S3_REGION: z.string().default('us-east-1'),
+  S3_BUCKET: z.string().default('portal-attachments'),
+  /** Unset = default AWS credential chain (instance role, env, profile). */
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  CLAMD_HOST: z.string().default('localhost'),
+  CLAMD_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+  ATTACHMENT_LINK_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
   NOTIFICATION_POLL_INTERVAL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
 });
 

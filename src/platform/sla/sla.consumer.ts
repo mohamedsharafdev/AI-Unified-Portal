@@ -74,6 +74,8 @@ export class SlaConsumer implements OnModuleInit {
         }
         return;
       case 'approval.step_closed.v1':
+        // has_sla is absent on events emitted before it existed: treat those as timed (stop is idempotent).
+        if (p.has_sla === false) return;
         await this.sla.stopStageTimer(p.task_id as string, p.step_id as string);
         return;
       case 'approval.returned.v1':
