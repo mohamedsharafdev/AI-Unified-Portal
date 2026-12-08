@@ -42,7 +42,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 async function tokens(user, clientId, scope, nonce) {
   const now = Math.floor(Date.now() / 1000);
   const common = { oid: user.oid, name: user.name, preferred_username: user.email, email: user.email, tid: 'test-tenant' };
-  const access = await new SignJWT({ ...common, groups: user.groups ?? [], scp: 'access_as_user', azp: clientId })
+  const access = await new SignJWT({ ...common, ...(user.claims ?? {}), groups: user.groups ?? [], scp: 'access_as_user', azp: clientId })
     .setProtectedHeader({ alg: 'RS256', kid: jwk.kid, typ: 'JWT' })
     .setIssuer(issuer)
     .setAudience(args.audience)

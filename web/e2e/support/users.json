@@ -1,11 +1,44 @@
 [
-  { "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e01", "name": "Layla Al Mansoori", "email": "layla.almansoori@demo.example", "groups": ["entra-staff"] },
+  {
+    "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e01",
+    "name": "Layla Al Mansoori",
+    "email": "layla.almansoori@demo.example",
+    "groups": ["entra-staff"],
+    "claims": { "employeeid": "E-1001", "department": "Sales", "office_location": "Jeddah", "jobtitle": "Sales lead" }
+  },
   {
     "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e02",
     "name": "Omar Haddad",
     "email": "omar.haddad@demo.example",
-    "groups": ["entra-staff", "entra-it-approvers"]
+    "groups": ["entra-staff", "entra-it-approvers"],
+    "claims": { "employeeid": "E-0420", "department": "Sales", "office_location": "Jeddah", "jobtitle": "Regional sales manager" }
   },
-  { "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e03", "name": "Sara Khalil", "email": "sara.khalil@demo.example", "groups": ["entra-staff", "entra-finance"] },
-  { "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e04", "name": "Yousef Rahman", "email": "yousef.rahman@demo.example", "groups": ["entra-staff", "entra-it-desk"] }
+  {
+    "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e03",
+    "name": "Sara Khalil",
+    "email": "sara.khalil@demo.example",
+    "groups": ["entra-staff", "entra-finance", "entra-exec"],
+    "claims": { "employeeid": "E-0102", "department": "Finance", "office_location": "Riyadh", "jobtitle": "Finance director" }
+  },
+  {
+    "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e04",
+    "name": "Yousef Rahman",
+    "email": "yousef.rahman@demo.example",
+    "groups": ["entra-staff", "entra-it-desk", "entra-hr-ops"],
+    "claims": { "employeeid": "E-0733", "department": "Shared services", "office_location": "Riyadh", "jobtitle": "Service desk lead" }
+  },
+  {
+    "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e05",
+    "name": "Huda Saleh",
+    "email": "huda.saleh@demo.example",
+    "groups": ["entra-staff", "entra-hr-bp"],
+    "claims": { "employeeid": "E-0215", "department": "Human resources", "office_location": "Riyadh", "jobtitle": "HR business partner" }
+  },
+  {
+    "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e06",
+    "name": "Khalid Nasser",
+    "email": "khalid.nasser@demo.example",
+    "groups": ["entra-staff", "entra-procurement", "entra-logistics"],
+    "claims": { "employeeid": "E-0558", "department": "Procurement", "office_location": "Jeddah", "jobtitle": "Category buyer" }
+  }
 ]

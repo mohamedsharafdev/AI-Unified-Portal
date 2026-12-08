@@ -13,12 +13,15 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import caseSettingsMod from '../../dist/modules/case-workflow/case-workflow.settings.js';
 import approvalMod from '../../dist/platform/approval/approval.service.js';
 import catalogMod from '../../dist/platform/catalog/catalog.service.js';
 import fieldTypesMod from '../../dist/platform/renderer/field-types.js';
 import rendererMod from '../../dist/platform/renderer/renderer.service.js';
 import configMod from '../../dist/platform/shared/config/config.js';
 import dbMod from '../../dist/platform/shared/database/database.service.js';
+import studioMod from '../../dist/platform/studio/studio.service.js';
+import typeSettingsMod from '../../dist/platform/catalog/type-settings.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const people = JSON.parse(readFileSync(path.join(root, 'web/e2e/support/users.json'), 'utf8'));
@@ -44,6 +47,12 @@ const groups = {
   'entra-it-approvers': await group('IT approvers', 'entra-it-approvers'),
   'entra-finance': await group('Finance', 'entra-finance'),
   'entra-it-desk': await group('IT service desk', 'entra-it-desk'),
+  // Groups the Case Workflow definitions in definitions/case-workflow refer to (by name).
+  'entra-hr-bp': await group('HR business partners', 'entra-hr-bp'),
+  'entra-exec': await group('Executive committee', 'entra-exec'),
+  'entra-hr-ops': await group('HR operations', 'entra-hr-ops'),
+  'entra-procurement': await group('Procurement', 'entra-procurement'),
+  'entra-logistics': await group('Logistics', 'entra-logistics'),
 };
 const user = async (ext, email, name, isSystem = false) =>
   (await one(`INSERT INTO app.app_user (tenant_id, external_id, email, display_name, is_system) VALUES ($1, $2, $3, $4, $5) RETURNING id`, [T, ext, email, name, isSystem])).id;
@@ -53,8 +62,23 @@ for (const p of people) {
   await migrator.query(`INSERT INTO app.app_user_company (tenant_id, user_id, company_id) VALUES ($1, $2, $3)`, [T, ids[p.oid], hq.id]);
   for (const g of p.groups) await migrator.query(`INSERT INTO app.app_group_member (tenant_id, group_id, user_id) VALUES ($1, $2, $3)`, [T, groups[g], ids[p.oid]]);
 }
-const [layla, omar] = people.map((p) => ids[p.oid]);
-await migrator.query(`UPDATE app.app_user SET manager_id = $2 WHERE tenant_id = $1 AND id = $3`, [T, omar, layla]);
+const [layla, omar, sara, , huda, khalid] = people.map((p) => ids[p.oid]);
+// Org chart: Omar manages Layla and Khalid. Profiles also arrive in each sign-in token (SSO claims).
+for (const report of [layla, khalid]) await migrator.query(`UPDATE app.app_user SET manager_id = $2 WHERE tenant_id = $1 AND id = $3`, [T, omar, report]);
+for (const p of people) {
+  const c = p.claims ?? {};
+  const profile = Object.fromEntries(Object.entries({ employeeId: c.employeeid, department: c.department, branch: c.office_location, jobTitle: c.jobtitle }).filter(([, v]) => v));
+  await migrator.query(`UPDATE app.app_user SET profile = $3 WHERE tenant_id = $1 AND id = $2`, [T, ids[p.oid], JSON.stringify(profile)]);
+}
+await migrator.query(`INSERT INTO app.app_role_grant (tenant_id, role, user_id) VALUES ($1, 'hr.compensation', $2)`, [T, huda]);
+// Studio: Omar administers it (granted by operations at set-up); Huda designs and Sara publishes Case Workflow services.
+await migrator.query(
+  `INSERT INTO app.studio_role_assignment (tenant_id, role, user_id, app_code, valid, reason) VALUES
+     ($1, 'admin', $2, NULL, tstzrange(now(), now() + interval '365 days'), 'Demo set-up'),
+     ($1, 'designer', $3, 'cw', tstzrange(now(), now() + interval '365 days'), 'Demo set-up'),
+     ($1, 'publisher', $4, 'cw', tstzrange(now(), now() + interval '365 days'), 'Demo set-up')`,
+  [T, omar, huda, sara],
+);
 // Two catalog administrators (maker and checker); seed-only accounts that never sign in.
 const adminA = await user('seed-catalog-maker', 'catalog.maker@demo.example', 'Catalog maker', true);
 const adminB = await user('seed-catalog-checker', 'catalog.checker@demo.example', 'Catalog checker', true);
@@ -73,7 +97,10 @@ await migrator.end();
 const db = new dbMod.DatabaseService(configMod.loadConfig());
 const renderer = new rendererMod.RendererService(new fieldTypesMod.FieldTypeRegistry());
 const approvals = new approvalMod.ApprovalService();
-const catalog = new catalogMod.CatalogService(renderer, approvals);
+const typeSettings = new typeSettingsMod.TypeSettingsRegistry();
+typeSettings.register(caseSettingsMod.caseSettingsValidator);
+const catalog = new catalogMod.CatalogService(renderer, approvals, typeSettings);
+const studio = new studioMod.StudioService(catalog, approvals, renderer, typeSettings, { APP_ENVIRONMENT: 'dev' });
 const as = (userId, fn) => db.transaction('rw', { tenantId: T, userId, companyIds: [hq.id], roles: ['platform.catalog_admin'] }, fn);
 const L = (en, ar) => ({ en, ar });
 
@@ -182,6 +209,15 @@ await service({
     { key: 'reason', type: 'textarea', label: L('Reason', 'السبب'), required: true, maxLength: 1000 },
   ],
 });
+
+// Case Workflow services from their JSON definitions in Git, through the Studio (maker-checker).
+const asStudio = (userId, role, fn) => db.transaction('rw', { tenantId: T, userId, companyIds: [hq.id], roles: [`studio.${role}`] }, fn);
+for (const file of ['job-change-request.json', 'fish-quotation.json']) {
+  const pkg = JSON.parse(readFileSync(path.join(root, 'definitions/case-workflow', file), 'utf8'));
+  const change = await asStudio(huda, 'designer', () => studio.importPackage('cw', pkg, `Load ${file} from Git`));
+  await asStudio(huda, 'designer', () => studio.submit(change.id));
+  await asStudio(sara, 'publisher', () => studio.publish(change.id, 'Loaded from Git'));
+}
 
 await db.onApplicationShutdown();
 console.log(`demo tenant ready: open the portal with ?tenant=demo (IdP ${IDP_ISSUER})`);
