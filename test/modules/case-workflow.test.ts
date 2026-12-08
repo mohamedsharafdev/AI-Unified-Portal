@@ -38,7 +38,7 @@ describe('Case Workflow: workflow_case', () => {
     t = await createTenant('cw');
     u = await addUsers(t, ['admin2', 'manager', 'director']);
     pump = new EventPump();
-    new WorkflowCaseLifecycle(pump.registry, approvals).onModuleInit();
+    new WorkflowCaseLifecycle(pump.registry, approvals, catalog).onModuleInit();
     const spec = {
       stages: [
         { key: 'manager', name: 'Manager', approvers: [{ type: 'user', userId: u.manager }] },
@@ -70,7 +70,7 @@ describe('Case Workflow: workflow_case', () => {
     expect(r.number).toMatch(/^REQ\d+$/);
     expect(r.request).toMatchObject({ serviceVersionId: svcVersion, formData: { item: 'laptop' } });
     const row = await caseRow(r.id);
-    expect(row).toMatchObject({ service_version_id: svcVersion, workflow_version_id: flowVersion, case_type_id: null, outcome: null });
+    expect(row).toMatchObject({ service_version_id: svcVersion, workflow_version_id: flowVersion, case_state: "awaiting_approval", outcome: null });
     expect(row.service_id).toEqual(expect.any(String));
   });
 

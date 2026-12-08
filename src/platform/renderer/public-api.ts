@@ -3,3 +3,5 @@ export { type FieldSpec, type FormSchema, type SchemaIssue, fieldKeys, validateF
 export { RendererModule } from './renderer.module';
 export { type FieldError, type ResolvedField } from './renderer.service';
 export { RendererService, type SubmissionResult } from './renderer.service';
+export { accessStageKeys, PREFILL_SOURCES } from './form-schema';
+export type { PrefillValues } from './renderer.service';

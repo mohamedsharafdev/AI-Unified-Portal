@@ -53,6 +53,7 @@ const dateConfig = z.object({ min: z.iso.date().optional(), max: z.iso.date().op
 const selectConfig = z.object({ options: optionList }).strict();
 const multiConfig = z.object({ options: optionList, maxItems: z.number().int().min(1).optional() }).strict();
 const empty = z.object({}).strict();
+const attachmentConfig = z.object({ maxFiles: z.number().int().min(1).max(20).optional() }).strict();
 
 /** Erases the settings type so definitions of different types can share one registry. */
 export function defineFieldType<C>(def: FieldTypeDefinition<C>): FieldTypeDefinition<unknown> {
@@ -100,6 +101,18 @@ export const BUILTIN_FIELD_TYPES: FieldTypeDefinition<unknown>[] = [
   }),
   // A user reference. Existence and visibility are checked by the caller that persists it.
   defineFieldType({ type: 'user', config: empty, value: () => z.uuid() }),
+  // Files of the request (attachment service ids). That they belong to the request and passed
+  // the virus scan is checked by the task type on submit, where the attachments are known.
+  defineFieldType({
+    type: 'attachment',
+    config: attachmentConfig,
+    value: (c: z.infer<typeof attachmentConfig>) =>
+      z
+        .array(z.uuid())
+        .min(1)
+        .max(c.maxFiles ?? 10)
+        .refine((v) => new Set(v).size === v.length, 'files must be unique'),
+  }),
 ];
 
 @Injectable()

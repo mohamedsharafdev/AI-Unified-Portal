@@ -37,6 +37,8 @@ const schema = z.object({
   CLAMD_HOST: z.string().default('localhost'),
   CLAMD_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
   ATTACHMENT_LINK_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+  /** Which environment this deployment is (shown in the Studio and stamped on exported packages). */
+  APP_ENVIRONMENT: z.enum(['dev', 'test', 'prod']).default('dev'),
   NOTIFICATION_POLL_INTERVAL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
 });
 

@@ -118,6 +118,7 @@ export class TokenVerifierService {
       c.groups,
     ]);
     const row = rows[0];
+    if (row && c.profile) await this.db.query('rw', 'SELECT app.provision_profile($1, $2, $3)', [issuer, externalId, JSON.stringify(c.profile)]);
     const value: Principal | null = row
       ? { tenantId, userId: row.user_id, externalId, companyIds: row.company_ids, groupIds: row.group_ids, roles: row.roles }
       : null;
@@ -132,11 +133,19 @@ export class TokenVerifierService {
  * carry upn. groups is absent when not configured or on overage (too many
  * groups); null then means "leave memberships as they are".
  */
-export function identityClaims(p: JWTPayload): { email: string | null; name: string | null; groups: string[] | null } {
+export function identityClaims(p: JWTPayload): { email: string | null; name: string | null; groups: string[] | null; profile: Record<string, string> | null } {
   const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
   const email = [p.email, p.preferred_username, p.upn].map(str).find((v) => v !== null && /^[^@\s]+@[^@\s]+$/.test(v)) ?? null;
   const groups = Array.isArray(p.groups) && p.groups.every((g) => typeof g === 'string') ? (p.groups as string[]).slice(0, 1000) : null;
-  return { email, name: str(p.name), groups };
+  // Employee attributes for read-only auto-filled form fields (Entra optional / mapped claims).
+  const first = (...keys: string[]) => keys.map((k) => str(p[k])).find((v) => v !== null) ?? null;
+  const entries = Object.entries({
+    employeeId: first('employeeid', 'employee_id', 'employeeId'),
+    department: first('department'),
+    branch: first('branch', 'office_location', 'officeLocation'),
+    jobTitle: first('jobtitle', 'job_title', 'jobTitle'),
+  }).filter((e): e is [string, string] => e[1] !== null);
+  return { email, name: str(p.name), groups, profile: entries.length ? Object.fromEntries(entries) : null };
 }
 
 export const remoteKeySetFactory: KeySetFactory = (jwksUri) =>

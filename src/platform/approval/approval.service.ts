@@ -1,10 +1,66 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { currentDbContext, currentTx } from '../shared/database/request-context';
 import { emitEvent, isPgError } from '../shared/database/sql';
 import { conflict, forbidden, invalid, notFound } from '../shared/errors/domain-error';
 import { compileCached } from '../shared/expression/expression';
-import { type ApprovalSnapshot, type ApproverRule, type SnapshotStage, validateSpec } from './approval-spec';
+import { type ApprovalSnapshot, type ApprovalSpec, type ApproverRule, type SnapshotStage, type SpecIssue, validateSpec } from './approval-spec';
+
+export interface DefinitionVersionView {
+  id: string;
+  definitionId: string;
+  code: string;
+  name: string;
+  appCode: string | null;
+  versionNo: number;
+  status: 'draft' | 'published' | 'retired';
+  spec: ApprovalSpec;
+  createdBy: string;
+  publishedBy: string | null;
+  createdAt: string;
+  publishedAt: string | null;
+}
+
+export interface DryRunResult {
+  stages: { key: string; name: string; applies: boolean; approvers: string[]; slaMinutes: number | null; conditionError?: string }[];
+  problems: string[];
+}
+
+interface DefinitionVersionRow {
+  id: string;
+  definition_id: string;
+  code: string;
+  name: string;
+  app_code: string | null;
+  version_no: number;
+  status: DefinitionVersionView['status'];
+  spec: ApprovalSpec;
+  created_by: string;
+  published_by: string | null;
+  created_at: Date;
+  published_at: Date | null;
+}
+
+const DEFINITION_VERSION_SQL = `
+  SELECT v.id, v.definition_id, d.code, d.name, d.app_code, v.version_no, v.status, v.spec, v.created_by, v.published_by, v.created_at, v.published_at
+    FROM app.approval_definition_version v JOIN app.approval_definition d ON d.tenant_id = v.tenant_id AND d.id = v.definition_id`;
+
+function definitionVersionView(r: DefinitionVersionRow): DefinitionVersionView {
+  return {
+    id: r.id,
+    definitionId: r.definition_id,
+    code: r.code,
+    name: r.name,
+    appCode: r.app_code,
+    versionNo: r.version_no,
+    status: r.status,
+    spec: r.spec,
+    createdBy: r.created_by,
+    publishedBy: r.published_by,
+    createdAt: r.created_at.toISOString(),
+    publishedAt: r.published_at?.toISOString() ?? null,
+  };
+}
 
 export type Decision = 'approve' | 'reject' | 'return' | 'reassign' | 'comment';
 
@@ -65,19 +121,44 @@ export interface InboxItem {
  * caller's transaction; integrity rules (separation of duties, approver
  * membership, delegation validity) are re-checked by database triggers.
  */
+/**
+ * A task type's check before a decision is recorded (extension point). The engine
+ * stays type-agnostic: it looks up the task's class and calls the guard registered
+ * for it, e.g. "fields this stage must fill are filled". Return problems to refuse.
+ */
+export interface DecisionGuard {
+  readonly sysClassName: string;
+  check(input: { taskId: string; stageKey: string; decision: Decision }): Promise<{ field: string; message: string }[]>;
+}
+
+@Injectable()
+export class DecisionGuardRegistry {
+  private readonly guards = new Map<string, DecisionGuard>();
+  register(g: DecisionGuard): void {
+    if (this.guards.has(g.sysClassName)) throw new Error(`Decision guard already registered: ${g.sysClassName}`);
+    this.guards.set(g.sysClassName, g);
+  }
+  get(sysClassName: string): DecisionGuard | undefined {
+    return this.guards.get(sysClassName);
+  }
+}
+
 @Injectable()
 export class ApprovalService {
+  constructor(@Optional() private readonly guards: DecisionGuardRegistry = new DecisionGuardRegistry()) {}
+
   // ---------------------------------------------------------------- definitions
 
-  async createDefinitionVersion(code: string, name: string, spec: unknown): Promise<{ definitionId: string; versionId: string; versionNo: number }> {
+  async createDefinitionVersion(code: string, name: string, spec: unknown, appCode?: string): Promise<{ definitionId: string; versionId: string; versionNo: number }> {
     const tx = currentTx();
     const { tenantId, userId } = this.ctx();
     const check = validateSpec(spec);
     if (!check.spec) throw invalid('approval_spec_invalid', 'Approval definition is not valid', check.issues);
     const def = await tx.query<{ id: string }>(
-      `INSERT INTO app.approval_definition (tenant_id, code, name) VALUES ($1, $2, $3)
-       ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
-      [tenantId, code, name],
+      `INSERT INTO app.approval_definition (tenant_id, code, name, app_code) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name, app_code = coalesce(app.approval_definition.app_code, EXCLUDED.app_code)
+       RETURNING id`,
+      [tenantId, code, name, appCode ?? null],
     );
     const definitionId = def.rows[0]!.id;
     const v = await tx.query<{ id: string; version_no: number }>(
@@ -92,8 +173,12 @@ export class ApprovalService {
 
   /** Maker-checker: the database refuses a publisher who created the version. */
   async publishDefinitionVersion(versionId: string): Promise<void> {
+    await this.publishAs(versionId, this.ctx().userId);
+  }
+
+  private async publishAs(versionId: string, userId: string | undefined): Promise<void> {
     const tx = currentTx();
-    const { tenantId, userId } = this.ctx();
+    const { tenantId } = this.ctx();
     try {
       const r = await tx.query(
         `UPDATE app.approval_definition_version SET status = 'published', published_at = now(), published_by = $3
@@ -107,6 +192,136 @@ export class ApprovalService {
       }
       throw e;
     }
+  }
+
+  /** Replaces the spec of a draft version (Studio editing). Published versions are frozen by the database. */
+  async updateDraftVersion(versionId: string, spec: unknown, name?: string): Promise<void> {
+    const tx = currentTx();
+    const { tenantId } = this.ctx();
+    const check = validateSpec(spec);
+    if (!check.spec) throw invalid('approval_spec_invalid', 'Approval definition is not valid', check.issues);
+    const r = await tx.query<{ definition_id: string }>(
+      `UPDATE app.approval_definition_version SET spec = $3 WHERE tenant_id = $1 AND id = $2 AND status = 'draft' RETURNING definition_id`,
+      [tenantId, versionId, JSON.stringify(check.spec)],
+    );
+    if (!r.rows[0]) throw notFound('Draft approval definition version');
+    if (name) await tx.query(`UPDATE app.approval_definition SET name = $3 WHERE tenant_id = $1 AND id = $2`, [tenantId, r.rows[0].definition_id, name]);
+  }
+
+  /** Deletes a draft version (published and retired versions are kept for ever). */
+  async deleteDraftVersion(versionId: string): Promise<void> {
+    const { tenantId } = this.ctx();
+    const r = await currentTx().query(`DELETE FROM app.approval_definition_version WHERE tenant_id = $1 AND id = $2 AND status = 'draft'`, [tenantId, versionId]);
+    if (r.rowCount === 0) throw notFound('Draft approval definition version');
+  }
+
+  /** One definition version with its definition (Studio, export, validation). */
+  async getDefinitionVersion(versionId: string): Promise<DefinitionVersionView | null> {
+    const { rows } = await currentTx().query<DefinitionVersionRow>(
+      `${DEFINITION_VERSION_SQL} WHERE v.tenant_id = $1 AND v.id = $2`,
+      [this.ctx().tenantId, versionId],
+    );
+    return rows[0] ? definitionVersionView(rows[0]) : null;
+  }
+
+  /** All versions of the definitions of an app (NULL app: definitions made outside the Studio), newest first. */
+  async listDefinitionVersions(filter: { appCode?: string | null; code?: string }): Promise<DefinitionVersionView[]> {
+    const { rows } = await currentTx().query<DefinitionVersionRow>(
+      `${DEFINITION_VERSION_SQL}
+        WHERE v.tenant_id = $1
+          AND ($2::boolean IS FALSE OR d.app_code IS NOT DISTINCT FROM $3)
+          AND ($4::text IS NULL OR d.code = $4)
+        ORDER BY d.code, v.version_no DESC`,
+      [this.ctx().tenantId, filter.appCode !== undefined, filter.appCode ?? null, filter.code ?? null],
+    );
+    return rows.map(definitionVersionView);
+  }
+
+  /** Republishes the content of an earlier version as a new version (rollback). Author of the copy is the original author. */
+  async restoreDefinitionVersion(fromVersionId: string): Promise<string> {
+    const tx = currentTx();
+    const { tenantId, userId } = this.ctx();
+    const src = await this.getDefinitionVersion(fromVersionId);
+    if (!src || src.status === 'draft') throw notFound('Published approval definition version');
+    const { rows } = await tx.query<{ id: string }>(
+      `INSERT INTO app.approval_definition_version (tenant_id, definition_id, version_no, spec, created_by)
+       SELECT $1, $2, coalesce(max(version_no), 0) + 1, $3, $4 FROM app.approval_definition_version WHERE tenant_id = $1 AND definition_id = $2
+       RETURNING id`,
+      [tenantId, src.definitionId, JSON.stringify(src.spec), src.createdBy],
+    );
+    await this.publishAs(rows[0]!.id, userId);
+    return rows[0]!.id;
+  }
+
+  /**
+   * References a spec makes that cannot be checked by its shape: users and groups must
+   * exist and be active, groups must have members, roles must be held by someone.
+   * ("missing approvers" in the Studio's automatic validation.)
+   */
+  async checkReferences(spec: ApprovalSpec): Promise<SpecIssue[]> {
+    const tx = currentTx();
+    const { tenantId } = this.ctx();
+    const issues: SpecIssue[] = [];
+    for (const [i, s] of spec.stages.entries()) {
+      const rules = [...s.approvers.map((a, j) => [`stages.${i}.approvers.${j}`, a] as const), ...(s.escalation?.approvers ?? []).map((a, j) => [`stages.${i}.escalation.approvers.${j}`, a] as const)];
+      for (const [path, r] of rules) {
+        if (r.type === 'user') {
+          const u = await tx.query(`SELECT 1 FROM app.app_user WHERE tenant_id = $1 AND id = $2 AND active AND NOT is_system`, [tenantId, r.userId]);
+          if (!u.rowCount) issues.push({ path, message: `stage '${s.name}': the approver is not an active user` });
+        } else if (r.type === 'group') {
+          const g = await tx.query<{ active: boolean; members: number }>(
+            `SELECT g.active, (SELECT count(*)::int FROM app.app_group_member m WHERE m.tenant_id = g.tenant_id AND m.group_id = g.id) AS members
+               FROM app.app_group g WHERE g.tenant_id = $1 AND g.id = $2`,
+            [tenantId, r.groupId],
+          );
+          const row = g.rows[0];
+          if (!row || !row.active) issues.push({ path, message: `stage '${s.name}': the approver group does not exist or is inactive` });
+          else if (row.members === 0) issues.push({ path, message: `stage '${s.name}': the approver group has no members` });
+        } else if (r.type === 'role') {
+          const holders = await this.resolveApprovers(tx, tenantId, [r], '00000000-0000-0000-0000-000000000000', null, {});
+          if (holders.length === 0) issues.push({ path, message: `stage '${s.name}': nobody holds the role ${r.role}` });
+        }
+      }
+    }
+    return issues;
+  }
+
+  /**
+   * Test run: which stages a request with this data would go through and who would approve,
+   * without writing anything. Uses the same resolution as start().
+   */
+  async dryRun(spec: ApprovalSpec, requesterId: string, context: Record<string, unknown>): Promise<DryRunResult> {
+    const tx = currentTx();
+    const { tenantId } = this.ctx();
+    const requester = await tx.query<{ manager_id: string | null }>(`SELECT manager_id FROM app.app_user WHERE tenant_id = $1 AND id = $2`, [tenantId, requesterId]);
+    const managerId = requester.rows[0]?.manager_id ?? null;
+    const evalContext = { ...context, requester: { id: requesterId, ...(context.requester as object | undefined) } };
+    const stages: DryRunResult['stages'] = [];
+    for (const s of spec.stages) {
+      let applies = true;
+      let conditionError: string | undefined;
+      if (s.condition) {
+        try {
+          applies = compileCached(s.condition).test(evalContext);
+        } catch (e) {
+          applies = false;
+          conditionError = (e as Error).message;
+        }
+      }
+      const approvers = applies ? await this.resolveApprovers(tx, tenantId, s.approvers, requesterId, managerId, evalContext) : [];
+      stages.push({ key: s.key, name: s.name, applies, approvers, slaMinutes: s.slaMinutes ?? null, ...(conditionError ? { conditionError } : {}) });
+    }
+    const applied = stages.filter((s) => s.applies);
+    const problems: string[] = [];
+    if (applied.length === 0) problems.push('No stage applies to this request');
+    for (const s of applied) if (s.approvers.length === 0) problems.push(`Stage '${s.name}' has no eligible approver for this requester`);
+    return { stages, problems };
+  }
+
+  /** Stage keys of a definition version (the catalog checks form access rules against them). */
+  async stageKeys(versionId: string): Promise<string[] | null> {
+    const v = await this.getDefinitionVersion(versionId);
+    return v ? v.spec.stages.map((s) => s.key) : null;
   }
 
   // ---------------------------------------------------------------- execution
@@ -212,6 +427,12 @@ export class ApprovalService {
     if (input.decision === 'reassign' && !input.reassignTo) throw invalid('reassign_target_required', 'reassignTo is required');
 
     const onBehalfOf = input.decision === 'comment' ? null : await this.actingFor(tx, tenantId, step.id, userId);
+    if (input.decision !== 'comment') {
+      const cls = await tx.query<{ sys_class_name: string }>(`SELECT sys_class_name FROM app.task WHERE tenant_id = $1 AND id = $2`, [tenantId, input.taskId]);
+      const guard = cls.rows[0] ? this.guards.get(cls.rows[0].sys_class_name) : undefined;
+      const problems = guard ? await guard.check({ taskId: input.taskId, stageKey: stage.key, decision: input.decision }) : [];
+      if (problems.length) throw invalid('decision_blocked', 'Complete the fields this stage requires first', problems);
+    }
     await tx.query(
       `INSERT INTO app.approval_decision (tenant_id, instance_id, step_id, task_id, actor_id, on_behalf_of, decision, comment, reassigned_to)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
@@ -445,7 +666,7 @@ export class ApprovalService {
   async forTask(taskId: string): Promise<{
     instance: Pick<InstanceRow, 'id' | 'state' | 'current_stage' | 'round'> & { stages: SnapshotStage[] };
     steps: (StepRow & { approvers: { user_id: string; pending: boolean; source: string }[] })[];
-    decisions: { actor_id: string; on_behalf_of: string | null; decision: string; comment: string; decided_at: Date }[];
+    decisions: { step_id: string; actor_id: string; on_behalf_of: string | null; decision: string; comment: string; decided_at: Date }[];
   } | null> {
     const tx = currentTx();
     const { tenantId } = this.ctx();
@@ -462,7 +683,7 @@ export class ApprovalService {
       [tenantId, taskId],
     );
     const decisions = await tx.query(
-      `SELECT actor_id, on_behalf_of, decision, comment, decided_at FROM app.approval_decision
+      `SELECT step_id, actor_id, on_behalf_of, decision, comment, decided_at FROM app.approval_decision
         WHERE tenant_id = $1 AND task_id = $2 ORDER BY decided_at, id`,
       [tenantId, taskId],
     );

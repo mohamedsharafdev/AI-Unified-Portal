@@ -19,6 +19,8 @@ export interface RuntimeField {
   visibleWhen?: string;
   readOnly: boolean;
   default?: unknown;
+  /** Pre-filled by the server (requester profile): the value comes from the data, not from default. */
+  prefill?: string;
 }
 
 export interface FieldState {
@@ -34,9 +36,20 @@ export interface ConditionError {
   message: string;
 }
 
+/**
+ * Per-view overrides (stage-aware security). hidden: fields this viewer does
+ * not see at all (they also do not feed conditions). required: fields this
+ * viewer must fill in addition to the form's own rules.
+ */
+export interface ViewOverrides {
+  hidden?: ReadonlySet<string>;
+  required?: ReadonlySet<string>;
+}
+
 export function evaluateForm(
   fields: readonly RuntimeField[],
   data: Readonly<Record<string, unknown>>,
+  view: ViewOverrides = {},
 ): { fields: FieldState[]; errors: ConditionError[] } {
   const ctx: Record<string, unknown> = {};
   const out: FieldState[] = [];
@@ -52,9 +65,9 @@ export function evaluateForm(
     }
   };
   for (const f of fields) {
-    const visible = cond(f.key, f.visibleWhen, true);
-    const required = visible && (f.required || cond(f.key, f.requiredWhen, false));
-    const value = f.readOnly ? f.default : (data[f.key] ?? f.default);
+    const visible = !view.hidden?.has(f.key) && cond(f.key, f.visibleWhen, true);
+    const required = visible && (f.required || view.required?.has(f.key) === true || cond(f.key, f.requiredWhen, false));
+    const value = f.readOnly && !f.prefill ? f.default : (data[f.key] ?? f.default);
     if (visible && !isEmptyValue(value)) ctx[f.key] = value;
     out.push({ key: f.key, visible, required, value: visible ? value : undefined });
   }

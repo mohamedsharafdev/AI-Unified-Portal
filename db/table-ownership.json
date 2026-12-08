@@ -12,7 +12,8 @@
     "app_group_member",
     "app_user_company",
     "app_role_grant",
-    "class_config"
+    "class_config",
+    "app_registry"
   ],
   "owners": {
     "platform/shared": [
@@ -62,7 +63,16 @@
       "task_search"
     ],
     "modules/case-workflow": [
-      "workflow_case"
+      "workflow_case",
+      "case_task",
+      "case_fulfilment"
+    ],
+    "platform/studio": [
+      "studio_role",
+      "studio_role_assignment",
+      "studio_change_request",
+      "studio_change_item",
+      "studio_audit"
     ]
   }
 }

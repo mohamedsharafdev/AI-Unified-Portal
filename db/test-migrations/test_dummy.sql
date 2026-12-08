@@ -1,6 +1,9 @@
 -- Test-only task class. Applied by the test harness after the real
 -- migrations, never in deployed environments. It proves that the platform and
 -- the Phase 1 engines work for any class registered through the standard pattern.
+INSERT INTO app.app_registry (code, name, description) VALUES ('test', 'Test application', 'Test-only task classes')
+ON CONFLICT (code) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS app.test_dummy (
   tenant_id       uuid        NOT NULL,
   id              uuid        NOT NULL,

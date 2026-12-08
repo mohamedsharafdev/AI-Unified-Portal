@@ -10,6 +10,7 @@ import { RendererModule } from './platform/renderer/public-api';
 import { SearchModule } from './platform/search/public-api';
 import { SharedPlatformModule } from './platform/shared/shared.module';
 import { SlaModule } from './platform/sla/public-api';
+import { StudioModule } from './platform/studio/public-api';
 import { BaseTaskModule } from './platform/task/public-api';
 
 /** HTTP API process. Type modules (Phase 4 onwards) are added here and register into the BaseTask registries. */
@@ -26,6 +27,7 @@ import { BaseTaskModule } from './platform/task/public-api';
     BaseTaskModule,
     SearchModule,
     ProfileModule,
+    StudioModule,
     CaseWorkflowModule,
   ],
 })

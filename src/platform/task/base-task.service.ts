@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { ApprovalService } from '../approval/public-api';
 import { CatalogService, type PublishedService } from '../catalog/public-api';
-import { type FormSchema, RendererService } from '../renderer/public-api';
+import { type FormSchema, type PrefillValues, RendererService } from '../renderer/public-api';
+import { viewForm, type Viewer } from '../shared/form-runtime/form-access';
 import { currentDbContext, currentTx } from '../shared/database/request-context';
 import { isPgError } from '../shared/database/sql';
 import { conflict, forbidden, invalid, notFound } from '../shared/errors/domain-error';
@@ -99,7 +100,7 @@ export class BaseTaskService {
     const { tenantId, userId, companyIds } = userCtx();
     const svc = await this.catalog.getPublished(serviceCode);
     const handler = this.handlerFor(svc.sysClassName);
-    const data = this.validateForm(svc, a.formData, a.submit ? 'submit' : 'draft');
+    const data = this.validateForm(svc, a.formData, a.submit ? 'submit' : 'draft', await this.catalog.prefillFor(userId));
     const companyId = a.companyId ?? (companyIds.length === 1 ? companyIds[0] : undefined);
     if (!companyId) throw invalid('company_required', 'Choose the company this request is for');
     if (!companyIds.includes(companyId)) throw forbidden('company_not_allowed', 'You cannot raise requests for this company');
@@ -114,7 +115,10 @@ export class BaseTaskService {
     });
     const request: RequestData = { serviceVersionId: svc.serviceVersionId, formVersionId: svc.formVersionId, formData: data };
     await handler.saveRequest(tx, { tenantId, taskId }, request, true);
-    if (a.submit) await this.startWorkflow(svc, taskId, userId, data);
+    if (a.submit) {
+      await this.checkSubmit(handler, { tenantId, taskId }, request, svc.form);
+      await this.startWorkflow(svc, taskId, userId, data);
+    }
     return this.get(taskId);
   }
 
@@ -122,7 +126,7 @@ export class BaseTaskService {
   async updateDraft(taskId: string, formData: unknown): Promise<TaskDetail> {
     const { task, handler, request } = await this.lockOwnDraft(taskId);
     const svc = await this.catalog.getVersion(request.serviceVersionId);
-    const data = this.validateForm(svc, formData, 'draft');
+    const data = this.validateForm(svc, formData, 'draft', await this.catalog.prefillFor(task.opened_by));
     await handler.saveRequest(currentTx(), { tenantId: task.tenant_id, taskId }, { ...request, formData: data }, false);
     return this.get(taskId);
   }
@@ -134,8 +138,9 @@ export class BaseTaskService {
     const svc = await this.catalog.getVersion(request.serviceVersionId);
     // A draft is not running yet: if its service version was replaced, the user restarts on the new one.
     if (svc.status !== 'published') throw conflict('service_version_retired', 'This service has changed since the draft was saved; start a new request');
-    const data = this.validateForm(svc, formData ?? request.formData, 'submit');
+    const data = this.validateForm(svc, formData ?? request.formData, 'submit', await this.catalog.prefillFor(task.opened_by));
     await handler.saveRequest(tx, { tenantId: task.tenant_id, taskId }, { ...request, formData: data }, false);
+    await this.checkSubmit(handler, { tenantId: task.tenant_id, taskId }, { ...request, formData: data }, svc.form);
     await tx.query(`UPDATE app.task SET state = 'open' WHERE tenant_id = $1 AND id = $2`, [task.tenant_id, taskId]);
     await this.startWorkflow(svc, taskId, task.opened_by, data);
     return this.get(taskId);
@@ -171,7 +176,7 @@ export class BaseTaskService {
     const svc = request ? await this.catalog.getVersion(request.serviceVersionId, locale) : null;
     return {
       ...view,
-      request,
+      request: request && svc ? { ...request, formData: await this.redact(taskId, view, svc.form, request.formData) } : request,
       service: svc ? { code: svc.code, name: svc.name, versionNo: svc.versionNo, status: svc.status } : null,
       form: svc ? svc.form : null,
       extension: handler ? await handler.detail(tx, key) : {},
@@ -222,7 +227,7 @@ export class BaseTaskService {
     }[filter];
     const { rows } = await currentTx().query<TaskRow>(
       `SELECT ${TASK_COLUMNS} FROM app.task t
-        WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL AND ${stateCond}
+        WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL AND t.parent_id IS NULL AND ${stateCond}
           AND ($3::timestamptz IS NULL OR (t.created_at, t.id) < ($3::timestamptz, $4::uuid))
         ORDER BY t.created_at DESC, t.id DESC LIMIT $5`,
       [tenantId, userId, cur?.at ?? null, cur?.id ?? null, n + 1],
@@ -254,12 +259,12 @@ export class BaseTaskService {
     const { tenantId, userId, groupIds } = userCtx();
     const { rows } = await currentTx().query<{ draft: number; open: number; completed: number; archived: number; todo: number }>(
       `SELECT
-         (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL AND t.state = 'draft') AS draft,
-         (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL
+         (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL AND t.parent_id IS NULL AND t.state = 'draft') AS draft,
+         (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL AND t.parent_id IS NULL
              AND t.state <> 'draft' AND t.closed_at IS NULL) AS open,
-         (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL
+         (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL AND t.parent_id IS NULL
              AND t.closed_at >= now() - make_interval(days => ${COMPLETED_WINDOW_DAYS})) AS completed,
-         (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL
+         (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL AND t.parent_id IS NULL
              AND t.closed_at < now() - make_interval(days => ${COMPLETED_WINDOW_DAYS})) AS archived,
          (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.deleted_at IS NULL AND t.closed_at IS NULL AND t.state <> 'draft'
              AND (t.assigned_to = $2 OR (t.assigned_to IS NULL AND t.assignment_group_id = ANY ($3::uuid[])))) AS todo`,
@@ -306,8 +311,32 @@ export class BaseTaskService {
     await this.approvals.start({ taskId, definitionVersionId: svc.approvalDefinitionVersionId, requesterId, context: formData });
   }
 
-  private validateForm(svc: PublishedService, formData: unknown, mode: 'submit' | 'draft'): Record<string, unknown> {
-    const r = this.renderer.validateSubmission(svc.form, formData, mode);
+  private async checkSubmit(handler: TaskTypeHandler, key: { tenantId: string; taskId: string }, request: RequestData, form: FormSchema): Promise<void> {
+    if (!handler.validateSubmit) return;
+    const errors = await handler.validateSubmit(currentTx(), key, request, form);
+    if (errors.length) throw invalid('form_data_invalid', 'Some fields need attention', errors);
+  }
+
+  /**
+   * Stage- and role-aware view of the answers (form access rules): a viewer gets only the
+   * fields they may see. Without access rules the answers are returned as stored.
+   */
+  private async redact(taskId: string, view: TaskView, form: FormSchema, formData: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (!form.access) return formData;
+    const c = currentDbContext();
+    const pending = await this.approvals.myPendingStep(taskId);
+    const viewer: Viewer = pending
+      ? { kind: 'approver', stageKey: pending.stageKey, roles: c.roles ?? [] }
+      : view.openedBy === c.userId && view.state === 'draft'
+        ? { kind: 'requester' }
+        : { kind: 'reader', roles: c.roles ?? [] };
+    const fields = viewForm(form.fields, form.access, formData, viewer);
+    // A field the requester could not see at submit stays readable to them once filled (unless role-restricted).
+    return Object.fromEntries(fields.filter((f) => f.visible && f.value !== undefined).map((f) => [f.key, f.value]));
+  }
+
+  private validateForm(svc: PublishedService, formData: unknown, mode: 'submit' | 'draft', prefill: PrefillValues): Record<string, unknown> {
+    const r = this.renderer.validateSubmission(svc.form, formData, mode, prefill);
     if (!r.ok) throw invalid('form_data_invalid', 'Some fields need attention', r.errors);
     return r.data;
   }

@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { currentDbContext } from '../shared/database/request-context';
 import { localeOf } from '../shared/http/locale';
 import { parseBody } from '../shared/http/validation';
 import { CatalogService } from './catalog.service';
@@ -14,8 +15,8 @@ export class CatalogController {
   }
 
   @Get('services/:code')
-  get(@Param('code') code: string, @Headers('accept-language') lang?: string) {
-    return this.catalog.getVisible(code, localeOf(lang));
+  async get(@Param('code') code: string, @Headers('accept-language') lang?: string) {
+    return this.catalog.getVisible(code, localeOf(lang), await this.catalog.prefillFor(currentDbContext().userId));
   }
 }
 
