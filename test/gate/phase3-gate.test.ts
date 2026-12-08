@@ -20,6 +20,8 @@ import { EventPump } from '../support/pump';
 describe('Phase 3 gate: a new service with no code change', () => {
   let app: INestApplication;
   let idp: TestIdp;
+  let idp2: TestIdp;
+  const idpOf: Record<string, () => TestIdp> = {};
   let t: TenantFixture;
   let t2: TenantFixture;
   let u: Record<string, string>;
@@ -28,9 +30,12 @@ describe('Phase 3 gate: a new service with no code change', () => {
   const oid: Record<string, string> = {};
   const http = () => request(app.getHttpServer());
   const api = (path: string) => `/api/v1${path}`;
-  const auth = async (who: string) => `Bearer ${await idp.token(oid[who]!)}`;
-  const post = async (who: string, path: string, body: unknown, status: number) =>
-    (await http().post(api(path)).set('Authorization', await auth(who)).set('Idempotency-Key', randomUUID()).send(body as object).expect(status)).body;
+  const auth = async (who: string) => `Bearer ${await (idpOf[who]?.() ?? idp).token(oid[who]!)}`;
+  const post = async (who: string, path: string, body: unknown, status: number) => {
+    const res = await http().post(api(path)).set('Authorization', await auth(who)).set('Idempotency-Key', randomUUID()).send(body as object);
+    if (res.status !== status) throw new Error(`POST ${path} as ${who}: expected ${status}, got ${res.status} ${JSON.stringify(res.body)}`);
+    return res.body;
+  };
   const put = async (who: string, path: string, body: unknown, status: number) =>
     (await http().put(api(path)).set('Authorization', await auth(who)).send(body as object).expect(status)).body;
   const get = async (who: string, path: string, status = 200) => (await http().get(api(path)).set('Authorization', await auth(who)).expect(status)).body;
@@ -52,7 +57,9 @@ describe('Phase 3 gate: a new service with no code change', () => {
     u2 = await addUsers(t2, ['admin2', 'designer2', 'publisher2']);
     idp = await TestIdp.create();
     await idp.register(t.tenantId);
-    await idp.register(t2.tenantId).catch(() => undefined);
+    idp2 = await TestIdp.create();
+    await idp2.register(t2.tenantId);
+    for (const k of ['admin2', 'designer2', 'publisher2']) idpOf[k] = () => idp2;
     for (const k of ['admin', 'designer', 'publisher', 'auditor', 'manager', 'outsider']) oid[k] = await provision(t, u[k]!, [t.companyA]);
     oid.alice = await provision(t, t.alice, [t.companyA]);
     await addToGroup(t, t.groupOps, [u.manager!]);
@@ -68,7 +75,7 @@ describe('Phase 3 gate: a new service with no code change', () => {
         { key: 'ops', name: 'Operations', condition: 'amount > 1000', approvers: [{ type: 'group', groupId: t.groupOps }] },
       ],
     };
-    app = await createTestApp([idp], [AppModule]);
+    app = await createTestApp([idp, idp2], [AppModule]);
     pump = new EventPump();
     new WorkflowCaseLifecycle(pump.registry, app.get(ApprovalService), app.get(CatalogService)).onModuleInit();
   });
@@ -91,9 +98,10 @@ describe('Phase 3 gate: a new service with no code change', () => {
     expect(me.grants).toEqual([{ role: 'designer', appCode: 'cw', serviceCode: null, validUntil: expect.any(String) }]);
     expect((await get('designer', '/studio/apps')).map((a: { code: string }) => a.code)).toEqual(['cw']);
     // Design-time roles are not run-time roles: they do not open the platform admin API.
-    await post('designer', '/admin/catalog/forms', { code: 'sneaky', name: 'x', schema: form() }, 201).catch(() => undefined);
+    await post('designer', '/admin/catalog/forms', { code: 'sneaky', name: 'x', schema: form() }, 403);
     await get('designer', '/studio/roles', 403);
-    expect((await get('auditor', '/studio/roles')).length).toBe(3);
+    // Three granted here, plus the first admin granted by operations.
+    expect((await get('auditor', '/studio/roles')).length).toBe(4);
   });
 
   let changeId: string;
@@ -153,7 +161,8 @@ describe('Phase 3 gate: a new service with no code change', () => {
     expect(sub.status).toBe('in_review');
     await put('designer', `/studio/changes/${changeId}/items/form/${sub.items[0].versionId}`, { name: 'x', schema: form() }, 409);
     await post('designer', `/studio/changes/${changeId}/publish`, {}, 403);
-    await post('outsider', `/studio/changes/${changeId}/publish`, {}, 403);
+    // Not a Studio member: the change is not even visible.
+    await post('outsider', `/studio/changes/${changeId}/publish`, {}, 404);
     expect(await get('alice', '/catalog/services')).toEqual([]);
     const pub = await post('publisher', `/studio/changes/${changeId}/publish`, { comment: 'Looks right' }, 200);
     expect(pub).toMatchObject({ status: 'published', reviewedBy: u.publisher });
@@ -224,16 +233,14 @@ describe('Phase 3 gate: a new service with no code change', () => {
     expect(pkg.workflows[0].spec.stages[1].approvers[0]).toEqual({ type: 'group', group: 'Operations' });
 
     // Environment 2 (a second tenant stands in for the Test environment).
-    const idp2 = idp;
     for (const k of ['admin2', 'designer2', 'publisher2']) oid[k] = await provision(t2, u2[k]!, [t2.companyA]);
-    void idp2;
     await pool('app_migrator').query(
       `INSERT INTO app.studio_role_assignment (tenant_id, role, user_id, app_code, valid) VALUES ($1, 'designer', $2, 'cw', tstzrange(now(), now() + interval '30 days')),
               ($1, 'publisher', $3, 'cw', tstzrange(now(), now() + interval '30 days'))`,
       [t2.tenantId, u2.designer2, u2.publisher2],
     );
     // Unknown group in the target: refused with a clear message.
-    const broken = JSON.parse(JSON.stringify(pkg).replace('"Operations"', '"Nobody here"'));
+    const broken = JSON.parse(JSON.stringify(pkg).replace('"group":"Operations"', '"group":"Nobody here"'));
     const err = await post('designer2', '/studio/apps/cw/import', { package: broken }, 422);
     expect(err.details[0].message).toMatch(/group 'Nobody here' does not exist/);
     await addToGroup(t2, t2.groupOps, [u2.publisher2!]);

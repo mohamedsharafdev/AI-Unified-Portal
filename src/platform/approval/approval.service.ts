@@ -610,7 +610,8 @@ export class ApprovalService {
          JOIN app.approval_step s ON s.tenant_id = a.tenant_id AND s.id = a.step_id
          JOIN app.approval_instance i ON i.tenant_id = s.tenant_id AND i.id = s.instance_id
          JOIN app.task t ON t.tenant_id = a.tenant_id AND t.id = a.task_id AND t.deleted_at IS NULL
-        WHERE a.tenant_id = $1 AND a.pending
+        -- Separation of duties: one's own requests never show as work, even through a delegation.
+        WHERE a.tenant_id = $1 AND a.pending AND t.opened_by <> $2
           AND ($4::timestamptz IS NULL OR (a.opened_at, a.step_id) < ($4::timestamptz, $5::uuid))
         ORDER BY a.opened_at DESC, a.step_id DESC, (a.user_id = $2) DESC
         LIMIT $3`,
@@ -639,7 +640,8 @@ export class ApprovalService {
          FROM app.approval_step_approver a
          JOIN me ON me.user_id = a.user_id
          JOIN app.approval_step s ON s.tenant_id = a.tenant_id AND s.id = a.step_id AND s.state = 'open'
-        WHERE a.tenant_id = $1 AND a.task_id = $3 AND a.pending
+         JOIN app.task t ON t.tenant_id = a.tenant_id AND t.id = a.task_id
+        WHERE a.tenant_id = $1 AND a.task_id = $3 AND a.pending AND t.opened_by <> $2
         ORDER BY (a.user_id = $2) DESC
         LIMIT 1`,
       [tenantId, userId, taskId],
@@ -657,7 +659,7 @@ export class ApprovalService {
          FROM app.approval_step_approver a
          JOIN me ON me.user_id = a.user_id
          JOIN app.task t ON t.tenant_id = a.tenant_id AND t.id = a.task_id AND t.deleted_at IS NULL
-        WHERE a.tenant_id = $1 AND a.pending`,
+        WHERE a.tenant_id = $1 AND a.pending AND t.opened_by <> $2`,
       [tenantId, userId],
     );
     return rows[0]?.n ?? 0;

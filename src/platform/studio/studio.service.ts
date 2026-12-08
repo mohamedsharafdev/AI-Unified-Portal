@@ -830,7 +830,14 @@ export class StudioService {
   }
 
   private async setStatus(changeId: string, status: string): Promise<void> {
-    await currentTx().query(`UPDATE app.studio_change_request SET status = $3 WHERE tenant_id = $1 AND id = $2`, [user().tenantId, changeId, status]);
+    // Back to draft (or withdrawn) clears the last review; its comment stays visible to the author.
+    await currentTx().query(
+      `UPDATE app.studio_change_request SET status = $3,
+              reviewed_by = CASE WHEN $3 IN ('draft', 'withdrawn') THEN NULL ELSE reviewed_by END,
+              reviewed_at = CASE WHEN $3 IN ('draft', 'withdrawn') THEN NULL ELSE reviewed_at END
+        WHERE tenant_id = $1 AND id = $2`,
+      [user().tenantId, changeId, status],
+    );
   }
 
   private async review(changeId: string, status: 'published' | 'rejected', comment: string): Promise<void> {
