@@ -41,15 +41,11 @@
 }
 
 /* Product mark: a quarter-round tile in the brand colour, mirrored in RTL. */
+/* Company mark (Union Coop rings); the product name beside it carries the accessible name. */
 .brandMark {
-  width: 28px;
-  height: 28px;
-  border-radius: 4px 14px 4px 4px;
-  background: linear-gradient(135deg, var(--mantine-color-brand-6), var(--mantine-color-brand-9));
-
-  [dir='rtl'] & {
-    border-radius: 14px 4px 4px 4px;
-  }
+  display: block;
+  width: 32px;
+  height: 32px;
 }
 
 .search {

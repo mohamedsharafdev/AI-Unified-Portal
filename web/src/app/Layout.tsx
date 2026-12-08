@@ -138,7 +138,7 @@ export function Layout() {
         <Group h="100%" px="md" gap="sm" wrap="nowrap">
           <Burger opened={opened} onClick={toggle} hiddenFrom="md" size="sm" aria-label={opened ? t('nav.closeMenu') : t('nav.openMenu')} />
           <UnstyledButton component={Link} to="/" className={classes.brand} aria-label={t('app.name')}>
-            <span className={classes.brandMark} aria-hidden />
+            <img src="/brand-mark.png" width={32} height={32} alt="" className={classes.brandMark} />
             <Text fw={600} size="md" visibleFrom="xs">
               {t('app.name')}
             </Text>
