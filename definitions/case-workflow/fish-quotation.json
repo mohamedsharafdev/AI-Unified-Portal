@@ -71,16 +71,16 @@
       "spec": {
         "stages": [
           {
-            "key": "branch_manager", "name": "Branch manager", "approvers": [{ "type": "manager_of_requester" }],
+            "key": "branch_manager", "name": "Branch manager", "nameAr": "مدير الفرع", "approvers": [{ "type": "manager_of_requester" }],
             "slaMinutes": 240, "onReturn": "restart", "pauseSlaOnReturn": true,
             "escalation": { "approvers": [{ "type": "group", "group": "Procurement" }] }
           },
           {
-            "key": "procurement", "name": "Procurement", "approvers": [{ "type": "group", "group": "Procurement" }],
+            "key": "procurement", "name": "Procurement", "nameAr": "المشتريات", "approvers": [{ "type": "group", "group": "Procurement" }],
             "slaMinutes": 480, "onReturn": "resume", "pauseSlaOnReturn": false
           },
           {
-            "key": "finance", "name": "Finance", "condition": "quantityKg * pricePerKg > 50000",
+            "key": "finance", "name": "Finance", "nameAr": "المالية", "condition": "quantityKg * pricePerKg > 50000",
             "approvers": [{ "type": "group", "group": "Finance" }], "slaMinutes": 480
           }
         ]
@@ -94,7 +94,10 @@
       "name": "Fish quotation",
       "nameAr": "عرض سعر أسماك",
       "description": "Get a supplier's fish quotation approved before ordering.",
+      "descriptionAr": "احصل على اعتماد عرض سعر المورد للأسماك قبل الطلب.",
       "category": "Procurement",
+      "categoryAr": "المشتريات",
+      "keywords": { "en": ["fish", "seafood", "supplier quote", "price offer", "purchase"], "ar": ["أسماك", "سمك", "عرض سعر", "مورد", "مشتريات", "مأكولات بحرية"] },
       "form": "fish-quotation-form",
       "workflow": "fish-quotation-flow",
       "defaultPriority": 3,

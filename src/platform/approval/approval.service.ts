@@ -22,7 +22,7 @@ export interface DefinitionVersionView {
 }
 
 export interface DryRunResult {
-  stages: { key: string; name: string; applies: boolean; approvers: string[]; slaMinutes: number | null; conditionError?: string }[];
+  stages: { key: string; name: string; nameAr?: string; applies: boolean; approvers: string[]; slaMinutes: number | null; conditionError?: string }[];
   problems: string[];
 }
 
@@ -110,6 +110,7 @@ export interface InboxItem {
   stageKey: string;
   /** Stage name from the frozen snapshot of the request's approval. */
   stageName: string;
+  stageNameAr: string | null;
   openedAt: string;
   onBehalfOf: string | null;
 }
@@ -309,7 +310,7 @@ export class ApprovalService {
         }
       }
       const approvers = applies ? await this.resolveApprovers(tx, tenantId, s.approvers, requesterId, managerId, evalContext) : [];
-      stages.push({ key: s.key, name: s.name, applies, approvers, slaMinutes: s.slaMinutes ?? null, ...(conditionError ? { conditionError } : {}) });
+      stages.push({ key: s.key, name: s.name, ...(s.nameAr ? { nameAr: s.nameAr } : {}), applies, approvers, slaMinutes: s.slaMinutes ?? null, ...(conditionError ? { conditionError } : {}) });
     }
     const applied = stages.filter((s) => s.applies);
     const problems: string[] = [];
@@ -372,6 +373,7 @@ export class ApprovalService {
         index: stages.length,
         key: s.key,
         name: s.name,
+        ...(s.nameAr ? { nameAr: s.nameAr } : {}),
         rule: s.rule,
         approvers,
         escalationApprovers: s.escalation ? await resolve(s.escalation.approvers) : [],
@@ -597,6 +599,7 @@ export class ApprovalService {
       sys_class_name: string;
       stage_key: string;
       stage_name: string | null;
+      stage_name_ar: string | null;
       opened_at: Date;
       user_id: string;
     }>(
@@ -604,7 +607,9 @@ export class ApprovalService {
        SELECT DISTINCT ON (a.opened_at, a.step_id) a.step_id, a.task_id, t.number, t.short_description, t.sys_class_name,
               s.stage_key, a.opened_at, a.user_id,
               (SELECT st ->> 'name' FROM jsonb_array_elements(i.approval_snapshot -> 'stages') st
-                WHERE st ->> 'key' = s.stage_key LIMIT 1) AS stage_name
+                WHERE st ->> 'key' = s.stage_key LIMIT 1) AS stage_name,
+              (SELECT st ->> 'nameAr' FROM jsonb_array_elements(i.approval_snapshot -> 'stages') st
+                WHERE st ->> 'key' = s.stage_key LIMIT 1) AS stage_name_ar
          FROM app.approval_step_approver a
          JOIN me ON me.user_id = a.user_id
          JOIN app.approval_step s ON s.tenant_id = a.tenant_id AND s.id = a.step_id
@@ -625,6 +630,7 @@ export class ApprovalService {
       sysClassName: r.sys_class_name,
       stageKey: r.stage_key,
       stageName: r.stage_name ?? r.stage_key,
+      stageNameAr: r.stage_name_ar,
       openedAt: r.opened_at.toISOString(),
       onBehalfOf: r.user_id === userId ? null : r.user_id,
     }));

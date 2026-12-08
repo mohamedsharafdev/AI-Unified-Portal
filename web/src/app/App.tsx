@@ -40,6 +40,19 @@ const SearchPage = lazy(() =>
   })),
 );
 
+// The Studio: its own chunks, loaded only by people who design services.
+const studio = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
+  lazy(() => import('../studio/modules').then(load).then((m) => ({ default: m[name] })));
+const StudioHome = studio(() => import('../studio/StudioHome'), 'StudioHome');
+const StudioAppPage = studio(() => import('../studio/AppPage'), 'AppPage');
+const StudioServicePage = studio(() => import('../studio/ServiceAdminPage'), 'ServiceAdminPage');
+const StudioChangePage = studio(() => import('../studio/ChangePage'), 'ChangePage');
+const FormDesignerPage = studio(() => import('../studio/FormDesigner'), 'FormDesignerPage');
+const WorkflowDesignerPage = studio(() => import('../studio/WorkflowDesigner'), 'WorkflowDesignerPage');
+const ServiceEditorPage = studio(() => import('../studio/ServiceEditor'), 'ServiceEditorPage');
+const StudioRolesPage = studio(() => import('../studio/GovernancePages'), 'RolesPage');
+const StudioAuditPage = studio(() => import('../studio/GovernancePages'), 'AuditPage');
+
 const page = (el: React.ReactNode) => (
   <Suspense
     fallback={
@@ -86,6 +99,15 @@ const routes = () =>
         },
         { path: '/delegation', element: page(<DelegationPage />) },
         { path: '/search', element: page(<SearchPage />) },
+        { path: '/studio', element: page(<StudioHome />) },
+        { path: '/studio/apps/:app', element: page(<StudioAppPage />) },
+        { path: '/studio/apps/:app/services/:code', element: page(<StudioServicePage />) },
+        { path: '/studio/changes/:id', element: page(<StudioChangePage />) },
+        { path: '/studio/changes/:id/form/:versionId', element: page(<FormDesignerPage />) },
+        { path: '/studio/changes/:id/approval/:versionId', element: page(<WorkflowDesignerPage />) },
+        { path: '/studio/changes/:id/service/:versionId', element: page(<ServiceEditorPage />) },
+        { path: '/studio/roles', element: page(<StudioRolesPage />) },
+        { path: '/studio/audit', element: page(<StudioAuditPage />) },
         { path: '*', element: <NotFound /> },
       ],
     },

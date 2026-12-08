@@ -70,7 +70,7 @@ export function ApprovalTimeline({
               color={look.color}
               title={
                 <Group gap="xs" justify="space-between" wrap="nowrap">
-                  <Text fw={500}>{stage.name}</Text>
+                  <Text fw={500}>{(i18n.language === 'ar' && stage.nameAr) || stage.name}</Text>
                   <Badge color={look.color} size="sm">
                     {t(look.key)}
                   </Badge>

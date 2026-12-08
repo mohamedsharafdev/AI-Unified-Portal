@@ -140,7 +140,7 @@ export function InboxPage() {
             number: i.number ?? '',
             title: i.shortDescription,
             meta: i.onBehalfOf ? t('lists.onBehalfOf', { name: nameOf(i.onBehalfOf) }) : undefined,
-            status: i.stageName,
+            status: (language === 'ar' && i.stageNameAr) || i.stageName,
             date: formatDate(i.openedAt, language),
           }))}
         />

@@ -84,6 +84,17 @@ export class ProfileService {
   }
 
   /** Names for user ids shown in lists and timelines (requester, approvers, delegates). Unknown ids are left out. */
+  async groups(): Promise<{ id: string; name: string; externalId: string | null; members: number }[]> {
+    const { tenantId } = userCtx();
+    const { rows } = await currentTx().query<{ id: string; name: string; external_id: string | null; members: number }>(
+      `SELECT g.id, g.name, g.external_id,
+              (SELECT count(*)::int FROM app.app_group_member m WHERE m.tenant_id = g.tenant_id AND m.group_id = g.id) AS members
+         FROM app.app_group g WHERE g.tenant_id = $1 AND g.active ORDER BY g.name LIMIT 1000`,
+      [tenantId],
+    );
+    return rows.map((r) => ({ id: r.id, name: r.name, externalId: r.external_id, members: r.members }));
+  }
+
   async usersByIds(ids: readonly string[]): Promise<DirectoryUser[]> {
     const unique = [...new Set(ids)];
     if (unique.length === 0) return [];

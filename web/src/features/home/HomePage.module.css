@@ -40,3 +40,43 @@
     transform: scaleX(-1) translateX(3px);
   }
 }
+
+.search {
+  flex: 1 1 16rem;
+  max-width: 24rem;
+}
+
+.module {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--app-border);
+}
+
+/* Work waiting for the user: the one strip on Home that asks for attention. */
+.attention {
+  background: var(--app-nav-active-bg);
+  border-color: var(--mantine-color-brand-2);
+}
+
+.attentionLink {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  width: 100%;
+  min-height: 48px;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  color: var(--mantine-color-brand-text);
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+  }
+}
+
+.attentionLink:hover .arrow {
+  transform: translateX(3px);
+
+  [dir='rtl'] & {
+    transform: scaleX(-1) translateX(3px);
+  }
+}

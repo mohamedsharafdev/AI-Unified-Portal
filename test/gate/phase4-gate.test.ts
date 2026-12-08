@@ -437,7 +437,8 @@ describe('Phase 4 gate: Case Workflow, complete', () => {
       const approvalDefinitionVersionId = ch.items.find((i: { kind: string }) => i.kind === 'approval').versionId;
       const s = pkg.services[0];
       await post(w, 'designer', `/studio/changes/${c.id}/services`, {
-        code: s.code, sysClassName: s.sysClassName, name: s.name, nameAr: s.nameAr, description: s.description, category: s.category,
+        code: s.code, sysClassName: s.sysClassName, name: s.name, nameAr: s.nameAr, description: s.description, descriptionAr: s.descriptionAr,
+        category: s.category, categoryAr: s.categoryAr, keywords: s.keywords,
         defaultPriority: s.defaultPriority, typeSettings: idOf(s.typeSettings), formVersionId, approvalDefinitionVersionId,
         payload: { audience: s.audience, active: true },
       }, 201);

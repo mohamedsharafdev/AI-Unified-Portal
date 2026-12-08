@@ -28,6 +28,10 @@ export interface CatalogItem {
   category: string;
   description: string;
   sysClassName: string;
+  /** The application (module) the service belongs to. */
+  module?: { code: string; name: string };
+  /** Words and synonyms people use for the service, both languages (catalog search). */
+  keywords?: string[];
 }
 
 export interface FieldSpec {
@@ -188,6 +192,7 @@ export interface InboxItem {
   sysClassName: string;
   stageKey: string;
   stageName: string;
+  stageNameAr?: string | null;
   openedAt: string;
   onBehalfOf: string | null;
 }
@@ -195,6 +200,7 @@ export interface InboxItem {
 export interface ApprovalStage {
   key: string;
   name: string;
+  nameAr?: string;
   index: number;
   rule: 'any' | 'all';
   approvers: string[];

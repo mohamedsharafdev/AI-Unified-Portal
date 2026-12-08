@@ -23,6 +23,7 @@ import {
   IconHome,
   IconInbox,
   IconListCheck,
+  IconLayoutDashboard,
   IconLogout,
   IconRosetteDiscountCheck,
   IconSearch,
@@ -239,6 +240,17 @@ export function Layout() {
             className={classes.link}
             mt="md"
           />
+          {me.roles.some((r) => r.startsWith('studio.')) && (
+            <NavLink
+              component={Link}
+              to="/studio"
+              label={t('nav.studio')}
+              description={t('nav.studioHint')}
+              leftSection={<IconLayoutDashboard size={18} stroke={1.6} />}
+              active={isActive('/studio')}
+              className={classes.link}
+            />
+          )}
         </ScrollArea>
       </AppShell.Navbar>
 

@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { ApprovalService, type DefinitionVersionView, validateSpec } from '../approval/public-api';
-import { audienceInput, CatalogService, type FormVersionAdmin, type ServiceVersionAdmin, serviceVersionInput, TypeSettingsRegistry } from '../catalog/public-api';
+import { audienceInput, CatalogService, type FormVersionAdmin, serviceKeywords, type ServiceVersionAdmin, serviceVersionInput, TypeSettingsRegistry } from '../catalog/public-api';
 import { RendererService } from '../renderer/public-api';
 import { APP_CONFIG, type AppConfig } from '../shared/config/config';
 import { currentDbContext, currentTx } from '../shared/database/request-context';
@@ -59,7 +59,10 @@ const packageSchema = z
           name: z.string().min(1).max(200),
           nameAr: z.string().min(1).max(200).nullable().optional(),
           description: z.string().max(4000).default(''),
+          descriptionAr: z.string().max(4000).nullable().optional(),
           category: z.string().min(1).max(100),
+          categoryAr: z.string().min(1).max(100).nullable().optional(),
+          keywords: serviceKeywords.optional(),
           form: code,
           workflow: code.nullable().optional(),
           defaultPriority: z.number().int().min(1).max(5).default(4),
@@ -562,7 +565,10 @@ export class StudioService {
         name: s.name,
         nameAr: s.nameAr,
         description: s.description,
+        ...(s.descriptionAr ? { descriptionAr: s.descriptionAr } : {}),
         category: s.category,
+        ...(s.categoryAr ? { categoryAr: s.categoryAr } : {}),
+        ...(s.keywords.en.length || s.keywords.ar.length ? { keywords: s.keywords } : {}),
         form: f?.code ?? '',
         workflow,
         defaultPriority: s.defaultPriority,
@@ -630,7 +636,10 @@ export class StudioService {
         name: s.name,
         ...(s.nameAr ? { nameAr: s.nameAr } : {}),
         description: s.description,
+        ...(s.descriptionAr ? { descriptionAr: s.descriptionAr } : {}),
         category: s.category,
+        ...(s.categoryAr ? { categoryAr: s.categoryAr } : {}),
+        ...(s.keywords ? { keywords: s.keywords } : {}),
         formVersionId,
         ...(approvalDefinitionVersionId ? { approvalDefinitionVersionId } : {}),
         defaultPriority: s.defaultPriority,
@@ -770,7 +779,9 @@ export class StudioService {
     const v = await this.catalog.getServiceVersionAdmin(i.version_id);
     const pub = (await this.catalog.listServiceVersions({ code: i.definition_code })).find((x) => x.status === 'published' && x.id !== i.version_id);
     const content = (s: ServiceVersionAdmin | undefined | null) =>
-      s && { name: s.name, nameAr: s.nameAr, description: s.description, category: s.category, formVersionId: s.formVersionId, approvalDefinitionVersionId: s.approvalDefinitionVersionId, defaultPriority: s.defaultPriority, typeSettings: s.typeSettings };
+      s && {
+        name: s.name, nameAr: s.nameAr, description: s.description, descriptionAr: s.descriptionAr, category: s.category, categoryAr: s.categoryAr, keywords: s.keywords,
+        formVersionId: s.formVersionId, approvalDefinitionVersionId: s.approvalDefinitionVersionId, defaultPriority: s.defaultPriority, typeSettings: s.typeSettings };
     return base(i, v?.versionNo ?? 0, v?.status ?? 'missing', { ...content(v), sysClassName: v?.sysClassName }, content(pub) ?? undefined, pub?.versionNo ?? null);
 
     function base(row: ItemRow, versionNo: number, status: string, after: Record<string, unknown>, before: unknown, publishedVersionNo: number | null): ChangeItemView {

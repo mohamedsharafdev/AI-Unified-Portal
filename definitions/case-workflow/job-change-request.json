@@ -74,16 +74,16 @@
       "spec": {
         "stages": [
           {
-            "key": "manager", "name": "Line manager", "approvers": [{ "type": "manager_of_requester" }],
+            "key": "manager", "name": "Line manager", "nameAr": "المدير المباشر", "approvers": [{ "type": "manager_of_requester" }],
             "slaMinutes": 960, "onReturn": "restart", "pauseSlaOnReturn": true,
             "escalation": { "approvers": [{ "type": "group", "group": "HR business partners" }] }
           },
           {
-            "key": "hr", "name": "HR business partner", "approvers": [{ "type": "group", "group": "HR business partners" }],
+            "key": "hr", "name": "HR business partner", "nameAr": "شريك الموارد البشرية", "approvers": [{ "type": "group", "group": "HR business partners" }],
             "slaMinutes": 1440, "onReturn": "resume", "pauseSlaOnReturn": true
           },
           {
-            "key": "director", "name": "Executive committee", "condition": "changeType == 'promotion'",
+            "key": "director", "name": "Executive committee", "nameAr": "اللجنة التنفيذية", "condition": "changeType == 'promotion'",
             "approvers": [{ "type": "group", "group": "Executive committee" }], "slaMinutes": 960,
             "commentRequired": { "approve": true, "reject": true, "return": true }
           }
@@ -98,7 +98,10 @@
       "name": "Job change request",
       "nameAr": "طلب تغيير وظيفي",
       "description": "Request a promotion, a transfer to another department, or a job title change.",
+      "descriptionAr": "اطلب ترقية أو نقلاً إلى إدارة أخرى أو تغيير المسمى الوظيفي.",
       "category": "HR",
+      "categoryAr": "الموارد البشرية",
+      "keywords": { "en": ["promotion", "transfer", "job title", "career", "move department"], "ar": ["ترقية", "نقل", "مسمى وظيفي", "تغيير وظيفة", "انتقال لإدارة أخرى"] },
       "form": "job-change-form",
       "workflow": "job-change-flow",
       "defaultPriority": 4,

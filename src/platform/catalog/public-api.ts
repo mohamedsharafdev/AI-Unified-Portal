@@ -8,7 +8,9 @@ export {
   CatalogService,
   type FormVersionAdmin,
   type PublishedService,
+  serviceKeywords,
   serviceVersionInput,
+  type ServiceKeywords,
   type ServiceVersionAdmin,
   VISIBLE_SERVICE_SQL,
 } from './catalog.service';

@@ -16,6 +16,8 @@ export type ApproverRule = z.infer<typeof approverRuleSchema>;
 export const stageSchema = z.object({
   key: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/),
   name: z.string().min(1).max(200),
+  /** Arabic name, shown to Arabic users (English name otherwise). */
+  nameAr: z.string().min(1).max(200).optional(),
   approvers: z.array(approverRuleSchema).min(1),
   /** any: first approval closes the stage; all: every approver must approve. */
   rule: z.enum(['any', 'all']).default('any'),
@@ -99,6 +101,7 @@ export interface SnapshotStage {
   index: number;
   key: string;
   name: string;
+  nameAr?: string;
   rule: 'any' | 'all';
   approvers: string[];
   escalationApprovers: string[];
