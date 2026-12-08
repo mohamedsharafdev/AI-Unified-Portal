@@ -74,3 +74,34 @@ User and group changes apply within `PRINCIPAL_CACHE_TTL_SECONDS` (default 60 s)
 - **Attachments:** a file stuck in `scanning` means clamd was unreachable; the job retries. Infected files stay in `quarantine/<key>` for investigation. Raise `ATTACHMENT_LINK_TTL_SECONDS` only with security approval.
 - **Search backfill:** migration 0107 backfills `task_search` in one statement. On a large existing database, run the backfill in batches of 50,000 tasks before deploying instead (one statement on 1.2M rows took about 45 s and holds locks).
 - **Volume check:** `psql -v tasks=1000000 -v noise=200000 -f scripts/perf/seed.sql <scratch db>` then `TEST_DB_NAME=<scratch db> npm run perf:explain` regenerates `docs/db/explain-baselines.md`; it fails if any baseline query exceeds 100 ms.
+
+## Phase 2 portal
+
+### Serving the web app
+
+- `web/` is a static single-page app (`cd web && npm ci && npm run build` writes `web/dist/`). Serve it from the same origin as the API, with `/api/` proxied to the API and every other path falling back to `index.html`.
+- Headers on `index.html`: `Cache-Control: no-cache`, a strict `Content-Security-Policy` (`default-src 'self'; connect-src 'self' https://login.microsoftonline.com; frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`. Hashed files under `assets/` can be cached for a year.
+- **Object storage CORS:** attachments download through short-lived pre-signed links, so the bucket must allow `GET` from the portal origin (and only that origin). Without it, downloads fail in the browser while the API looks healthy.
+
+### Sign-in for a tenant
+
+1. In the tenant's Entra ID, register a single-page application with redirect URI `https://<portal host>/auth/callback`, expose the API scope (for example `api://unified-portal/access_as_user`), and emit the `groups` claim.
+2. Set `tenant_idp.portal_client_id` and `portal_scope` for the tenant (as `app_migrator`). The portal reads them from `GET /api/v1/public/login-config?tenant=<slug>`.
+3. With `jit_provisioning` on (default), users are created at first sign-in in `jit_company_id`, and their IdP groups are synced at every sign-in. Users that were deactivated are never re-activated by sign-in.
+
+### Portal locally
+
+PostgreSQL 16 and Redis must be running. Then:
+
+```
+ADMIN_DATABASE_URL=postgres://postgres:...@localhost:5432/postgres REDIS_URL=redis://localhost:6379/3 \
+  scripts/dev/portal-stack.sh
+```
+
+It creates the test IdP certificate, bootstraps and migrates `portal_dev`, seeds the demo tenant (three bilingual services, the people in `web/e2e/support/users.json`), and starts the test IdP (https://localhost:8443), API, worker and the web app on http://localhost:5173/?tenant=demo. Sign in by choosing a person on the test IdP page. Logs are in `.tmp/stack/`; stop with `kill $(cat .tmp/stack/*.pid)`.
+
+The test IdP and the demo seed are for development and CI only. Never deploy them.
+
+### Browser gate test
+
+With the stack running: `cd web && npx playwright test` (desktop and phone, English and Arabic, axe accessibility checks on every screen). Tokens live in memory only, so a reload signs in again; tests move between screens inside the app instead of loading URLs.

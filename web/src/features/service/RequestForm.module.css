@@ -1,0 +1,23 @@
+.card {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  max-width: 44rem;
+}
+
+/* Phones: full-width buttons stacked, primary on top; tablets and up: inline, primary last. */
+.buttons {
+  width: 100%;
+  flex-direction: column-reverse;
+  align-items: stretch;
+
+  @media (min-width: $mantine-breakpoint-xs) {
+    width: auto;
+    flex-direction: row;
+  }
+}
+
+.send {
+  [dir='rtl'] & {
+    transform: scaleX(-1);
+  }
+}

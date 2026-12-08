@@ -3,6 +3,7 @@
  *
  *  src/platform/shared      cross-cutting infrastructure; imports nothing above it
  *  src/platform/<engine>    a shared engine; may import shared and other engines' public-api.ts only
+ *  src/platform/shared/{expression,form-runtime}  also compiled into the portal; imports nothing else
  *  src/modules/<module>     a business module (ITSM, CRM, CTS, Case Workflow); may import shared
  *                           and engines' public-api.ts, never another module
  */
@@ -37,6 +38,13 @@ module.exports = {
       severity: 'error',
       from: { path: '^src/platform/shared/' },
       to: { path: '^src/(modules|platform/(?!shared/))' },
+    },
+    {
+      name: 'browser-safe-shared-code',
+      severity: 'error',
+      comment: 'expression and form-runtime also run in the portal (web/): they may import only each other.',
+      from: { path: '^src/platform/shared/(expression|form-runtime)/' },
+      to: { pathNot: '^src/platform/shared/(expression|form-runtime)/' },
     },
     {
       name: 'no-circular',

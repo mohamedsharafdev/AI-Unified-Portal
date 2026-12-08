@@ -103,3 +103,81 @@ jobs:
           DATABASE_URL=postgres://app_migrator:ci-migrator@localhost:5432/portal_ci node scripts/check-reversible.mjs
       - name: Tests (DB gate, HTTP, events, engines)
         run: npm test
+
+  web:
+    name: Portal web app (lint, types, tests, build, size budget)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx prettier --check src e2e
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: First-load JavaScript under 300 KB gzip
+        run: npm run budget
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    name: Browser gate (request from portal to closure, en/ar, desktop/phone)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs: [web]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Start the stack (test IdP, demo tenant, API, worker, production web build)
+        env:
+          ADMIN_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+          REDIS_URL: redis://localhost:6379/3
+          APP_DB_NAME: portal_e2e
+          WEB_MODE: preview
+        run: scripts/dev/portal-stack.sh
+      - name: Gate tests
+        run: npx playwright test
+        working-directory: web
+      - name: Keep the report and server logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          retention-days: 7
+          path: |
+            web/playwright-report
+            web/test-results
+            .tmp/stack/*.log

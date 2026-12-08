@@ -1,0 +1,29 @@
+.form {
+  margin-bottom: var(--mantine-spacing-lg);
+  max-width: 40rem;
+}
+
+.panel {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+}
+
+.services {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  & li + li {
+    border-top: 1px solid var(--app-border);
+  }
+}
+
+.service {
+  display: block;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  color: inherit;
+
+  &:hover {
+    background: var(--app-canvas);
+  }
+}

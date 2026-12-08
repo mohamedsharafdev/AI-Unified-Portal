@@ -197,9 +197,13 @@ export class CatalogService {
   }
 
   /** One visible service with its form, resolved for display (defaults, visibility). */
-  async getVisible(serviceCode: string, locale: string): Promise<CatalogItem & { fields: ResolvedField[] }> {
+  /**
+   * A visible service with its form: the definition (the portal runs its show/hide and
+   * required rules with the shared form runtime) and the fields resolved for an empty form.
+   */
+  async getVisible(serviceCode: string, locale: string): Promise<CatalogItem & { form: FormSchema; fields: ResolvedField[] }> {
     const p = await this.getPublished(serviceCode, locale);
-    return { ...withoutInternals(p), fields: this.renderer.resolve(p.form, {}) };
+    return { ...withoutInternals(p), form: p.form, fields: this.renderer.resolve(p.form, {}) };
   }
 
   /** The published version a new request is created from. Not found when the user cannot see the service. */

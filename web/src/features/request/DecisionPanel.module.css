@@ -1,0 +1,11 @@
+.panel {
+  background: var(--app-surface);
+  border-color: var(--mantine-color-brand-3);
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+.confirm {
+  @media (min-width: $mantine-breakpoint-xs) {
+    width: auto;
+  }
+}

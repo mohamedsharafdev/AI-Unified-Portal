@@ -1,0 +1,42 @@
+.panel {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+}
+
+.service {
+  display: flex;
+  flex-direction: column;
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+
+  &:hover {
+    border-color: var(--mantine-color-brand-3);
+    box-shadow: var(--mantine-shadow-sm);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+  }
+}
+
+.arrow {
+  transition: transform 120ms ease;
+
+  [dir='rtl'] & {
+    transform: scaleX(-1);
+  }
+}
+
+.service:hover .arrow {
+  transform: translateX(3px);
+
+  [dir='rtl'] & {
+    transform: scaleX(-1) translateX(3px);
+  }
+}

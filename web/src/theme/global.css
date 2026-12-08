@@ -1,0 +1,29 @@
+/* Arabic text reads better slightly larger and with more line height at the same nominal size. */
+:root[lang='ar'] {
+  --mantine-line-height: 1.65;
+}
+
+:root[lang='ar'] body {
+  font-size: 1.02em;
+}
+
+/* Numbers and request numbers keep their order inside Arabic text. */
+:root[lang='ar'] [data-ltr-number] {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+body {
+  background: var(--app-canvas);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

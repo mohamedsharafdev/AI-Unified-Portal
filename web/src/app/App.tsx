@@ -1,0 +1,125 @@
+import { DirectionProvider, MantineProvider } from '@mantine/core';
+import { Notifications } from '@mantine/notifications';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { lazy, Suspense, useState } from 'react';
+import { Center, Loader } from '@mantine/core';
+import { createBrowserRouter, RouterProvider } from 'react-router';
+import { ApiError } from '../api/client';
+import { HomePage } from '../features/home/HomePage';
+import { InboxPage, TaskListPage } from '../features/lists/TaskListPage';
+import { dirOf, initialLanguage } from '../i18n/i18n';
+import { cssVariablesResolver, theme } from '../theme/theme';
+import { Bootstrap } from './Bootstrap';
+import { Layout } from './Layout';
+import { NotFound } from './NotFound';
+
+// Screens off the first-load path are loaded when opened (first-load JS budget: 300 KB compressed).
+const ServicePage = lazy(() =>
+  import('../features/service/ServicePage').then((m) => ({
+    default: m.ServicePage,
+  })),
+);
+const DraftPage = lazy(() =>
+  import('../features/service/ServicePage').then((m) => ({
+    default: m.DraftPage,
+  })),
+);
+const RequestPage = lazy(() =>
+  import('../features/request/RequestPage').then((m) => ({
+    default: m.RequestPage,
+  })),
+);
+const DelegationPage = lazy(() =>
+  import('../features/delegation/DelegationPage').then((m) => ({
+    default: m.DelegationPage,
+  })),
+);
+const SearchPage = lazy(() =>
+  import('../features/search/SearchPage').then((m) => ({
+    default: m.SearchPage,
+  })),
+);
+
+const page = (el: React.ReactNode) => (
+  <Suspense
+    fallback={
+      <Center py="xl">
+        <Loader size="sm" />
+      </Center>
+    }
+  >
+    {el}
+  </Suspense>
+);
+
+// Created after sign-in completes, so it starts from the path the user came back to
+// (not the /auth/callback URL the IdP redirected to).
+const routes = () =>
+  createBrowserRouter([
+    {
+      element: <Layout />,
+      children: [
+        { path: '/', element: <HomePage /> },
+        { path: '/services/:code', element: page(<ServicePage />) },
+        { path: '/drafts/:id', element: page(<DraftPage />) },
+        { path: '/requests/:id', element: page(<RequestPage />) },
+        { path: '/tasks/inbox', element: <InboxPage /> },
+        {
+          path: '/tasks/todo',
+          element: <TaskListPage key="todo" kind="todo" />,
+        },
+        {
+          path: '/tasks/open',
+          element: <TaskListPage key="open" kind="open" />,
+        },
+        {
+          path: '/tasks/draft',
+          element: <TaskListPage key="draft" kind="draft" />,
+        },
+        {
+          path: '/tasks/completed',
+          element: <TaskListPage key="completed" kind="completed" />,
+        },
+        {
+          path: '/tasks/archived',
+          element: <TaskListPage key="archived" kind="archived" />,
+        },
+        { path: '/delegation', element: page(<DelegationPage />) },
+        { path: '/search', element: page(<SearchPage />) },
+        { path: '*', element: <NotFound /> },
+      ],
+    },
+  ]);
+
+function Routes() {
+  const [router] = useState(routes);
+  return <RouterProvider router={router} />;
+}
+
+/** Client errors (4xx) are answers, not outages: never retried. */
+const retry = (count: number, error: unknown) => !(error instanceof ApiError && error.status < 500) && count < 2;
+
+export function App() {
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        queryCache: new QueryCache(),
+        mutationCache: new MutationCache(),
+        defaultOptions: {
+          queries: { retry, staleTime: 30_000, refetchOnWindowFocus: true },
+        },
+      }),
+  );
+  return (
+    <DirectionProvider initialDirection={dirOf(initialLanguage())} detectDirection>
+      <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} defaultColorScheme="light">
+        <Notifications position="top-center" limit={3} />
+        <QueryClientProvider client={client}>
+          <Bootstrap>
+            <Routes />
+          </Bootstrap>
+        </QueryClientProvider>
+      </MantineProvider>
+    </DirectionProvider>
+  );
+}

@@ -1,0 +1,161 @@
+import { Alert, Button, Card, Divider, Group, Select, Stack, Text, TextInput } from '@mantine/core';
+import { IconAlertCircle, IconDeviceFloppy, IconSend } from '@tabler/icons-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+import { ApiError } from '../../api/client';
+import type { FormSchema, TaskDetail } from '../../api/types';
+import { notify } from '../../app/notify';
+import { useSession } from '../../app/session';
+import { errorMessage } from '../../components/QueryState';
+import classes from './RequestForm.module.css';
+import { type FormValues, missingRequired, SmartForm, submittableValues } from './SmartForm';
+
+type Target = { kind: 'new'; serviceCode: string } | { kind: 'draft'; taskId: string };
+
+/**
+ * Filling in a request: the smart form, the company when the user works for
+ * more than one, and Save draft / Submit. Used for a new request and for
+ * continuing a draft.
+ */
+export function RequestForm({ target, form, initial, companyId: fixedCompany }: { target: Target; form: FormSchema; initial: FormValues; companyId?: string }) {
+  const { t, i18n } = useTranslation();
+  const { api, me } = useSession();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [values, setValues] = useState<FormValues>(initial);
+  const [companyId, setCompanyId] = useState<string | null>(fixedCompany ?? me.companies[0]?.id ?? null);
+  const [summary, setSummary] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'draft' | 'submit' | null>(null);
+  // One idempotency key per version of the form: a retry of the same content is applied once.
+  const keyRef = useRef(crypto.randomUUID());
+
+  const change = (next: FormValues) => {
+    keyRef.current = crypto.randomUUID();
+    setValues(next);
+    if (Object.keys(errors).length) setErrors({});
+  };
+
+  const run = async (mode: 'draft' | 'submit') => {
+    setFormError(null);
+    if (mode === 'submit') {
+      const missing = missingRequired(form, values, (label) => t('form.required', { label }), i18n.language);
+      if (Object.keys(missing).length) {
+        setErrors(missing);
+        setFormError(t('service.fixErrors'));
+        document.getElementById(`field-${Object.keys(missing)[0]}`)?.focus();
+        return;
+      }
+    }
+    setBusy(mode);
+    const formData = submittableValues(form, values);
+    try {
+      let task: TaskDetail;
+      if (target.kind === 'new') {
+        task = await api.post<TaskDetail>(
+          `/catalog/services/${encodeURIComponent(target.serviceCode)}/requests`,
+          {
+            formData,
+            companyId: companyId ?? undefined,
+            shortDescription: summary.trim() || undefined,
+            submit: mode === 'submit',
+          },
+          `${keyRef.current}:${mode}`,
+        );
+      } else if (mode === 'draft') {
+        task = await api.put<TaskDetail>(`/tasks/${target.taskId}/draft`, {
+          formData,
+        });
+      } else {
+        task = await api.post<TaskDetail>(`/tasks/${target.taskId}/submit`, { formData }, `${keyRef.current}:submit`);
+      }
+      await qc.invalidateQueries({ queryKey: ['tasks'] });
+      await qc.invalidateQueries({ queryKey: ['counters'] });
+      if (mode === 'submit') {
+        notify(t('service.submitted', { number: task.number ?? '' }), 'green');
+        navigate(`/requests/${task.id}`, { replace: true });
+      } else {
+        notify(t('service.draftSaved'));
+        if (target.kind === 'new') navigate(`/drafts/${task.id}`, { replace: true });
+      }
+    } catch (e) {
+      if (e instanceof ApiError && e.fieldErrors.length) {
+        setErrors(Object.fromEntries(e.fieldErrors.filter((f) => f.field).map((f) => [f.field, f.message])));
+        setFormError(t('service.fixErrors'));
+      } else if (e instanceof ApiError && e.code === 'service_version_retired') {
+        setFormError(t('service.retired'));
+      } else {
+        setFormError(errorMessage(e, t));
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Card
+      className={classes.card}
+      component="form"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        void run('submit');
+      }}
+    >
+      <Stack gap="lg">
+        {target.kind === 'new' && me.companies.length > 1 && (
+          <Select
+            label={t('service.company')}
+            data={me.companies.map((c) => ({ value: c.id, label: c.name }))}
+            value={companyId}
+            onChange={setCompanyId}
+            allowDeselect={false}
+            required
+          />
+        )}
+        <SmartForm form={form} values={values} onChange={change} errors={errors} disabled={!!busy} />
+        {target.kind === 'new' && (
+          <TextInput
+            label={t('service.summary')}
+            description={t('service.summaryHint')}
+            value={summary}
+            maxLength={160}
+            onChange={(e) => setSummary(e.currentTarget.value)}
+            disabled={!!busy}
+          />
+        )}
+        {formError && (
+          <Alert color="red" icon={<IconAlertCircle size={18} />} role="alert">
+            {formError}
+          </Alert>
+        )}
+        <Divider color="var(--app-border)" />
+        <Group justify="space-between" gap="sm" className={classes.actions}>
+          <Text size="sm" c="var(--app-text-muted)">
+            <Text span c="red" aria-hidden>
+              *
+            </Text>{' '}
+            {t('service.required')}
+          </Text>
+          <Group gap="sm" className={classes.buttons}>
+            <Button
+              variant="default"
+              leftSection={<IconDeviceFloppy size={18} />}
+              loading={busy === 'draft'}
+              disabled={!!busy}
+              onClick={() => void run('draft')}
+            >
+              {t('service.saveDraft')}
+            </Button>
+            <Button type="submit" leftSection={<IconSend size={18} className={classes.send} />} loading={busy === 'submit'} disabled={!!busy}>
+              {t('service.submit')}
+            </Button>
+          </Group>
+        </Group>
+      </Stack>
+    </Card>
+  );
+}

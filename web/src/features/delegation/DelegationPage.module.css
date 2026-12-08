@@ -1,0 +1,10 @@
+.item {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}

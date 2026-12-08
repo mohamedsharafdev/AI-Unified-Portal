@@ -1,0 +1,230 @@
+{
+  "app": {
+    "name": "Services Portal",
+    "skipToContent": "Skip to content",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "back": "Back",
+    "close": "Close"
+  },
+  "auth": {
+    "signingIn": "Signing you in…",
+    "signOut": "Sign out",
+    "noTenant": "Open the portal from your organisation's link to sign in.",
+    "notConfigured": "Sign-in is not set up for this organisation yet. Please contact your administrator.",
+    "failed": "We could not sign you in.",
+    "notProvisioned": "Your account is not active in this portal. Please contact your administrator.",
+    "tryAgain": "Sign in again"
+  },
+  "nav": {
+    "main": "Main menu",
+    "home": "Home",
+    "myTasks": "My tasks",
+    "draft": "Drafts",
+    "inbox": "Inbox",
+    "todo": "To-Do",
+    "myRequests": "My requests",
+    "completed": "Completed",
+    "archived": "Archived",
+    "delegation": "Delegation",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu"
+  },
+  "header": {
+    "searchPlaceholder": "Search services and requests",
+    "search": "Search",
+    "language": "العربية",
+    "languageLabel": "Switch to Arabic",
+    "account": "Account menu"
+  },
+  "home": {
+    "greeting": "Hello, {{name}}",
+    "subtitle": "What do you need today?",
+    "services": "Services",
+    "allCategories": "All",
+    "recent": "Your latest requests",
+    "seeAll": "See all",
+    "noServices": "No services are available to you yet.",
+    "filterServices": "Filter services"
+  },
+  "service": {
+    "start": "Start request",
+    "notFound": "This service is not available to you.",
+    "saveDraft": "Save draft",
+    "submit": "Submit request",
+    "submitting": "Submitting…",
+    "draftSaved": "Draft saved",
+    "submitted": "Request {{number}} submitted",
+    "fixErrors": "Some fields need attention.",
+    "company": "On behalf of company",
+    "summary": "Short description",
+    "summaryHint": "Optional. Leave empty to use the service name.",
+    "retired": "This service has changed since you saved the draft. Start a new request.",
+    "required": "Required"
+  },
+  "form": {
+    "yes": "Yes",
+    "no": "No",
+    "selectPlaceholder": "Choose…",
+    "userPlaceholder": "Type a name or email",
+    "required": "{{label}} is required",
+    "notEditable": "Set by the form"
+  },
+  "lists": {
+    "draft": {
+      "title": "Drafts",
+      "empty": "You have no drafts.",
+      "hint": "Drafts you save from a service form appear here."
+    },
+    "inbox": {
+      "title": "Inbox",
+      "empty": "Nothing is waiting for your approval.",
+      "hint": "Requests that need your decision appear here."
+    },
+    "todo": {
+      "title": "To-Do",
+      "empty": "No work is assigned to you or your groups."
+    },
+    "open": {
+      "title": "My requests",
+      "empty": "You have no open requests.",
+      "hint": "Start one from the services on the home page."
+    },
+    "completed": {
+      "title": "Completed",
+      "empty": "No requests were completed in the last 90 days."
+    },
+    "archived": {
+      "title": "Archived",
+      "empty": "No archived requests.",
+      "hint": "Requests completed more than 90 days ago."
+    },
+    "loadMore": "Show more",
+    "number": "Number",
+    "description": "Description",
+    "state": "State",
+    "created": "Created",
+    "stage": "Stage",
+    "received": "Received",
+    "onBehalfOf": "On behalf of {{name}}",
+    "continue": "Continue",
+    "discard": "Delete draft",
+    "discardConfirmTitle": "Delete this draft?",
+    "discardConfirm": "The draft will be removed from your list. This cannot be undone.",
+    "cancel": "Keep it",
+    "discarded": "Draft deleted",
+    "review": "Review",
+    "unnumbered": "Draft"
+  },
+  "state": {
+    "draft": "Draft",
+    "open": "Open",
+    "in_progress": "In progress",
+    "on_hold": "On hold",
+    "resolved": "Resolved",
+    "closed": "Closed",
+    "cancelled": "Cancelled"
+  },
+  "outcome": {
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "cancelled": "Cancelled"
+  },
+  "request": {
+    "notFound": "This request does not exist or you cannot see it.",
+    "answers": "Request details",
+    "approval": "Approval",
+    "requestedBy": "Requested by",
+    "created": "Created",
+    "closed": "Closed",
+    "service": "Service",
+    "currentStage": "Current stage",
+    "cancel": "Cancel request",
+    "cancelConfirmTitle": "Cancel this request?",
+    "cancelConfirm": "Approvers will no longer see it. This cannot be undone.",
+    "keep": "Keep request",
+    "cancelled": "Request cancelled",
+    "noApproval": "This service has no approval step.",
+    "children": "Linked requests",
+    "empty": "Not answered"
+  },
+  "approval": {
+    "yourDecision": "Your decision",
+    "actingFor": "You are acting on behalf of {{name}}.",
+    "comment": "Comment",
+    "commentRequired": "A comment is required for this decision.",
+    "approve": "Approve",
+    "reject": "Reject",
+    "return": "Return to requester",
+    "reassign": "Reassign",
+    "reassignTo": "Reassign to",
+    "confirm": "Confirm",
+    "done": {
+      "approve": "Approved",
+      "reject": "Rejected",
+      "return": "Returned to the requester",
+      "reassign": "Reassigned"
+    },
+    "stagePending": "Waiting",
+    "stageApproved": "Approved",
+    "stageRejected": "Rejected",
+    "stageReturned": "Returned",
+    "stageSkipped": "Skipped",
+    "stageOpen": "In progress",
+    "stageCancelled": "Cancelled",
+    "decisionBy": "{{actor}} · {{decision}}",
+    "decisionFor": "{{actor}} for {{principal}} · {{decision}}",
+    "decision": {
+      "approve": "approved",
+      "reject": "rejected",
+      "return": "returned",
+      "reassign": "reassigned",
+      "comment": "commented"
+    },
+    "allOf": "All must approve",
+    "anyOf": "Any one can approve",
+    "notYourTurn": "You have no decision to make on this request right now."
+  },
+  "delegation": {
+    "title": "Delegation",
+    "subtitle": "While you are away, let a colleague approve on your behalf.",
+    "given": "Delegations you gave",
+    "received": "Delegations you received",
+    "new": "New delegation",
+    "delegate": "Delegate to",
+    "from": "From",
+    "to": "Until",
+    "reason": "Reason",
+    "create": "Create delegation",
+    "created": "Delegation created",
+    "revoke": "Revoke",
+    "revoked": "Delegation revoked",
+    "revokeConfirmTitle": "Revoke this delegation?",
+    "revokeConfirm": "{{name}} will no longer be able to approve on your behalf.",
+    "active": "Active",
+    "scheduled": "Scheduled",
+    "ended": "Ended",
+    "revokedState": "Revoked",
+    "emptyGiven": "You have not delegated your approvals.",
+    "emptyReceived": "No one has delegated approvals to you.",
+    "invalidRange": "The end must be after the start."
+  },
+  "search": {
+    "title": "Search",
+    "results": "Results for “{{q}}”",
+    "services": "Services",
+    "requests": "Requests",
+    "none": "Nothing matches “{{q}}”.",
+    "tooShort": "Type at least 2 characters."
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "network": "The portal cannot reach the server. Check your connection and try again.",
+    "forbidden": "You are not allowed to do this.",
+    "conflict": "This was changed by someone else. Reload and try again.",
+    "notFoundPage": "This page does not exist."
+  },
+  "time": {
+    "relative": "{{value}}"
+  }
+}

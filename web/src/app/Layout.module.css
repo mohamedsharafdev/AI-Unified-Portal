@@ -1,0 +1,94 @@
+.header {
+  background: var(--app-surface);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.navbar {
+  background: var(--app-surface);
+  border-inline-end: 1px solid var(--app-border);
+}
+
+.main {
+  background: var(--app-canvas);
+  min-height: 100dvh;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.content {
+  max-width: var(--app-content-max);
+  margin-inline: auto;
+  padding: var(--mantine-spacing-md);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    padding: var(--mantine-spacing-lg);
+  }
+
+  @media (min-width: $mantine-breakpoint-lg) {
+    padding: var(--mantine-spacing-xl);
+  }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  border-radius: var(--mantine-radius-sm);
+  color: var(--mantine-color-text);
+  flex-shrink: 0;
+}
+
+/* Product mark: a quarter-round tile in the brand colour, mirrored in RTL. */
+.brandMark {
+  width: 28px;
+  height: 28px;
+  border-radius: 4px 14px 4px 4px;
+  background: linear-gradient(135deg, var(--mantine-color-brand-6), var(--mantine-color-brand-9));
+
+  [dir='rtl'] & {
+    border-radius: 14px 4px 4px 4px;
+  }
+}
+
+.search {
+  flex: 1 1 auto;
+  max-width: 28rem;
+  margin-inline-start: var(--mantine-spacing-lg);
+}
+
+.account {
+  border-radius: 999px;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.link {
+  border-radius: var(--mantine-radius-sm);
+  font-weight: 500;
+
+  &[data-active] {
+    background: var(--app-nav-active-bg);
+    color: var(--mantine-color-brand-8);
+  }
+}
+
+.skip {
+  position: absolute;
+  inset-inline-start: var(--mantine-spacing-md);
+  top: -100px;
+  z-index: 1000;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  background: var(--mantine-color-brand-7);
+  color: white;
+  border-radius: var(--mantine-radius-sm);
+
+  &:focus {
+    top: var(--mantine-spacing-sm);
+  }
+}

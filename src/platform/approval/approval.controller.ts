@@ -26,7 +26,7 @@ export class ApprovalController {
   async get(@Param('taskId', ParseUUIDPipe) taskId: string) {
     const r = await this.approvals.forTask(taskId);
     if (!r) throw notFound('Approval');
-    return r;
+    return { ...r, myPendingStep: await this.approvals.myPendingStep(taskId) };
   }
 
   @Post(':taskId/decisions')

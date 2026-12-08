@@ -1,0 +1,11 @@
+[
+  { "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e01", "name": "Layla Al Mansoori", "email": "layla.almansoori@demo.example", "groups": ["entra-staff"] },
+  {
+    "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e02",
+    "name": "Omar Haddad",
+    "email": "omar.haddad@demo.example",
+    "groups": ["entra-staff", "entra-it-approvers"]
+  },
+  { "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e03", "name": "Sara Khalil", "email": "sara.khalil@demo.example", "groups": ["entra-staff", "entra-finance"] },
+  { "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e04", "name": "Yousef Rahman", "email": "yousef.rahman@demo.example", "groups": ["entra-staff", "entra-it-desk"] }
+]

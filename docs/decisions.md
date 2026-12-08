@@ -59,3 +59,13 @@ Each decision names its trade-off. "Change" marks a difference from PROJECT_PROM
 - **Search order is newest first**, not relevance: relevance cannot be keyset-paged stably and users mostly look for recent requests. Number search needs the prefix and at least 3 digits.
 - **Approver visibility** on `task` is `id IN (SELECT app.approver_task_ids())`: computed once per query and probed through a hash, instead of a function call per row (19 s to under 1 s on 1M tasks before the search change above).
 - **Change (Phase 0 fix):** `app.uuid_v7()` had a `SET search_path` clause, which made it fail inside parallel queries ("cannot start commands during a parallel operation"). Migration 0108 removes the clause and schema-qualifies every call instead, so it is also inlined. Writes were never affected (INSERT plans are not parallel).
+
+## Phase 2: portal
+
+- **Browser app, same origin as the API.** React 19 + Mantine 9 + TanStack Query, built by Vite to static files. Same origin means no CORS for the API and cookies are not needed at all.
+- **Tokens in memory only.** Authorization code flow with PKCE (oidc-client-ts); access and refresh tokens never reach localStorage or sessionStorage, so an XSS cannot lift a stored token. Cost: a full page reload signs in again (silent when the IdP session is alive).
+- **Users created at first sign-in, groups synced from the IdP** (approved data model change). Only groups that carry an IdP id are synced; groups made in the portal are left alone. A missing groups claim changes nothing.
+- **`workflow_case` closes when its approval ends** (approved data model change). Approved or rejected closes the request; the outcome is kept on the case.
+- **One form runtime for browser and server.** `src/platform/shared/form-runtime` runs in both, so what the form shows and requires is what the API accepts. A dependency-cruiser rule keeps that folder free of server imports.
+- **Native date inputs** instead of a date picker library: about 40 KB less on first load; the cost is that the picker follows the browser's language.
+- **Design system approved 8 Dec 2026** ("Services Portal design system" artifact); tokens live in `web/src/theme/theme.ts` and screens never pick colours or sizes themselves.

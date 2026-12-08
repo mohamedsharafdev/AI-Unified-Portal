@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { compileCached, ExpressionError } from '../shared/expression/expression';
+import { evaluateForm, isEmptyValue as isEmpty } from '../shared/form-runtime/form-runtime';
 import { FieldTypeRegistry } from './field-types';
 import { type FieldSpec, type FormSchema, type SchemaIssue, validateFormSchema } from './form-schema';
 
@@ -86,34 +86,16 @@ export class RendererService {
     return errors.length ? { ok: false, errors } : { ok: true, data: out };
   }
 
-  /** Evaluates fields in declaration order; hidden fields are absent from later conditions. */
+  /** Evaluates fields in declaration order (shared form runtime, the same code the portal runs). */
   private walk(schema: FormSchema, data: Readonly<Record<string, unknown>>): { fields: ResolvedField[]; errors: FieldError[] } {
-    const ctx: Record<string, unknown> = {};
-    const fields: ResolvedField[] = [];
-    const errors: FieldError[] = [];
-    const cond = (key: string, src: string | undefined, fallback: boolean): boolean => {
-      if (src === undefined) return fallback;
-      try {
-        return compileCached(src).test(ctx);
-      } catch (e) {
-        if (!(e instanceof ExpressionError)) throw e;
-        errors.push({ field: key, code: 'condition_failed', message: e.message });
-        return fallback;
-      }
-    };
-    for (const f of schema.fields) {
-      const visible = cond(f.key, f.visibleWhen, true);
-      const required = visible && (f.required || cond(f.key, f.requiredWhen, false));
-      const value = f.readOnly ? f.default : (data[f.key] ?? f.default);
-      if (visible && !isEmpty(value)) ctx[f.key] = value;
-      fields.push({ key: f.key, type: f.type, label: f.label, help: f.help, visible, required, readOnly: f.readOnly, value: visible ? value : undefined, config: f.config });
-    }
+    const r = evaluateForm(schema.fields, data);
+    const fields = schema.fields.map((f, i) => {
+      const st = r.fields[i]!;
+      return { key: f.key, type: f.type, label: f.label, help: f.help, visible: st.visible, required: st.required, readOnly: f.readOnly, value: st.value, config: f.config };
+    });
+    const errors = r.errors.map((e): FieldError => ({ field: e.field, code: 'condition_failed', message: e.message }));
     return { fields, errors };
   }
-}
-
-function isEmpty(v: unknown): boolean {
-  return v === undefined || v === null || (typeof v === 'string' && v.trim() === '') || (Array.isArray(v) && v.length === 0);
 }
 
 function sameValue(a: unknown, b: unknown): boolean {

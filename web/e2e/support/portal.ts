@@ -1,0 +1,58 @@
+import AxeBuilder from '@axe-core/playwright';
+import { type Browser, expect, type Page } from '@playwright/test';
+
+export const USERS = {
+  layla: 'Layla Al Mansoori',
+  omar: 'Omar Haddad',
+  sara: 'Sara Khalil',
+  yousef: 'Yousef Rahman',
+} as const;
+
+/** Signs in through the test IdP in a fresh browser context, in the given UI language. */
+export async function signIn(
+  browser: Browser,
+  who: keyof typeof USERS,
+  lang: 'en' | 'ar',
+  opts: { viewport?: { width: number; height: number }; isMobile?: boolean } = {},
+): Promise<Page> {
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, locale: lang === 'ar' ? 'ar-AE' : 'en-GB', ...opts });
+  const page = await ctx.newPage();
+  await page.goto('/?tenant=demo');
+  await page.getByRole('button', { name: new RegExp(USERS[who]) }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/auth') && u.host === new URL(page.url()).host && !u.href.includes('8443'));
+  await expect(page.locator('h1')).toBeVisible();
+  const current = await page.locator('html').getAttribute('lang');
+  if (current !== lang) {
+    await page.getByRole('button', { name: lang === 'ar' ? /Switch to Arabic/ : /التبديل إلى الإنجليزية/ }).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', lang);
+  }
+  await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
+  return page;
+}
+
+/** In-app navigation (tokens live in memory, so a full page load would sign in again). */
+export async function go(page: Page, path: string): Promise<void> {
+  await page.evaluate((to) => {
+    window.history.pushState(null, '', to);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, path);
+  await page.waitForLoadState('networkidle');
+}
+
+/** Accessibility: no serious or critical axe violations on the current screen. */
+export async function expectAccessible(page: Page, label: string): Promise<void> {
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  expect(
+    bad.map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => `${n.target.join(' ')} ${n.failureSummary ?? ''}`).join('; ')})`),
+    label,
+  ).toEqual([]);
+}
+
+/** Menu item in the navigation; on phones the menu opens first. */
+export async function openMenuItem(page: Page, name: string | RegExp): Promise<void> {
+  const burger = page.getByRole('button', { name: /Open menu|افتح القائمة/ });
+  if (await burger.isVisible()) await burger.click();
+  await page.getByRole('navigation').getByRole('link', { name }).click();
+  await page.waitForLoadState('networkidle');
+}

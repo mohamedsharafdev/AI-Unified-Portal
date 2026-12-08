@@ -52,6 +52,8 @@ export interface InboxItem {
   shortDescription: string;
   sysClassName: string;
   stageKey: string;
+  /** Stage name from the frozen snapshot of the request's approval. */
+  stageName: string;
   openedAt: string;
   onBehalfOf: string | null;
 }
@@ -373,15 +375,19 @@ export class ApprovalService {
       short_description: string;
       sys_class_name: string;
       stage_key: string;
+      stage_name: string | null;
       opened_at: Date;
       user_id: string;
     }>(
       `WITH me AS (SELECT $2::uuid AS user_id UNION ALL SELECT unnest(app.delegators_of($1, $2, now())))
        SELECT DISTINCT ON (a.opened_at, a.step_id) a.step_id, a.task_id, t.number, t.short_description, t.sys_class_name,
-              s.stage_key, a.opened_at, a.user_id
+              s.stage_key, a.opened_at, a.user_id,
+              (SELECT st ->> 'name' FROM jsonb_array_elements(i.approval_snapshot -> 'stages') st
+                WHERE st ->> 'key' = s.stage_key LIMIT 1) AS stage_name
          FROM app.approval_step_approver a
          JOIN me ON me.user_id = a.user_id
          JOIN app.approval_step s ON s.tenant_id = a.tenant_id AND s.id = a.step_id
+         JOIN app.approval_instance i ON i.tenant_id = s.tenant_id AND i.id = s.instance_id
          JOIN app.task t ON t.tenant_id = a.tenant_id AND t.id = a.task_id AND t.deleted_at IS NULL
         WHERE a.tenant_id = $1 AND a.pending
           AND ($4::timestamptz IS NULL OR (a.opened_at, a.step_id) < ($4::timestamptz, $5::uuid))
@@ -396,9 +402,29 @@ export class ApprovalService {
       shortDescription: r.short_description,
       sysClassName: r.sys_class_name,
       stageKey: r.stage_key,
+      stageName: r.stage_name ?? r.stage_key,
       openedAt: r.opened_at.toISOString(),
       onBehalfOf: r.user_id === userId ? null : r.user_id,
     }));
+  }
+
+  /** The open step of this task waiting for the current user (directly or as a delegate), or null. */
+  async myPendingStep(taskId: string): Promise<{ stepId: string; stageKey: string; onBehalfOf: string | null } | null> {
+    const { tenantId, userId } = this.ctx();
+    if (!userId) return null;
+    const { rows } = await currentTx().query<{ step_id: string; stage_key: string; user_id: string }>(
+      `WITH me AS (SELECT $2::uuid AS user_id UNION ALL SELECT unnest(app.delegators_of($1, $2, now())))
+       SELECT a.step_id, s.stage_key, a.user_id
+         FROM app.approval_step_approver a
+         JOIN me ON me.user_id = a.user_id
+         JOIN app.approval_step s ON s.tenant_id = a.tenant_id AND s.id = a.step_id AND s.state = 'open'
+        WHERE a.tenant_id = $1 AND a.task_id = $3 AND a.pending
+        ORDER BY (a.user_id = $2) DESC
+        LIMIT 1`,
+      [tenantId, userId, taskId],
+    );
+    const r = rows[0];
+    return r ? { stepId: r.step_id, stageKey: r.stage_key, onBehalfOf: r.user_id === userId ? null : r.user_id } : null;
   }
 
   /** Number of distinct steps waiting for the current user (directly or through an active delegation). */
