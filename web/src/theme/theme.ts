@@ -96,6 +96,8 @@ export const cssVariablesResolver: CSSVariablesResolver = (t) => ({
     // Secondary text (field help, placeholders) meets WCAG AA contrast (about 5.6:1 on white).
     '--mantine-color-dimmed': t.colors.sand![6]!,
     '--mantine-color-placeholder': t.colors.sand![5]!,
+    // Field error text and borders: Mantine's default red is 3.3:1 on white; the readable red meets AA.
+    '--mantine-color-error': READABLE_TEXT(t).red!,
     // Text of light and subtle variants (status badges, alerts, quiet buttons): a dark
     // shade of each colour, at least 4.5:1 on white and on the colour's own tint.
     ...Object.fromEntries(

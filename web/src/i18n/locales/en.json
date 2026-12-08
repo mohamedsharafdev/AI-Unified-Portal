@@ -5,7 +5,8 @@
     "loading": "Loading…",
     "retry": "Try again",
     "back": "Back",
-    "close": "Close"
+    "close": "Close",
+    "cancel": "Cancel"
   },
   "auth": {
     "signingIn": "Signing you in…",
@@ -68,7 +69,8 @@
     "selectPlaceholder": "Choose…",
     "userPlaceholder": "Type a name or email",
     "required": "{{label}} is required",
-    "notEditable": "Set by the form"
+    "notEditable": "Set by the form",
+    "fromProfile": "From your profile (company directory)"
   },
   "lists": {
     "draft": {
@@ -183,7 +185,10 @@
     },
     "allOf": "All must approve",
     "anyOf": "Any one can approve",
-    "notYourTurn": "You have no decision to make on this request right now."
+    "notYourTurn": "You have no decision to make on this request right now.",
+    "stageFields": "Your input at this stage",
+    "dueBy": "Due {{date}}",
+    "overdueSince": "Overdue since {{date}}"
   },
   "delegation": {
     "title": "Delegation",
@@ -226,5 +231,45 @@
   },
   "time": {
     "relative": "{{value}}"
+  },
+  "files": {
+    "add": "Add a file",
+    "saveFirst": "Files are added to a saved request. Save it as a draft first; you can then add files and submit.",
+    "saveDraft": "Save draft and add files",
+    "uploadFailed": "The file could not be uploaded. Try again.",
+    "download": "Download {{name}}",
+    "remove": "Remove {{name}}",
+    "status": {
+      "awaiting_upload": "Uploading",
+      "scanning": "Checking for viruses",
+      "clean": "Ready",
+      "infected": "Blocked: virus found",
+      "scan_error": "Could not be checked"
+    }
+  },
+  "case": {
+    "returnedTitle": "Returned to you for changes",
+    "returnedBy": "{{stage}} returned it",
+    "correct": "Correct and resubmit",
+    "resubmit": "Resubmit",
+    "resubmitted": "Resubmitted. It is back with the approvers.",
+    "fulfilment": "Follow-up work",
+    "outcome": {
+      "done": "Done",
+      "not_done": "Not done"
+    },
+    "partOf": "Follow-up work for a request.",
+    "openRequest": "Open the request",
+    "instructions": "What to do",
+    "completeTitle": "Complete this task",
+    "note": "Note",
+    "noteRequired": "Say why it could not be done.",
+    "complete": "Save",
+    "completed": "Task completed.",
+    "state": {
+      "awaiting_approval": "Awaiting approval",
+      "returned": "Returned for changes",
+      "fulfilment": "Being fulfilled"
+    }
   }
 }

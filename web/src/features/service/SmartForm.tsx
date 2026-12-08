@@ -1,9 +1,11 @@
-import { Checkbox, Group, MultiSelect, NumberInput, Select, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
+import { Checkbox, MultiSelect, NumberInput, Select, Stack, Switch, Textarea, TextInput } from '@mantine/core';
 import { evaluateForm, isEmptyValue } from '@shared/form-runtime/form-runtime';
+import { IconLock } from '@tabler/icons-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FieldSpec, FormSchema } from '../../api/types';
 import { localized } from '../../app/format';
+import { AttachmentField } from './AttachmentField';
 import { UserPicker } from './UserPicker';
 
 export type FormValues = Record<string, unknown>;
@@ -20,16 +22,20 @@ export function SmartForm({
   onChange,
   errors,
   disabled,
+  files,
 }: {
   form: FormSchema;
   values: FormValues;
   onChange: (next: FormValues) => void;
   errors: Record<string, string>;
   disabled?: boolean;
+  /** Where attachment fields upload to: the saved request, or how to save it first. */
+  files?: FilesTarget;
 }) {
   const { i18n } = useTranslation();
   const lng = i18n.language;
-  const state = useMemo(() => evaluateForm(form.fields, values), [form, values]);
+  // Fields only approvers fill (access.submit.hidden) are not on the requester's form.
+  const state = useMemo(() => evaluateForm(form.fields, values, submitOverrides(form)), [form, values]);
 
   return (
     <Stack gap="lg">
@@ -46,6 +52,7 @@ export function SmartForm({
             value={f.readOnly ? st.value : values[f.key]}
             error={errors[f.key]}
             disabled={disabled}
+            files={files}
             onChange={(v) => onChange({ ...values, [f.key]: v })}
           />
         );
@@ -54,9 +61,18 @@ export function SmartForm({
   );
 }
 
+export interface FilesTarget {
+  /** The saved request the files belong to; null before the first save. */
+  taskId: string | null;
+  /** Saves the request as a draft (files need one) and opens it. */
+  saveFirst?: () => void;
+}
+
+const submitOverrides = (form: FormSchema) => ({ hidden: new Set(form.access?.submit?.hidden ?? []) });
+
 /** Values to send: only fields visible now, without empty ones and without read-only fields (the server sets those). */
 export function submittableValues(form: FormSchema, values: FormValues): FormValues {
-  const st = evaluateForm(form.fields, values);
+  const st = evaluateForm(form.fields, values, submitOverrides(form));
   const out: FormValues = {};
   form.fields.forEach((f, i) => {
     const v = values[f.key];
@@ -67,7 +83,7 @@ export function submittableValues(form: FormSchema, values: FormValues): FormVal
 
 /** Client-side required check (the server checks again); returns errors by field key. */
 export function missingRequired(form: FormSchema, values: FormValues, message: (label: string) => string, lng: string): Record<string, string> {
-  const st = evaluateForm(form.fields, values);
+  const st = evaluateForm(form.fields, values, submitOverrides(form));
   const errors: Record<string, string> = {};
   form.fields.forEach((f, i) => {
     const s = st.fields[i]!;
@@ -84,10 +100,12 @@ interface ControlProps {
   value: unknown;
   error?: string;
   disabled?: boolean;
+  files?: FilesTarget;
   onChange: (v: unknown) => void;
 }
 
-function FieldControl({ field, label, description, required, value, error, disabled, onChange }: ControlProps) {
+/** One field's input, by type. Also used for the fields an approver fills at their stage. */
+export function FieldControl({ field, label, description, required, value, error, disabled, files, onChange }: ControlProps) {
   const { t, i18n } = useTranslation();
   const common = {
     label,
@@ -183,15 +201,28 @@ function FieldControl({ field, label, description, required, value, error, disab
       );
     case 'user':
       return <UserPicker {...common} value={str(value) || null} onChange={(v) => onChange(v ?? undefined)} />;
+    case 'attachment':
+      return (
+        <AttachmentField
+          {...common}
+          maxFiles={typeof field.config.maxFiles === 'number' ? field.config.maxFiles : 10}
+          value={Array.isArray(value) ? (value as string[]) : []}
+          files={files ?? { taskId: null }}
+          onChange={(v) => onChange(v.length ? v : undefined)}
+        />
+      );
     case 'text':
     default:
       return field.readOnly ? (
-        <Group gap={4} align="baseline">
-          <TextInput {...common} value={str(value)} readOnly />
-          <Text size="xs" c="var(--app-text-muted)">
-            {t('form.notEditable')}
-          </Text>
-        </Group>
+        <TextInput
+          {...common}
+          disabled={disabled}
+          readOnly
+          variant="filled"
+          value={str(value)}
+          description={description ?? (field.prefill ? t('form.fromProfile') : t('form.notEditable'))}
+          rightSection={<IconLock size={16} aria-hidden />}
+        />
       ) : (
         <TextInput {...common} value={str(value)} maxLength={cfg.maxLength ?? 1000} onChange={(e) => onChange(e.currentTarget.value)} />
       );

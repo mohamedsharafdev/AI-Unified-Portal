@@ -116,7 +116,14 @@ export function RequestForm({ target, form, initial, companyId: fixedCompany }: 
             required
           />
         )}
-        <SmartForm form={form} values={values} onChange={change} errors={errors} disabled={!!busy} />
+        <SmartForm
+          form={form}
+          values={values}
+          onChange={change}
+          errors={errors}
+          disabled={!!busy}
+          files={target.kind === 'draft' ? { taskId: target.taskId } : { taskId: null, saveFirst: () => void run('draft') }}
+        />
         {target.kind === 'new' && (
           <TextInput
             label={t('service.summary')}

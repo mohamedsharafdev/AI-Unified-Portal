@@ -40,15 +40,96 @@ export interface FieldSpec {
   visibleWhen?: string;
   readOnly: boolean;
   default?: unknown;
+  /** Auto-filled from the requester's profile (SSO), e.g. requester.employeeId; read-only. */
+  prefill?: string;
   config: Record<string, unknown>;
+}
+
+/** Who sees and edits which field: at submit, per approval stage, and by run-time role. */
+export interface FormAccess {
+  submit?: { hidden?: string[] };
+  stages?: Record<string, { editable?: string[]; required?: string[]; hidden?: string[] }>;
+  roles?: Record<string, string[]>;
 }
 
 export interface FormSchema {
   fields: FieldSpec[];
+  access?: FormAccess;
+}
+
+/** A field as the server resolved it for this user (auto-filled values included). */
+export interface ResolvedField {
+  key: string;
+  visible: boolean;
+  required: boolean;
+  prefill?: string;
+  value?: unknown;
 }
 
 export interface ServiceDetail extends CatalogItem {
   form: FormSchema;
+  fields: ResolvedField[];
+}
+
+export interface AttachmentView {
+  id: string;
+  taskId: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  status: 'awaiting_upload' | 'scanning' | 'clean' | 'infected' | 'scan_error' | string;
+  createdAt: string;
+}
+
+/** A field of a Case Workflow request as the current user may see and change it. */
+export interface FieldAccess {
+  key: string;
+  visible: boolean;
+  editable: boolean;
+  required: boolean;
+  value?: unknown;
+}
+
+export interface CaseStage {
+  stepId: string;
+  stageKey: string;
+  stageName: string;
+  round: number;
+  assignees: string[];
+  openedAt: string;
+  decision: 'approved' | 'rejected' | 'returned' | 'cancelled' | null;
+  decidedBy: string | null;
+  onBehalfOf: string | null;
+  comment: string;
+  decidedAt: string | null;
+  dueAt: string | null;
+  breached: boolean;
+}
+
+export interface FulfilmentItemView {
+  taskId: string;
+  number: string | null;
+  itemKey: string;
+  title: LocalizedText;
+  instructions: LocalizedText | null;
+  assignmentGroupId: string | null;
+  state: string;
+  outcome: 'done' | 'not_done' | null;
+  note: string;
+  completedBy: string | null;
+  closedAt: string | null;
+}
+
+export type CaseState = 'draft' | 'awaiting_approval' | 'returned' | 'fulfilment' | 'closed' | 'cancelled';
+
+export interface CaseView {
+  task: TaskDetail;
+  caseState: CaseState;
+  viewer: 'requester' | 'approver' | 'reader';
+  stageKey: string | null;
+  fields: FieldAccess[];
+  stages: CaseStage[];
+  fulfilment: FulfilmentItemView[];
 }
 
 export interface TaskView {

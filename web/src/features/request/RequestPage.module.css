@@ -30,3 +30,61 @@
     gap: var(--mantine-spacing-md);
   }
 }
+
+/* Something waits for this user (returned request). */
+.attention {
+  background: var(--app-surface);
+  border-color: var(--mantine-color-yellow-4);
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+.attentionIcon {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--mantine-color-yellow-8);
+}
+
+.decision {
+  background: var(--app-surface);
+  border-color: var(--mantine-color-brand-3);
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+.fitButton {
+  align-self: stretch;
+
+  @media (min-width: $mantine-breakpoint-xs) {
+    align-self: flex-start;
+  }
+}
+
+.send {
+  [dir='rtl'] & {
+    transform: scaleX(-1);
+  }
+}
+
+.plainList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fulfilmentRow {
+  padding-bottom: var(--mantine-spacing-sm);
+  border-bottom: 1px solid var(--app-border);
+
+  &:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+}
+
+.comment {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--app-canvas);
+  border-inline-start: 3px solid var(--mantine-color-brand-3);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  border-radius: var(--mantine-radius-xs);
+}

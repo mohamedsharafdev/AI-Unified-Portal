@@ -5,7 +5,8 @@
     "loading": "جارٍ التحميل…",
     "retry": "حاول مرة أخرى",
     "back": "رجوع",
-    "close": "إغلاق"
+    "close": "إغلاق",
+    "cancel": "إلغاء"
   },
   "auth": {
     "signingIn": "جارٍ تسجيل دخولك…",
@@ -68,7 +69,8 @@
     "selectPlaceholder": "اختر…",
     "userPlaceholder": "اكتب اسمًا أو بريدًا إلكترونيًا",
     "required": "{{label}} مطلوب",
-    "notEditable": "يحدده النموذج"
+    "notEditable": "يحدده النموذج",
+    "fromProfile": "من ملفك في دليل الشركة"
   },
   "lists": {
     "draft": {
@@ -183,7 +185,10 @@
     },
     "allOf": "يجب موافقة الجميع",
     "anyOf": "تكفي موافقة أحدهم",
-    "notYourTurn": "لا يوجد قرار مطلوب منك على هذا الطلب حاليًا."
+    "notYourTurn": "لا يوجد قرار مطلوب منك على هذا الطلب حاليًا.",
+    "stageFields": "مدخلاتك في هذه المرحلة",
+    "dueBy": "مستحق في {{date}}",
+    "overdueSince": "متأخر منذ {{date}}"
   },
   "delegation": {
     "title": "التفويض",
@@ -226,5 +231,45 @@
   },
   "time": {
     "relative": "{{value}}"
+  },
+  "files": {
+    "add": "إضافة ملف",
+    "saveFirst": "تُضاف الملفات إلى طلب محفوظ. احفظه كمسودة أولًا، ثم أضف الملفات وأرسله.",
+    "saveDraft": "حفظ كمسودة وإضافة ملفات",
+    "uploadFailed": "تعذر رفع الملف. حاول مرة أخرى.",
+    "download": "تنزيل {{name}}",
+    "remove": "إزالة {{name}}",
+    "status": {
+      "awaiting_upload": "جارٍ الرفع",
+      "scanning": "جارٍ الفحص من الفيروسات",
+      "clean": "جاهز",
+      "infected": "محظور: وُجد فيروس",
+      "scan_error": "تعذر الفحص"
+    }
+  },
+  "case": {
+    "returnedTitle": "أُعيد إليك للتعديل",
+    "returnedBy": "أعادته مرحلة {{stage}}",
+    "correct": "تعديل وإعادة الإرسال",
+    "resubmit": "إعادة الإرسال",
+    "resubmitted": "أُعيد الإرسال، والطلب الآن لدى المعتمدين.",
+    "fulfilment": "أعمال المتابعة",
+    "outcome": {
+      "done": "تم",
+      "not_done": "لم يتم"
+    },
+    "partOf": "عمل متابعة لطلب.",
+    "openRequest": "فتح الطلب",
+    "instructions": "المطلوب",
+    "completeTitle": "إنهاء هذه المهمة",
+    "note": "ملاحظة",
+    "noteRequired": "اذكر سبب عدم التنفيذ.",
+    "complete": "حفظ",
+    "completed": "تم إنهاء المهمة.",
+    "state": {
+      "awaiting_approval": "بانتظار الاعتماد",
+      "returned": "أُعيد للتعديل",
+      "fulfilment": "قيد التنفيذ"
+    }
   }
 }

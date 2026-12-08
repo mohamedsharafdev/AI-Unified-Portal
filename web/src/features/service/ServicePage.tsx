@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router';
 import type { ServiceDetail, TaskDetail } from '../../api/types';
+import type { FormValues } from './SmartForm';
 import { useSession } from '../../app/session';
 import { PageHeader } from '../../components/PageHeader';
 import { QueryState } from '../../components/QueryState';
@@ -21,7 +22,7 @@ export function ServicePage() {
       {q.data && (
         <>
           <PageHeader eyebrow={q.data.category} title={q.data.name} subtitle={<bdi>{q.data.description}</bdi>} />
-          <RequestForm key={q.data.serviceVersionId} target={{ kind: 'new', serviceCode: code }} form={q.data.form} initial={{}} />
+          <RequestForm key={q.data.serviceVersionId} target={{ kind: 'new', serviceCode: code }} form={q.data.form} initial={prefilled(q.data)} />
         </>
       )}
     </QueryState>
@@ -49,4 +50,9 @@ export function DraftPage() {
       )}
     </QueryState>
   );
+}
+
+/** Auto-filled values (from the user's SSO profile) to show in the read-only fields; the server fills them again on submit. */
+function prefilled(s: ServiceDetail): FormValues {
+  return Object.fromEntries((s.fields ?? []).filter((f) => f.prefill && f.value !== undefined).map((f) => [f.key, f.value]));
 }

@@ -6,6 +6,8 @@ export const USERS = {
   omar: 'Omar Haddad',
   sara: 'Sara Khalil',
   yousef: 'Yousef Rahman',
+  huda: 'Huda Saleh',
+  khalid: 'Khalid Nasser',
 } as const;
 
 /** Signs in through the test IdP in a fresh browser context, in the given UI language. */

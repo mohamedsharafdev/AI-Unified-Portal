@@ -42,6 +42,7 @@ DATABASE_URL="$migrator_url" npm run --silent db:migrate
 npm run --silent build
 
 export NODE_ENV=development PORT=3000 DATABASE_SSL_MODE=disable PRINCIPAL_CACHE_TTL_SECONDS=10 \
+  STORAGE_DRIVER=local LOCAL_STORAGE_DIR="$state/objects" \
   DATABASE_URL_RW="postgres://app_rw:dev-rw@${db_host}/${db}" \
   DATABASE_URL_WORKER="postgres://app_worker:dev-worker@${db_host}/${db}" \
   NODE_EXTRA_CA_CERTS="$root/web/.tmp/idp-cert.pem"

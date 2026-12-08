@@ -18,6 +18,7 @@ import approvalMod from '../../dist/platform/approval/approval.service.js';
 import catalogMod from '../../dist/platform/catalog/catalog.service.js';
 import fieldTypesMod from '../../dist/platform/renderer/field-types.js';
 import rendererMod from '../../dist/platform/renderer/renderer.service.js';
+import slaMod from '../../dist/platform/sla/sla.service.js';
 import configMod from '../../dist/platform/shared/config/config.js';
 import dbMod from '../../dist/platform/shared/database/database.service.js';
 import studioMod from '../../dist/platform/studio/studio.service.js';
@@ -208,6 +209,15 @@ await service({
     },
     { key: 'reason', type: 'textarea', label: L('Reason', 'السبب'), required: true, maxLength: 1000 },
   ],
+});
+
+// Working calendar (UAE week, Monday to Friday) so request and stage SLAs run; Case Workflow requests: 5 working days.
+await db.transaction('rw', { tenantId: T, userId: adminA, companyIds: [hq.id], roles: ['platform.sla_admin'] }, async () => {
+  const sla = new slaMod.SlaService();
+  const day = [['08:00', '16:00']];
+  const cal = await sla.createCalendar({ code: 'uae', name: 'UAE working week', timezone: 'Asia/Dubai', isDefault: true, workingHours: { mon: day, tue: day, wed: day, thu: day, fri: day } });
+  const def = await sla.createDefinition({ code: 'cw-5d', name: 'Requests: 5 working days', targetMinutes: 5 * 8 * 60, calendarId: cal });
+  await sla.addMatrixRule({ sysClassName: 'workflow_case', slaDefinitionId: def });
 });
 
 // Case Workflow services from their JSON definitions in Git, through the Studio (maker-checker).

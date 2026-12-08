@@ -36,7 +36,16 @@ const STEP_LOOK: Record<string, { color: string; icon: ReactNode; key: string }>
 };
 
 /** Stages of the request's frozen approval, their outcome, and every decision with its comment. */
-export function ApprovalTimeline({ approval, nameOf }: { approval: ApprovalView; nameOf: (id: string | null | undefined) => string }) {
+export function ApprovalTimeline({
+  approval,
+  nameOf,
+  deadlines = {},
+}: {
+  approval: ApprovalView;
+  nameOf: (id: string | null | undefined) => string;
+  /** Open stages' SLA deadline (from the SLA engine), by stage key. */
+  deadlines?: Record<string, { dueAt: string | null; breached: boolean }>;
+}) {
   const { t, i18n } = useTranslation();
   const { instance, steps, decisions } = approval;
   const latestRound = Math.max(1, ...steps.map((s) => s.round));
@@ -74,6 +83,13 @@ export function ApprovalTimeline({ approval, nameOf }: { approval: ApprovalView;
               {approvers.length > 1 && (
                 <Text size="xs" c="var(--app-text-muted)">
                   {stage.rule === 'all' ? t('approval.allOf') : t('approval.anyOf')}
+                </Text>
+              )}
+              {status === 'open' && deadlines[stage.key]?.dueAt && (
+                <Text size="xs" c={deadlines[stage.key]!.breached ? 'red' : 'var(--app-text-muted)'} fw={deadlines[stage.key]!.breached ? 600 : undefined}>
+                  {t(deadlines[stage.key]!.breached ? 'approval.overdueSince' : 'approval.dueBy', {
+                    date: formatDateTime(deadlines[stage.key]!.dueAt, i18n.language),
+                  })}
                 </Text>
               )}
             </Timeline.Item>

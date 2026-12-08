@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import type { ApprovalView, FieldSpec, TaskDetail } from '../../api/types';
+import type { ApprovalView, CaseView, FieldSpec, TaskDetail } from '../../api/types';
 import { formatDate, formatDateTime, formatNumber, localized } from '../../app/format';
 import { notify } from '../../app/notify';
 import { useSession } from '../../app/session';
@@ -13,8 +13,10 @@ import { PageHeader } from '../../components/PageHeader';
 import { QueryState } from '../../components/QueryState';
 import { StateBadge } from '../../components/StateBadge';
 import { useUserNames } from '../../components/useUserNames';
+import { AttachmentList } from '../service/AttachmentField';
 import { ApprovalTimeline } from './ApprovalTimeline';
-import { DecisionPanel } from './DecisionPanel';
+import { FulfilmentInfo, FulfilmentPanel, FulfilmentTaskPanel, ResubmitPanel } from './CasePanels';
+import { DecisionPanel, type StageField } from './DecisionPanel';
 import classes from './RequestPage.module.css';
 
 /** A request: what was asked, where it is in the approval, and (for an approver) the decision. */
@@ -42,8 +44,19 @@ export function RequestPage() {
     enabled: !!task.data && task.data.state !== 'draft',
     staleTime: 0,
   });
+  // Case Workflow: the stage-aware view (what this user may see and change), stages with deadlines, fulfilment.
+  const isCase = task.data?.sysClassName === 'workflow_case' && task.data.state !== 'draft';
+  const caseView = useQuery({
+    queryKey: ['tasks', 'case', id, language],
+    queryFn: () => api.get<CaseView>(`/case-workflow/cases/${id}`),
+    enabled: isCase,
+    staleTime: 0,
+    // Others move a running request on (decisions are applied by the worker a moment later).
+    refetchInterval: (q) => (q.state.data && ['closed', 'cancelled'].includes(q.state.data.caseState) ? false : 15_000),
+  });
   const d = task.data;
   const a = approval.data;
+  const cv = isCase ? caseView.data : undefined;
   const nameOf = useUserNames([
     d?.openedBy,
     ...(a?.steps.flatMap((s) => s.approvers.map((x) => x.user_id)) ?? []),
@@ -68,6 +81,16 @@ export function RequestPage() {
   const canCancel = d && d.openedBy === me.id && !['closed', 'cancelled'].includes(d.state);
   const outcome = (d?.extension.outcome as string | null | undefined) ?? null;
   const currentStage = a?.instance.stages.find((s) => s.index === a.instance.current_stage);
+  const specs = new Map((d?.form?.fields ?? []).map((f) => [f.key, f]));
+  // Case Workflow answers: only what this user may see, with values as the server gave them.
+  const shownFields = cv ? cv.fields.filter((f) => f.visible && specs.has(f.key)).map((f) => specs.get(f.key)!) : (d?.form?.fields ?? []);
+  const shownData = cv
+    ? Object.fromEntries(cv.fields.filter((f) => f.visible && f.value !== undefined).map((f) => [f.key, f.value]))
+    : (d?.request?.formData ?? {});
+  const stageFields: StageField[] =
+    cv?.viewer === 'approver' ? cv.fields.filter((f) => f.editable && specs.has(f.key)).map((f) => ({ spec: specs.get(f.key)!, access: f })) : [];
+  const deadlines = Object.fromEntries((cv?.stages ?? []).filter((s) => !s.decision).map((s) => [s.stageKey, { dueAt: s.dueAt, breached: s.breached }]));
+  const pending = a?.myPendingStep && (!isCase || cv?.viewer === 'approver') ? a.myPendingStep : null;
 
   return (
     <QueryState isLoading={task.isLoading} error={task.error} retry={() => void task.refetch()} notFound={t('request.notFound')}>
@@ -79,7 +102,7 @@ export function RequestPage() {
                 <Text span ff="monospace" fw={600} c="var(--mantine-color-text)">
                   {d.number}
                 </Text>
-                <StateBadge state={d.state} outcome={outcome} />
+                <StateBadge state={d.state} outcome={outcome} detail={cv?.caseState} />
               </Group>
             }
             title={<bdi>{d.shortDescription}</bdi>}
@@ -102,7 +125,7 @@ export function RequestPage() {
               <Stack gap="lg">
                 <Card className={classes.panel}>
                   <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="md" verticalSpacing="sm" mb="lg">
-                    <Meta label={t('request.service')} value={d.service?.name ?? '—'} />
+                    {d.service && <Meta label={t('request.service')} value={d.service.name} />}
                     <Meta label={t('request.requestedBy')} value={nameOf(d.openedBy)} />
                     <Meta label={t('request.created')} value={formatDateTime(d.createdAt, language)} />
                     {d.closedAt ? (
@@ -111,33 +134,52 @@ export function RequestPage() {
                       currentStage && <Meta label={t('request.currentStage')} value={currentStage.name} />
                     )}
                   </SimpleGrid>
-                  <Title order={2} size="h3" mb="md">
-                    {t('request.answers')}
-                  </Title>
-                  <Answers fields={d.form?.fields ?? []} data={d.request?.formData ?? {}} nameOf={nameOf} />
+                  {d.sysClassName === 'case_fulfilment' && <FulfilmentInfo task={d} />}
+                  {d.sysClassName !== 'case_fulfilment' && (
+                    <>
+                      <Title order={2} size="h3" mb="md">
+                        {t('request.answers')}
+                      </Title>
+                      <Answers taskId={d.id} fields={shownFields} data={shownData} nameOf={nameOf} />
+                    </>
+                  )}
                 </Card>
+                {cv && <FulfilmentPanel view={cv} />}
               </Stack>
             </Grid.Col>
             <Grid.Col span={{ base: 12, md: 5 }} order={{ base: 1, md: 2 }}>
               <Stack gap="lg">
-                {a?.myPendingStep && (
+                {d.sysClassName === 'case_fulfilment' && <FulfilmentTaskPanel task={d} onDone={refresh} />}
+                {cv && cv.viewer === 'requester' && cv.caseState === 'returned' && d.form && (
+                  <ResubmitPanel key={cv.stages.length} view={cv} form={d.form} onDone={refresh} />
+                )}
+                {pending && (
                   <DecisionPanel
+                    key={pending.stepId}
                     taskId={d.id}
-                    step={a.myPendingStep}
-                    stage={a.instance.stages.find((s) => s.key === a.myPendingStep!.stageKey)}
-                    onBehalfOfName={a.myPendingStep.onBehalfOf ? nameOf(a.myPendingStep.onBehalfOf) : null}
+                    step={pending}
+                    stage={a!.instance.stages.find((s) => s.key === pending.stageKey)}
+                    onBehalfOfName={pending.onBehalfOf ? nameOf(pending.onBehalfOf) : null}
                     requesterId={d.openedBy}
                     onDone={refresh}
+                    stageFields={stageFields}
+                    endpoint={isCase ? `/case-workflow/cases/${d.id}/decisions` : undefined}
                   />
                 )}
-                <Card className={classes.panel}>
-                  <Title order={2} size="h3" mb="md">
-                    {t('request.approval')}
-                  </Title>
-                  <QueryState isLoading={approval.isLoading} error={approval.error} retry={() => void approval.refetch()}>
-                    {a ? <ApprovalTimeline approval={a} nameOf={nameOf} /> : <Text c="var(--app-text-muted)">{t('request.noApproval')}</Text>}
-                  </QueryState>
-                </Card>
+                {d.sysClassName !== 'case_fulfilment' && (
+                  <Card className={classes.panel}>
+                    <Title order={2} size="h3" mb="md">
+                      {t('request.approval')}
+                    </Title>
+                    <QueryState isLoading={approval.isLoading} error={approval.error} retry={() => void approval.refetch()}>
+                      {a ? (
+                        <ApprovalTimeline approval={a} nameOf={nameOf} deadlines={deadlines} />
+                      ) : (
+                        <Text c="var(--app-text-muted)">{t('request.noApproval')}</Text>
+                      )}
+                    </QueryState>
+                  </Card>
+                )}
               </Stack>
             </Grid.Col>
           </Grid>
@@ -161,7 +203,7 @@ function Meta({ label, value }: { label: string; value: string }) {
 }
 
 /** Answers with the labels of the form version the request was made with. */
-function Answers({ fields, data, nameOf }: { fields: FieldSpec[]; data: Record<string, unknown>; nameOf: (id: string) => string }) {
+function Answers({ taskId, fields, data, nameOf }: { taskId: string; fields: FieldSpec[]; data: Record<string, unknown>; nameOf: (id: string) => string }) {
   const { t, i18n } = useTranslation();
   const lng = i18n.language;
   const shown = fields.filter((f) => data[f.key] !== undefined);
@@ -194,7 +236,11 @@ function Answers({ fields, data, nameOf }: { fields: FieldSpec[]; data: Record<s
         <div key={f.key} className={classes.answer}>
           <dt>{localized(f.label, lng)}</dt>
           <dd>
-            <bdi>{display(f, data[f.key])}</bdi>
+            {f.type === 'attachment' && Array.isArray(data[f.key]) ? (
+              <AttachmentList taskId={taskId} ids={data[f.key] as string[]} />
+            ) : (
+              <bdi>{display(f, data[f.key])}</bdi>
+            )}
           </dd>
         </div>
       ))}
