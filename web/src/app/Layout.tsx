@@ -203,7 +203,7 @@ export function Layout() {
             active={location.pathname === '/'}
             className={classes.link}
           />
-          <Text size="xs" fw={600} c="var(--app-text-muted)" tt="uppercase" lts={0.5} px="sm" mt="md" mb={4} id="nav-my-tasks">
+          <Text size="xs" fw={600} className={classes.navSection} tt="uppercase" lts={0.5} px="sm" mt="md" mb={4} id="nav-my-tasks">
             {t('nav.myTasks')}
           </Text>
           <Box component="ul" aria-labelledby="nav-my-tasks" className={classes.list}>
@@ -220,7 +220,13 @@ export function Layout() {
                     className={classes.link}
                     rightSection={
                       count > 0 ? (
-                        <Badge size="sm" variant={n.attention ? 'filled' : 'light'} color={n.attention ? 'brand' : 'sand'} circle={count < 10}>
+                        <Badge
+                          size="sm"
+                          variant="filled"
+                          color={n.attention ? 'gold.4' : 'rgba(255, 255, 255, 0.16)'}
+                          c={n.attention ? 'var(--app-navy)' : '#fff'}
+                          circle={count < 10}
+                        >
                           {formatNumber(count, language)}
                         </Badge>
                       ) : undefined

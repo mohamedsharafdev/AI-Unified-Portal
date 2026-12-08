@@ -1,28 +1,37 @@
 import { type CSSVariablesResolver, createTheme, type MantineColorsTuple, rem } from '@mantine/core';
 
 /**
- * Design system tokens (approved 8 Dec 2026; reference: the "Services Portal design system" artifact).
+ * Design system tokens, version 2 (Union Coop look; reference: the "Services Portal design system" artifact).
  *
- * Character: calm, institutional, legible in Arabic and English. One ink-teal
- * brand colour for actions and focus, warm neutral surfaces, colour used only
- * for meaning (state, SLA, errors). Every token lives here; components never
- * hard-code colours, sizes or spacing.
+ * Character: confident and welcoming, legible in Arabic and English. Union blue
+ * for actions and focus, the logo's teal and gold as accents, a deep navy brand
+ * banner, cool neutral surfaces, colour for meaning (state, SLA, errors). Every
+ * token lives here; components never hard-code colours, sizes or spacing.
  *
  * Type: IBM Plex Sans and IBM Plex Sans Arabic, designed as one family, so both
  * scripts share proportions and weight. Self-hosted (no font CDN).
  * Spacing: 4 px grid. Radius: soft, not round.
  */
 
-// Ink teal: primary actions, links, focus ring, selected navigation.
-const brand: MantineColorsTuple = ['#e8f4f4', '#cfe5e6', '#a0cbcd', '#6eb0b3', '#47999d', '#2e8a8f', '#1f7a80', '#14656b', '#0d545a', '#06434a'];
+// Union blue (the logo's wordmark and blue ring): primary actions, links, focus ring, selected navigation.
+const brand: MantineColorsTuple = ['#e8f1fb', '#d0e2f6', '#a2c4ec', '#70a4e2', '#4789d9', '#2c78d3', '#1a6dcc', '#0e5fb5', '#0a519e', '#0b3f7c'];
 
-// Warm neutral for surfaces and text, slightly warmer than Mantine's grey.
-const sand: MantineColorsTuple = ['#faf9f6', '#f3f1ec', '#e7e4dc', '#d6d2c7', '#b9b4a6', '#8f8a7c', '#6b6659', '#4f4b41', '#36332c', '#211f1a'];
+// Lagoon (the logo's teal ring): secondary accent, progress, positive highlights.
+const lagoon: MantineColorsTuple = ['#e3f6f6', '#c4ebec', '#8fd6d8', '#5cc0c3', '#38adb1', '#2199a0', '#13878e', '#0b7177', '#065c62', '#03474c'];
+
+// Gold (the logo's gold ring): small highlights on dark brand surfaces only, never text on white.
+const gold: MantineColorsTuple = ['#fff8e1', '#ffefb3', '#fde485', '#f8d755', '#f2c824', '#e0b314', '#c39a0c', '#9c7a07', '#765b04', '#4f3c02'];
+
+// Cool neutral for surfaces and text, matched to the blue.
+const sand: MantineColorsTuple = ['#f5f7fb', '#eef2f7', '#e2e8f0', '#cbd5e1', '#a3afc0', '#7b8798', '#56627a', '#3f4a5c', '#273244', '#111a2b'];
+
+/** Deep navy behind the welcome banner and other brand surfaces. */
+export const NAVY = '#0b2a4f';
 
 export const theme = createTheme({
   primaryColor: 'brand',
   primaryShade: { light: 7, dark: 4 },
-  colors: { brand, sand },
+  colors: { brand, sand, lagoon, gold },
   white: '#ffffff',
   black: sand[9],
   fontFamily: "'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif",
@@ -46,18 +55,19 @@ export const theme = createTheme({
   },
   lineHeights: { xs: '1.4', sm: '1.5', md: '1.55', lg: '1.55', xl: '1.5' },
   spacing: { xs: rem(4), sm: rem(8), md: rem(16), lg: rem(24), xl: rem(32) },
-  radius: { xs: rem(4), sm: rem(6), md: rem(10), lg: rem(14), xl: rem(20) },
+  radius: { xs: rem(4), sm: rem(8), md: rem(14), lg: rem(20), xl: rem(28) },
   defaultRadius: 'sm',
   shadows: {
-    xs: '0 1px 2px rgba(33, 31, 26, 0.06)',
-    sm: '0 1px 3px rgba(33, 31, 26, 0.08), 0 1px 2px rgba(33, 31, 26, 0.04)',
-    md: '0 4px 12px rgba(33, 31, 26, 0.08)',
+    xs: '0 1px 2px rgba(17, 26, 43, 0.05)',
+    sm: '0 1px 2px rgba(17, 26, 43, 0.04), 0 4px 12px rgba(17, 26, 43, 0.06)',
+    md: '0 8px 24px rgba(17, 26, 43, 0.10)',
+    lg: '0 16px 40px rgba(11, 42, 79, 0.16)',
   },
   focusRing: 'auto',
   cursorType: 'pointer',
   components: {
     Button: { defaultProps: { radius: 'sm' } },
-    Card: { defaultProps: { radius: 'md', withBorder: true, padding: 'lg' } },
+    Card: { defaultProps: { radius: 'md', withBorder: true, padding: 'lg', shadow: 'xs' } },
     Paper: { defaultProps: { radius: 'md' } },
     TextInput: { defaultProps: { size: 'md' } },
     Textarea: { defaultProps: { size: 'md', autosize: true, minRows: 3 } },
@@ -77,6 +87,7 @@ const READABLE_TEXT = (t: Parameters<CSSVariablesResolver>[0]): Record<string, s
   red: t.colors.red![9]!,
   blue: t.colors.blue![9]!,
   teal: '#066a4c',
+  lagoon: lagoon[8],
   yellow: '#7a5300',
 });
 
@@ -85,7 +96,10 @@ export const cssVariablesResolver: CSSVariablesResolver = (t) => ({
   variables: {
     '--app-header-height': rem(60),
     '--app-navbar-width': rem(264),
-    '--app-content-max': rem(1120),
+    '--app-content-max': rem(1200),
+    '--app-navy': NAVY,
+    // Brand banner: navy into Union blue, with a teal glow at the end side.
+    '--app-hero-bg': `radial-gradient(120% 140% at 100% 0%, ${lagoon[5]}55 0%, transparent 55%), linear-gradient(120deg, ${NAVY} 0%, ${brand[8]} 70%, ${brand[6]} 100%)`,
   },
   light: {
     '--app-surface': t.white,

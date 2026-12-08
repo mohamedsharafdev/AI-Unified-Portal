@@ -45,7 +45,16 @@
     "recent": "Your latest requests",
     "seeAll": "See all",
     "noServices": "No services are available to you yet.",
-    "filterServices": "Filter services"
+    "filterServices": "Filter services",
+    "stats": "Your summary",
+    "statInbox": "Awaiting my approval",
+    "statOpen": "My open requests",
+    "statDraft": "Drafts",
+    "statCompleted": "Completed in 90 days",
+    "pending_one": "{{count}} request is waiting for your approval",
+    "pending_other": "{{count}} requests are waiting for your approval",
+    "review": "Review now",
+    "servicesHint": "Pick a service to start a request."
   },
   "service": {
     "start": "Start request",
@@ -146,7 +155,10 @@
     "cancelled": "Request cancelled",
     "noApproval": "This service has no approval step.",
     "children": "Linked requests",
-    "empty": "Not answered"
+    "empty": "Not answered",
+    "progress": "Progress",
+    "progressSubmitted": "Submitted",
+    "progressClosed": "Closed"
   },
   "approval": {
     "yourDecision": "Your decision",

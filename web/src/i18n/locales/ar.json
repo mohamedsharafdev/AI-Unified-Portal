@@ -45,7 +45,20 @@
     "recent": "أحدث طلباتك",
     "seeAll": "عرض الكل",
     "noServices": "لا تتوفر لك خدمات حتى الآن.",
-    "filterServices": "تصفية الخدمات"
+    "filterServices": "تصفية الخدمات",
+    "stats": "ملخصك",
+    "statInbox": "بانتظار موافقتي",
+    "statOpen": "طلباتي المفتوحة",
+    "statDraft": "المسودات",
+    "statCompleted": "المكتملة خلال 90 يومًا",
+    "pending_zero": "لا توجد طلبات بانتظار موافقتك",
+    "pending_one": "طلب واحد بانتظار موافقتك",
+    "pending_two": "طلبان بانتظار موافقتك",
+    "pending_few": "{{count}} طلبات بانتظار موافقتك",
+    "pending_many": "{{count}} طلبًا بانتظار موافقتك",
+    "pending_other": "{{count}} طلب بانتظار موافقتك",
+    "review": "راجِعها الآن",
+    "servicesHint": "اختر خدمة لبدء طلب جديد."
   },
   "service": {
     "start": "ابدأ الطلب",
@@ -146,7 +159,10 @@
     "cancelled": "تم إلغاء الطلب",
     "noApproval": "لا تتضمن هذه الخدمة خطوة موافقة.",
     "children": "طلبات مرتبطة",
-    "empty": "لم تتم الإجابة"
+    "empty": "لم تتم الإجابة",
+    "progress": "مراحل الطلب",
+    "progressSubmitted": "تم الإرسال",
+    "progressClosed": "مغلق"
   },
   "approval": {
     "yourDecision": "قرارك",

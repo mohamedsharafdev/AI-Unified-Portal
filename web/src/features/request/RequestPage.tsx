@@ -13,6 +13,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { QueryState } from '../../components/QueryState';
 import { StateBadge } from '../../components/StateBadge';
 import { useUserNames } from '../../components/useUserNames';
+import { RequestProgress } from './RequestProgress';
 import { ApprovalTimeline } from './ApprovalTimeline';
 import { DecisionPanel } from './DecisionPanel';
 import classes from './RequestPage.module.css';
@@ -97,6 +98,7 @@ export function RequestPage() {
               ) : undefined
             }
           />
+          {d.state !== 'draft' && <RequestProgress submitted closed={!!d.closedAt} approval={a ?? undefined} />}
           <Grid gap="lg">
             <Grid.Col span={{ base: 12, md: 7 }} order={{ base: 2, md: 1 }}>
               <Stack gap="lg">

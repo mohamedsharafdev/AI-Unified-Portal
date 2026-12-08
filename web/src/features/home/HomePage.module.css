@@ -3,6 +3,128 @@
   border-color: var(--app-border);
 }
 
+/* Welcome banner: navy into Union blue, the logo's rings as outlines on the end side. */
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--mantine-radius-lg);
+  background: var(--app-hero-bg);
+  color: #fff;
+  padding: var(--mantine-spacing-xl) var(--mantine-spacing-lg) calc(var(--mantine-spacing-xl) + 40px);
+  box-shadow: var(--mantine-shadow-lg);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    padding: 40px 40px 80px;
+  }
+}
+
+.heroText {
+  position: relative;
+  max-width: 36rem;
+}
+
+.heroDate {
+  color: var(--mantine-color-gold-3);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+}
+
+.heroTitle {
+  color: #fff;
+  font-size: rem(30px);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    font-size: rem(36px);
+  }
+}
+
+.heroSubtitle {
+  color: rgba(255, 255, 255, 0.86);
+  font-size: var(--mantine-font-size-lg);
+}
+
+.heroPending {
+  color: #fff;
+  font-weight: 500;
+}
+
+.rings {
+  position: absolute;
+  inset-inline-end: -24px;
+  bottom: -36px;
+  width: 260px;
+  height: auto;
+  opacity: 0.9;
+  fill: none;
+  stroke-width: 14;
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    width: 170px;
+    opacity: 0.35;
+  }
+}
+
+.ringGold {
+  stroke: var(--mantine-color-gold-4);
+  opacity: 0.75;
+}
+
+.ringWhite {
+  stroke: #fff;
+  opacity: 0.18;
+}
+
+.ringTeal {
+  stroke: var(--mantine-color-lagoon-3);
+  opacity: 0.55;
+}
+
+/* Summary tiles overlap the banner's lower edge. */
+.stats {
+  position: relative;
+  margin-top: -48px;
+  margin-inline: var(--mantine-spacing-sm);
+  margin-bottom: var(--mantine-spacing-xl);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    margin-inline: var(--mantine-spacing-lg);
+  }
+}
+
+.stat {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  box-shadow: var(--mantine-shadow-md);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--mantine-shadow-lg);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+  }
+}
+
+.statValue {
+  font-size: rem(26px);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.flip {
+  [dir='rtl'] & {
+    transform: scaleX(-1);
+  }
+}
+
 .service {
   display: flex;
   flex-direction: column;
@@ -11,18 +133,28 @@
   color: inherit;
   text-decoration: none;
   transition:
-    border-color 120ms ease,
-    box-shadow 120ms ease;
+    transform 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
 
   &:hover {
-    border-color: var(--mantine-color-brand-3);
-    box-shadow: var(--mantine-shadow-sm);
+    transform: translateY(-3px);
+    border-color: var(--mantine-color-brand-2);
+    box-shadow: var(--mantine-shadow-md);
   }
 
   &:focus-visible {
     outline: 2px solid var(--mantine-primary-color-filled);
     outline-offset: 2px;
   }
+}
+
+.category {
+  background: var(--mantine-color-sand-1);
+  color: var(--mantine-color-sand-7);
+  border-radius: 999px;
+  padding: 4px 10px;
+  letter-spacing: 0.03em;
 }
 
 .arrow {
@@ -38,5 +170,12 @@
 
   [dir='rtl'] & {
     transform: scaleX(-1) translateX(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat:hover,
+  .service:hover {
+    transform: none;
   }
 }

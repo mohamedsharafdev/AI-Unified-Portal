@@ -4,8 +4,13 @@
 }
 
 .navbar {
-  background: var(--app-surface);
-  border-inline-end: 1px solid var(--app-border);
+  background: var(--app-navy);
+  border-inline-end: none;
+  color: #fff;
+}
+
+.navSection {
+  color: rgba(255, 255, 255, 0.62);
 }
 
 .main {
@@ -67,10 +72,26 @@
 .link {
   border-radius: var(--mantine-radius-sm);
   font-weight: 500;
+  color: rgba(255, 255, 255, 0.84);
+  margin-bottom: 2px;
 
-  &[data-active] {
-    background: var(--app-nav-active-bg);
-    color: var(--mantine-color-brand-8);
+  &:hover {
+    background: rgba(255, 255, 255, 0.07);
+  }
+
+  &[data-active],
+  &[data-active]:hover {
+    --nl-bg: rgba(255, 255, 255, 0.14);
+    --nl-hover: rgba(255, 255, 255, 0.18);
+    --nl-color: #fff;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-weight: 600;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-gold-4);
+    outline-offset: -2px;
   }
 }
 
