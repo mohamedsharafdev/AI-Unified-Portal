@@ -1,6 +1,6 @@
 # Test the portal on your own computer
 
-This runs the whole portal on your computer: the database, a test sign-in page, the demo users and the three demo services in English and Arabic. It is for testing only.
+This runs the whole portal on your computer: the database, a test sign-in page, the demo users and the demo services in English and Arabic. It is for testing only.
 
 ## What you need
 
@@ -41,6 +41,15 @@ This runs the whole portal on your computer: the database, a test sign-in page, 
 **Where notifications arrive:** emails go to Mailpit at http://localhost:8025. Teams messages go to the stand-in page at https://localhost:8443/teams.
 
 **Full end-to-end test (Arabic and English):** follow [testing/end-to-end-test.md](testing/end-to-end-test.md). It adds an employee from AD, builds a service with a department head step, and walks a request through approval and rejection while you watch the notifications.
+
+## What is new in this version (Masar design)
+
+- **New look:** a top bar instead of the side menu, the Masar colours, light and dark mode (account menu, top corner), and a back button at the top of every inner page.
+- **One inbox for everything:** approvals and assigned tasks together, filter by type, approve or reject from the list (with 5 seconds to undo), select several and approve them at once. Keys: `j`/`k` to move, `a` approve, `r` reject.
+- **Notifications:** the bell at the top lists what needs you and what finished.
+- **Reports to Excel and Word:** sign in as Omar, open **Reports** (chart icon), open the Case Workflow report and press **Export**. Choose, reorder and rename columns, add form fields, choose Arabic or English and Gregorian or Hijri dates, and save the layout for next time.
+- **Invoice auto-fill:** sign in as Layla, open **New request**, choose **Supplier invoice**, press **Save draft**, then attach one of the sample invoices in `docs/testing/samples/`. `invoice-with-qr.pdf` fills from its ZATCA QR code; `invoice-photo.png` has no QR and is read with text recognition (the less certain values are highlighted in gold). Reading happens in the browser; nothing is sent to any outside service.
+- **Routing rules:** the Supplier invoice approval sends invoices from *شركة الخليج للتجارة* to Khalid, invoices above 50,000 SAR to Finance, and everything else to Procurement. See them (as Huda) in the Studio: Supplier invoice, **Edit**, step **Approval**, **Change the approval**, then **Who approves: Depends on the answers**. **Try it** shows where a request would go.
 
 A good first test: sign in as Layla, request a laptop costing 7,500 AED, then sign out and sign in as Omar, then Sara, to approve it. Sign in as Layla again and find it under **Completed**. Switch to Arabic with the button at the top.
 

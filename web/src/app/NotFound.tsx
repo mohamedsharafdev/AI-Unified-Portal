@@ -1,5 +1,5 @@
 import { Button, Card } from '@mantine/core';
-import { PageHeader } from '../components/PageHeader';
+import { IconMapPinOff } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { EmptyState } from '../components/EmptyState';
@@ -7,18 +7,22 @@ import { EmptyState } from '../components/EmptyState';
 export function NotFound() {
   const { t } = useTranslation();
   return (
-    <>
-      <PageHeader title={t('errors.notFoundPage')} />
-      <Card bg="var(--app-surface)">
-        <EmptyState
-          title={t('errors.notFoundPage')}
-          action={
-            <Button component={Link} to="/" variant="default">
+    <Card mt="xl" py="xl">
+      <EmptyState
+        icon={<IconMapPinOff size={30} stroke={1.6} />}
+        title={t('errors.notFoundPage')}
+        hint={t('errors.notFoundPageHint')}
+        action={
+          <>
+            <Button component={Link} to="/">
               {t('nav.home')}
             </Button>
-          }
-        />
-      </Card>
-    </>
+            <Button component={Link} to="/tasks/inbox" variant="default">
+              {t('nav.inbox')}
+            </Button>
+          </>
+        }
+      />
+    </Card>
   );
 }

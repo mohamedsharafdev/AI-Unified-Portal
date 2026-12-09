@@ -1,8 +1,10 @@
-import { Alert, Button, Center, Loader, Stack } from '@mantine/core';
-import { IconAlertCircle } from '@tabler/icons-react';
+import { Button, Skeleton, Stack } from '@mantine/core';
+import { IconCloudOff, IconLock, IconRefresh, IconSearch } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { ApiError } from '../api/client';
+import { EmptyState } from './EmptyState';
 
 /** Loading and error states for a query, the same on every screen. */
 export function QueryState({
@@ -20,25 +22,38 @@ export function QueryState({
 }) {
   const { t } = useTranslation();
   if (isLoading) {
+    // The shape of content about to arrive, gently pulsing, instead of a spinner.
     return (
-      <Center py="xl">
-        <Loader size="sm" role="status" aria-label={t('app.loading')} />
-      </Center>
+      <Stack gap="sm" py="md" role="status" aria-label={t('app.loading')} aria-busy>
+        <Skeleton height={14} width="38%" radius="xl" />
+        <Skeleton height={12} radius="xl" />
+        <Skeleton height={12} width="86%" radius="xl" />
+        <Skeleton height={12} width="64%" radius="xl" />
+      </Stack>
     );
   }
   if (error) {
-    const is404 = error instanceof ApiError && error.status === 404;
+    const status = error instanceof ApiError ? error.status : 0;
+    const is404 = status === 404;
     return (
-      <Stack align="flex-start">
-        <Alert color={is404 ? 'sand' : 'red'} icon={<IconAlertCircle size={18} />} w="100%">
-          {is404 && notFound ? notFound : errorMessage(error, t)}
-        </Alert>
-        {retry && !is404 && (
-          <Button variant="default" onClick={retry}>
-            {t('app.retry')}
-          </Button>
-        )}
-      </Stack>
+      <EmptyState
+        role="alert"
+        tone={is404 ? 'muted' : 'error'}
+        icon={is404 ? <IconSearch size={28} stroke={1.6} /> : status === 403 ? <IconLock size={28} stroke={1.6} /> : <IconCloudOff size={28} stroke={1.6} />}
+        title={is404 && notFound ? notFound : errorMessage(error, t)}
+        hint={is404 ? t('errors.notFoundHint') : status === 403 ? undefined : t('errors.retryHint')}
+        action={
+          retry && !is404 ? (
+            <Button variant="light" leftSection={<IconRefresh size={16} />} onClick={retry}>
+              {t('app.retry')}
+            </Button>
+          ) : is404 ? (
+            <Button component={Link} to="/tasks/inbox" variant="default">
+              {t('nav.inbox')}
+            </Button>
+          ) : undefined
+        }
+      />
     );
   }
   return <>{children}</>;

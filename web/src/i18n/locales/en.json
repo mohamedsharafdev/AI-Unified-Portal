@@ -139,7 +139,7 @@
     "open": {
       "title": "My requests",
       "empty": "You have no open requests.",
-      "hint": "Start one from the services on the home page."
+      "hint": "Start one with New request, at the top of any page."
     },
     "completed": {
       "title": "Completed",
@@ -277,7 +277,10 @@
     "forbidden": "You are not allowed to do this.",
     "conflict": "This was changed by someone else. Reload and try again.",
     "notFoundPage": "This page does not exist.",
-    "screenFailed": "This screen could not be shown"
+    "screenFailed": "This screen could not be shown",
+    "notFoundHint": "It may have been removed, or you may not have access to it.",
+    "retryHint": "Check your connection and try again. Nothing you entered was lost.",
+    "notFoundPageHint": "The link may be old or mistyped. Start again from Home or your inbox."
   },
   "time": {
     "relative": "{{value}}"

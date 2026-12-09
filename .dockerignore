@@ -9,3 +9,4 @@ web/playwright-report
 .git
 .env
 .env.*
+web/public/ocr

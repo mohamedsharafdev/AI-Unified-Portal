@@ -1,0 +1,49 @@
+.root {
+  animation: app-pop var(--app-dur-3) var(--app-ease);
+}
+
+/* Two-tone mark: a tinted disc, the icon in the brand colour, a gold arc for the path line. */
+.mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  color: var(--mantine-color-brand-6);
+  background: radial-gradient(
+    circle at 35% 30%,
+    color-mix(in srgb, var(--mantine-color-brand-6) 16%, var(--app-surface)),
+    color-mix(in srgb, var(--mantine-color-brand-6) 7%, var(--app-surface))
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mantine-color-brand-6) 18%, transparent);
+}
+
+.mark::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: var(--app-gold);
+  transform: rotate(-35deg);
+  opacity: 0.85;
+}
+
+.mark[data-tone='error'] {
+  color: var(--app-danger, var(--mantine-color-red-6));
+  background: color-mix(in srgb, var(--app-danger, #d64545) 9%, var(--app-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-danger, #d64545) 22%, transparent);
+}
+
+.mark[data-tone='muted'] {
+  color: var(--app-text-muted);
+  background: var(--app-canvas);
+  box-shadow: inset 0 0 0 1px var(--app-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root {
+    animation: none;
+  }
+}

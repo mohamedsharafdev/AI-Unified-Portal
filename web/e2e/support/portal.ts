@@ -66,6 +66,12 @@ export async function openMenuItem(page: Page, name: string | RegExp): Promise<v
       await expect(page.getByRole('button', { name: /Close menu|أغلق القائمة/ })).toBeVisible({ timeout: 1000 });
     }).toPass({ timeout: 15_000 });
   }
-  await page.getByRole('navigation').getByRole('link', { name }).click();
+  const inNav = page.getByRole('navigation').getByRole('link', { name });
+  if (await inNav.count()) await inNav.first().click();
+  else {
+    // Desktop: lists (drafts, completed, archived, delegation) live in the account menu.
+    await page.getByRole('button', { name: /Account menu|قائمة الحساب/ }).click();
+    await page.getByRole('menuitem', { name }).click();
+  }
   await page.waitForLoadState('networkidle');
 }
