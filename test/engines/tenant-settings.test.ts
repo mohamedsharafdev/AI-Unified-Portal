@@ -94,7 +94,7 @@ describe('tenant settings', () => {
       response: { code: 'calendar_timezone' },
     });
     await expect(asAdmin(() => settings.setCalendar({ timezone: 'UTC', workingHours: {} }))).rejects.toMatchObject({ response: { code: 'calendar_invalid' } });
-    s = await asAdmin(() => settings.setHoliday({ day: '2027-09-23', name: 'National Day' }));
+    await asAdmin(() => settings.setHoliday({ day: '2027-09-23', name: 'National Day' }));
     s = await asAdmin(() => settings.setHoliday({ day: '2027-09-23', name: 'Saudi National Day' }));
     expect(s.calendar!.holidays).toEqual([{ day: '2027-09-23', name: 'Saudi National Day' }]);
     s = await asAdmin(() => settings.removeHoliday('2027-09-23'));

@@ -162,13 +162,8 @@ export class TenantSettingsService {
     await this.requireAdmin();
     const s = await this.get();
     if (!s.customDomain || !s.domainToken) throw invalid('domain_missing', 'Set a domain first');
-    let found = false;
-    try {
-      const records = await this.lookupTxt(`_portal-verify.${s.customDomain}`);
-      found = records.some((parts) => parts.join('') === s.domainToken);
-    } catch {
-      found = false;
-    }
+    const records = await this.lookupTxt(`_portal-verify.${s.customDomain}`).catch(() => [] as string[][]);
+    const found = records.some((parts) => parts.join('') === s.domainToken);
     if (found && !s.domainVerifiedAt) {
       await currentTx().query(`UPDATE app.tenant_settings SET domain_verified_at = now() WHERE tenant_id = $1 AND custom_domain = $2`, [
         currentDbContext().tenantId,
