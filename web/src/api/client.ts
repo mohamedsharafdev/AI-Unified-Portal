@@ -51,6 +51,11 @@ export class ApiClient {
     return this.request<T>('PUT', path, body);
   }
 
+  /** Sends a file as the request body, with its own content type (e.g. an image). */
+  putFile<T>(path: string, file: Blob): Promise<T> {
+    return this.request<T>('PUT', path, file);
+  }
+
   delete(path: string): Promise<void> {
     return this.request<void>('DELETE', path);
   }
@@ -62,12 +67,13 @@ export class ApiClient {
     };
     const token = await this.opts.getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const raw = body instanceof Blob;
+    if (body !== undefined) headers['Content-Type'] = raw ? body.type || 'application/octet-stream' : 'application/json';
     if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
     const res = await fetch(this.base + path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
     });
     if (res.status === 401) {
       this.opts.onUnauthorized();

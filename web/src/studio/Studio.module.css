@@ -286,3 +286,64 @@
     border: 2px solid var(--mantine-color-teal-7);
   }
 }
+
+/* Organisation settings: logo preview and brand colour choice. */
+.logoBox {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 6rem;
+  height: 4rem;
+  border: 1px dashed var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-canvas);
+  color: var(--app-text-muted);
+
+  & img {
+    max-width: 5rem;
+    max-height: 3rem;
+    object-fit: contain;
+  }
+}
+
+.swatches {
+  display: grid;
+  gap: var(--mantine-spacing-xs);
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  min-height: 2.75rem;
+
+  &[data-active] {
+    border-color: var(--mantine-color-brand-7);
+    box-shadow: 0 0 0 1px var(--mantine-color-brand-7);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-7);
+    outline-offset: 2px;
+  }
+}
+
+.swatchChip {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+}
+
+.dnsValue {
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-sm);
+}

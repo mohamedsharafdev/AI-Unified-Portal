@@ -1,14 +1,15 @@
 import { DirectionProvider, MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { Center, Loader } from '@mantine/core';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { ApiError } from '../api/client';
 import { HomePage } from '../features/home/HomePage';
 import { InboxPage, TaskListPage } from '../features/lists/TaskListPage';
 import { dirOf, initialLanguage } from '../i18n/i18n';
-import { cssVariablesResolver, theme } from '../theme/theme';
+import { cssVariablesResolver, themeFor } from '../theme/theme';
+import { accentOf, type Branding, BrandingContext, DocumentTitle } from './branding';
 import { Bootstrap } from './Bootstrap';
 import { Layout } from './Layout';
 import { NotFound } from './NotFound';
@@ -62,6 +63,7 @@ const NotificationsPage = studio(() => import('../studio/admin/NotificationsPage
 const NotificationEditorPage = studio(() => import('../studio/admin/NotificationsPage'), 'NotificationEditorPage');
 const DashboardPage = studio(() => import('../studio/admin/InsightsPages'), 'DashboardPage');
 const ReportPage = studio(() => import('../studio/admin/InsightsPages'), 'ReportPage');
+const SettingsPage = studio(() => import('../studio/admin/SettingsPage'), 'SettingsPage');
 
 const page = (el: React.ReactNode) => (
   <Suspense
@@ -130,6 +132,7 @@ const routes = () =>
             { path: '/studio/notifications/:id', element: page(<NotificationEditorPage />) },
             { path: '/studio/dashboard', element: page(<DashboardPage />) },
             { path: '/studio/reports/:app', element: page(<ReportPage />) },
+            { path: '/studio/settings', element: page(<SettingsPage />) },
             { path: '*', element: <NotFound /> },
           ],
         },
@@ -156,16 +159,27 @@ export function App() {
         },
       }),
   );
+  const [brand, setBrand] = useState<{ branding: Branding | null; slug: string | null }>({ branding: null, slug: null });
+  const brandingState = useMemo(
+    () => ({ ...brand, setBranding: (branding: Branding | null, slug?: string | null) => setBrand((b) => ({ branding, slug: slug ?? b.slug })) }),
+    [brand],
+  );
+  const accent = accentOf(brand.branding);
+  const theme = useMemo(() => themeFor(accent), [accent]);
   return (
     <DirectionProvider initialDirection={dirOf(initialLanguage())} detectDirection>
-      <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} defaultColorScheme="light">
-        <Notifications position="top-center" limit={3} />
-        <QueryClientProvider client={client}>
-          <Bootstrap>
-            <Routes />
-          </Bootstrap>
-        </QueryClientProvider>
-      </MantineProvider>
+      <BrandingContext.Provider value={brandingState}>
+        <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} defaultColorScheme="light">
+          <Notifications position="top-center" limit={3} />
+          <QueryClientProvider client={client}>
+            <DocumentTitle>
+              <Bootstrap>
+                <Routes />
+              </Bootstrap>
+            </DocumentTitle>
+          </QueryClientProvider>
+        </MantineProvider>
+      </BrandingContext.Provider>
     </DirectionProvider>
   );
 }

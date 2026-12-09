@@ -23,3 +23,18 @@ export function resolveTenantSlug(loc: Location = window.location): string | nul
   const fallback = import.meta.env.VITE_DEFAULT_TENANT as string | undefined;
   return fallback && SLUG.test(fallback) ? fallback : null;
 }
+
+/** A verified custom domain (portal.example.com) names its organisation through the API. */
+export async function tenantForHost(loc: Location = window.location): Promise<string | null> {
+  if (loc.hostname === 'localhost' || /^[\d.]+$/.test(loc.hostname)) return null;
+  try {
+    const res = await fetch(`/api/v1/public/tenant-for-host?host=${encodeURIComponent(loc.hostname)}`, { headers: { Accept: 'application/json' } });
+    if (!res.ok) return null;
+    const { tenant } = (await res.json()) as { tenant: string };
+    if (!SLUG.test(tenant)) return null;
+    sessionStorage.setItem(KEY, tenant);
+    return tenant;
+  } catch {
+    return null;
+  }
+}

@@ -1,4 +1,5 @@
-import { type CSSVariablesResolver, createTheme, type MantineColorsTuple, rem } from '@mantine/core';
+import { type CSSVariablesResolver, createTheme, type MantineColorsTuple, mergeThemeOverrides, rem } from '@mantine/core';
+import { type Accent, ACCENTS } from './accents';
 
 /**
  * Design system tokens (approved 8 Dec 2026; reference: the "Services Portal design system" artifact).
@@ -13,8 +14,8 @@ import { type CSSVariablesResolver, createTheme, type MantineColorsTuple, rem } 
  * Spacing: 4 px grid. Radius: soft, not round.
  */
 
-// Ink teal: primary actions, links, focus ring, selected navigation.
-const brand: MantineColorsTuple = ['#e8f4f4', '#cfe5e6', '#a0cbcd', '#6eb0b3', '#47999d', '#2e8a8f', '#1f7a80', '#14656b', '#0d545a', '#06434a'];
+// Ink teal: primary actions, links, focus ring, selected navigation (an organisation may pick another accent).
+const brand: MantineColorsTuple = ACCENTS.teal;
 
 // Warm neutral for surfaces and text, slightly warmer than Mantine's grey.
 const sand: MantineColorsTuple = ['#faf9f6', '#f3f1ec', '#e7e4dc', '#d6d2c7', '#b9b4a6', '#8f8a7c', '#6b6659', '#4f4b41', '#36332c', '#211f1a'];
@@ -135,3 +136,8 @@ export const OUTCOME_COLOR: Record<string, string> = {
   rejected: 'red',
   cancelled: 'sand',
 };
+
+/** The theme with the organisation's brand colour (one of the validated accents). */
+export function themeFor(accent: Accent) {
+  return accent === 'teal' ? theme : mergeThemeOverrides(theme, { colors: { brand: ACCENTS[accent] } });
+}

@@ -297,7 +297,8 @@
       "view": "View",
       "actions": "Actions",
       "moveUp": "Move up",
-      "moveDown": "Move down"
+      "moveDown": "Move down",
+      "save": "Save"
     },
     "expr": {
       "hint": "Use field keys, for example: amount > 1000 and category == 'it'",
@@ -704,7 +705,9 @@
       "notifications": "Notifications",
       "notificationsHint": "Emails and Teams messages the portal sends, in English and Arabic.",
       "dashboard": "Dashboard",
-      "dashboardHint": "Open and overdue requests, directory sync, delivery problems and module reports."
+      "dashboardHint": "Open and overdue requests, directory sync, delivery problems and module reports.",
+      "settings": "Organisation settings",
+      "settingsHint": "Name, logo and colour, web address, working week and holidays."
     },
     "people": {
       "title": "People",
@@ -1031,6 +1034,73 @@
         "calendar_holiday": "holiday",
         "company": "company"
       }
+    },
+    "settings": {
+      "title": "Organisation settings",
+      "subtitle": "Name, logo and colour of your portal, its web address, working week and holidays.",
+      "adminOnly": "Only tenant-wide Studio admins change organisation settings.",
+      "nameTitle": "Name and logo",
+      "nameHint": "Shown in the header, on the sign-in screens and in the browser tab. Leave empty to use the product name.",
+      "nameEn": "Portal name (English)",
+      "nameAr": "Portal name (Arabic)",
+      "saved": "Saved.",
+      "logo": "Logo",
+      "logoHint": "PNG, JPEG or WebP, up to 256 KB. A wide logo works best at about 3:1.",
+      "logoAlt": "Current logo",
+      "uploadLogo": "Upload logo",
+      "replaceLogo": "Replace logo",
+      "removeLogo": "Remove",
+      "logoSaved": "Logo updated.",
+      "logoRemoved": "Logo removed.",
+      "colourTitle": "Brand colour",
+      "colourHint": "Used for buttons, links and the selected menu item. Each choice keeps text readable.",
+      "accent": {
+        "teal": "Ink teal",
+        "blue": "Blue",
+        "green": "Green",
+        "plum": "Plum",
+        "indigo": "Indigo",
+        "slate": "Slate"
+      },
+      "domainTitle": "Web address",
+      "domainHint": "Your portal always opens at its platform address ({{slug}}). Add your own address too, such as portal.example.com.",
+      "domain": "Your own address",
+      "verified": "Verified",
+      "verifyTitle": "Prove you own this address",
+      "verifyHint": "Ask your IT team to add this DNS TXT record, then check. The address works once it is verified; also point it to the portal with a CNAME record.",
+      "recordName": "Record name",
+      "recordValue": "Value",
+      "copy": "Copy",
+      "copied": "Copied",
+      "checkNow": "Check now",
+      "verifiedNow": "Verified. The address now opens your portal.",
+      "notFoundYet": "The record was not found yet. DNS changes can take up to an hour.",
+      "weekTitle": "Working week",
+      "weekHint": "Response times (SLA) count only working hours. Requests already running keep their due times.",
+      "workingDays": "Working days",
+      "days": {
+        "sun": "Sun",
+        "mon": "Mon",
+        "tue": "Tue",
+        "wed": "Wed",
+        "thu": "Thu",
+        "fri": "Fri",
+        "sat": "Sat"
+      },
+      "from": "From",
+      "to": "Until",
+      "badRange": "Must be after the start time.",
+      "timezone": "Time zone",
+      "holidaysTitle": "Public holidays",
+      "holidaysHint": "Holidays do not count towards response times.",
+      "weekFirst": "Save the working week first.",
+      "noHolidays": "No upcoming holidays.",
+      "pastHolidays_one": "{{count}} past holiday kept for earlier requests.",
+      "pastHolidays_other": "{{count}} past holidays kept for earlier requests.",
+      "holidayDate": "Date",
+      "holidayName": "Name",
+      "addHoliday": "Add holiday",
+      "holidayAdded": "Holiday added."
     }
   },
   "cw": {

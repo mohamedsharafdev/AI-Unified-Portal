@@ -35,6 +35,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import type { Counters } from '../api/types';
 import { formatNumber } from './format';
+import { logoUrl, useBranding, usePortalName } from './branding';
 import classes from './Layout.module.css';
 import { useSession } from './session';
 
@@ -54,6 +55,8 @@ interface NavItem {
  */
 export function Layout() {
   const { t } = useTranslation();
+  const { branding, slug } = useBranding();
+  const portalName = usePortalName();
   const { api, me, language, setLanguage, auth } = useSession();
   const [opened, { toggle, close }] = useDisclosure(false);
   const location = useLocation();
@@ -138,10 +141,14 @@ export function Layout() {
       <AppShell.Header>
         <Group h="100%" px="md" gap="sm" wrap="nowrap">
           <Burger opened={opened} onClick={toggle} hiddenFrom="md" size="sm" aria-label={opened ? t('nav.closeMenu') : t('nav.openMenu')} />
-          <UnstyledButton component={Link} to="/" className={classes.brand} aria-label={t('app.name')}>
-            <img src="/brand-mark.png" width={32} height={32} alt="" className={classes.brandMark} />
-            <Text fw={600} size="md" visibleFrom="xs">
-              {t('app.name')}
+          <UnstyledButton component={Link} to="/" className={classes.brand} aria-label={portalName}>
+            {branding?.logoVersion && slug ? (
+              <img src={logoUrl(slug, branding.logoVersion)} height={32} alt="" className={classes.tenantLogo} />
+            ) : (
+              <img src="/brand-mark.png" width={32} height={32} alt="" className={classes.brandMark} />
+            )}
+            <Text fw={600} size="md" visibleFrom="xs" lineClamp={1}>
+              {portalName}
             </Text>
           </UnstyledButton>
           <Box component="form" role="search" onSubmit={onSearch} className={classes.search} visibleFrom="sm">

@@ -3,8 +3,9 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiClient, ApiError } from '../api/client';
 import { Auth, CALLBACK_PATH, type LoginConfig } from '../auth/auth';
-import { resolveTenantSlug } from '../auth/tenant';
+import { resolveTenantSlug, tenantForHost } from '../auth/tenant';
 import { applyDocumentLanguage, type Language, rememberLanguage } from '../i18n/i18n';
+import { fetchBranding, usePortalName, useBranding } from './branding';
 import { SessionProvider, useMeQuery } from './session';
 
 type Phase = { kind: 'loading' } | { kind: 'no-tenant' } | { kind: 'not-configured' } | { kind: 'failed'; auth?: Auth } | { kind: 'ready'; auth: Auth };
@@ -21,13 +22,16 @@ export function Bootstrap({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const started = useRef(false);
+  const { setBranding } = useBranding();
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     void (async () => {
-      const slug = resolveTenantSlug();
+      const slug = resolveTenantSlug() ?? (await tenantForHost());
       if (!slug) return setPhase({ kind: 'no-tenant' });
+      // Name, colour and logo first, so even the sign-in screens look like the organisation's portal.
+      void fetchBranding(slug).then((b) => setBranding(b, slug));
       let config: LoginConfig;
       try {
         const res = await fetch(`/api/v1/public/login-config?tenant=${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } });
@@ -52,7 +56,7 @@ export function Bootstrap({ children }: { children: ReactNode }) {
         setPhase({ kind: 'failed', auth });
       }
     })();
-  }, []);
+  }, [setBranding]);
 
   switch (phase.kind) {
     case 'loading':
@@ -121,12 +125,12 @@ function SignedIn({ auth, children }: { auth: Auth; children: ReactNode }) {
 }
 
 function FullPage({ title, busy, action, actionLabel }: { title: string; busy?: boolean; action?: () => void; actionLabel?: string }) {
-  const { t } = useTranslation();
+  const name = usePortalName();
   return (
     <Center mih="100dvh" p="lg" bg="var(--app-canvas)">
       <Stack align="center" gap="md" maw={420} ta="center">
         <Text fw={600} c="brand.8" size="sm" tt="uppercase" lts={1}>
-          {t('app.name')}
+          {name}
         </Text>
         {busy && <Loader size="sm" aria-hidden />}
         <Title order={1} size="h3" fw={500} role={busy ? 'status' : undefined}>

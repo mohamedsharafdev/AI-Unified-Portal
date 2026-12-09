@@ -48,6 +48,15 @@
   height: 32px;
 }
 
+/* An organisation's own logo: as tall as the mark, never wider than a short word mark. */
+.tenantLogo {
+  display: block;
+  height: 32px;
+  width: auto;
+  max-width: 8rem;
+  object-fit: contain;
+}
+
 .search {
   flex: 1 1 auto;
   max-width: 28rem;

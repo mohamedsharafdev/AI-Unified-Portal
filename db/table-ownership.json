@@ -78,6 +78,10 @@
     "platform/people": [
       "directory_sync_run",
       "access_review"
+    ],
+    "platform/tenant-settings": [
+      "tenant_settings",
+      "tenant_logo"
     ]
   }
 }
