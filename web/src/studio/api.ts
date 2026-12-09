@@ -63,6 +63,8 @@ export interface ServiceDetailAdmin {
   versions: ServiceVersion[];
   audience: Audience[];
   canRollBack: boolean;
+  /** The change that already holds a draft of this service; editing continues there. */
+  openChange: { id: string; title: string; status: 'draft' | 'in_review' | 'rejected'; versionId: string } | null;
 }
 
 export interface FormVersion {

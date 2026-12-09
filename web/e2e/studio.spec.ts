@@ -166,3 +166,40 @@ test('Studio in Arabic on a phone: designers, flow and roles screens read right 
   await shot(omar, 'p09-home-ar');
   await expectAccessible(omar, 'home ar');
 });
+
+test('A service not yet published is edited in its own change; New service refuses a key in use', async ({ browser }, info) => {
+  test.skip(info.project.name === 'phone', 'one run is enough');
+  const huda = await signIn(browser, 'huda', 'en');
+  const name = `Name badges ${Date.now().toString(36)}`;
+  const code = name.toLowerCase().replace(/\s+/g, '-');
+  await openMenuItem(huda, /Studio/);
+  await huda.getByRole('link', { name: /Case Workflow/ }).click();
+  await huda.getByRole('button', { name: 'New service' }).click();
+  let dialog = huda.getByRole('dialog');
+  await dialog.getByLabel('Name', { exact: false }).first().fill(name);
+  await dialog.getByLabel('Category').fill('Administration');
+  await dialog.getByRole('button', { name: 'Create' }).click();
+  await expect(huda.getByRole('heading', { level: 1, name })).toBeVisible();
+  const changeLink = huda.getByRole('link', { name: /^Change CR-/ });
+  const ref = (await changeLink.textContent())!.replace('Change ', '').trim();
+  const editorUrl = huda.url();
+
+  // Back on the services list, the unpublished service's page sends the designer back to the same change.
+  await openMenuItem(huda, /Studio/);
+  await huda.getByRole('link', { name: /Case Workflow/ }).click();
+  await huda.getByRole('link', { name: code, exact: true }).click();
+  const cont = huda.getByRole('button', { name: `Continue editing (${ref})` });
+  await expect(cont).toBeVisible();
+  await cont.click();
+  await expect(huda).toHaveURL(editorUrl);
+
+  // Starting another "New service" with the same key is refused before anything is created.
+  await openMenuItem(huda, /Studio/);
+  await huda.getByRole('link', { name: /Case Workflow/ }).click();
+  await huda.getByRole('button', { name: 'New service' }).click();
+  dialog = huda.getByRole('dialog');
+  await dialog.getByLabel('Name', { exact: false }).first().fill(name);
+  await dialog.getByLabel('Category').fill('Administration');
+  await expect(dialog.getByText(`A service with the key ${code} already exists.`, { exact: false })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();
+});

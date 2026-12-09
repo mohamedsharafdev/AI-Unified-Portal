@@ -389,7 +389,10 @@
       "workflowHelp": "Leave empty when the service needs no approval.",
       "keywords": "Search words and synonyms",
       "keywordsHelp": "Words people use for this service. Press Enter after each.",
-      "keywordsHelpAr": "Arabic words and synonyms people use."
+      "keywordsHelpAr": "Arabic words and synonyms people use.",
+      "continueEdit": "Continue editing ({{ref}})",
+      "pickForm": "Choose a form: the one it used belongs to another change.",
+      "pickFlow": "Choose a flow: the one it used belongs to another change."
     },
     "audience": {
       "who": "Who",
@@ -473,7 +476,8 @@
       "codeHelp": "Lowercase letters, digits and dashes. It cannot change later.",
       "create": "Create",
       "blankHelpEn": "Describe what you need.",
-      "blankHelpAr": "اشرح ما تحتاجه."
+      "blankHelpAr": "اشرح ما تحتاجه.",
+      "serviceExists": "A service with the key {{code}} already exists. To change it, open it from the services list."
     },
     "test": {
       "title": "Test run",

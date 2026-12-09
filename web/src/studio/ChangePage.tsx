@@ -29,7 +29,17 @@ import { errorMessage, QueryState } from '../components/QueryState';
 import { useUserNames } from '../components/useUserNames';
 import { type FormValues, SmartForm } from '../features/service/SmartForm';
 import { UserPicker } from '../features/service/UserPicker';
-import { can, type ChangeItem, type ChangeRequest, type FormVersion, type ItemKind, type StudioApp, type TestRunResult, type WorkflowVersion } from './api';
+import {
+  can,
+  type ChangeItem,
+  type ChangeRequest,
+  type FormVersion,
+  type ItemKind,
+  type ServiceSummary,
+  type StudioApp,
+  type TestRunResult,
+  type WorkflowVersion,
+} from './api';
 import { changeRef, useApp } from './AppPage';
 import { ChangeBadge, DiffList } from './components';
 import { normalizeForm } from './formModel';
@@ -276,7 +286,17 @@ export function ChangePage() {
             {c.items.some((i) => i.kind === 'service') && <TestRunCard change={c} />}
           </Stack>
           {dialog && (
-            <AddItemModal change={c} app={app.data} kind={dialog} onClose={closeDialog} onAdded={(path) => (path ? navigate(path) : void refresh())} />
+            <AddItemModal
+              change={c}
+              app={app.data}
+              kind={dialog}
+              onClose={closeDialog}
+              onAdded={(path) => {
+                // Lists elsewhere in the Studio (services, forms, flows) now include what was added.
+                void refresh();
+                if (path) navigate(path);
+              }}
+            />
           )}
         </>
       )}
@@ -575,6 +595,13 @@ function AddItemModal({
     queryFn: () => api.get<FormVersion[]>(`/studio/apps/${change.appCode}/forms`),
     enabled: kind === 'copy-form',
   });
+  const services = useQuery({
+    queryKey: ['studio', 'services', change.appCode],
+    queryFn: () => api.get<ServiceSummary[]>(`/studio/apps/${change.appCode}/services`),
+    enabled: kind === 'service',
+  });
+  // A new service needs a key no other service uses; changing an existing one starts from its own page.
+  const taken = kind === 'service' && !!code && !!services.data?.some((x) => x.code === code);
   const flows = useQuery({
     queryKey: ['studio', 'workflows', change.appCode],
     queryFn: () => api.get<WorkflowVersion[]>(`/studio/apps/${change.appCode}/workflows`),
@@ -676,6 +703,7 @@ function AddItemModal({
               }}
               dir="ltr"
               classNames={{ input: classes.mono }}
+              error={taken ? t('studio.add.serviceExists', { code }) : undefined}
               required
             />
             {kind === 'service' && (
@@ -692,7 +720,11 @@ function AddItemModal({
           <Button variant="default" onClick={onClose}>
             {t('app.cancel')}
           </Button>
-          <Button onClick={() => void submit()} loading={busy} disabled={copy ? !existing : !name.trim() || !code || (kind === 'service' && !category.trim())}>
+          <Button
+            onClick={() => void submit()}
+            loading={busy}
+            disabled={copy ? !existing : !name.trim() || !code || taken || (kind === 'service' && !category.trim())}
+          >
             {t('studio.add.create')}
           </Button>
         </Group>

@@ -128,6 +128,19 @@ describe('Phase 3 gate: a new service with no code change', () => {
     serviceVersionId = ch.items.find((i: { kind: string }) => i.kind === 'service').versionId;
     // A class of another app is refused.
     await post('designer', `/studio/changes/${changeId}/services`, { code: 'x-svc', sysClassName: 'test_dummy', name: 'x', category: 'x', formVersionId: formItem.versionId }, 422);
+    // One draft per service: a second change cannot start another draft (it would point at this change's
+    // unpublished form and flow); the service page sends the designer back to this change instead.
+    const other = await post('designer', '/studio/apps/cw/changes', { title: 'Second try' }, 201);
+    const refused = await post('designer', `/studio/changes/${other.id}/services`, {
+      code: 'purchase', sysClassName: 'workflow_case', name: 'Purchase request', category: 'Finance', formVersionId: formItem.versionId,
+    }, 409);
+    expect(refused.code).toBe('service_draft_open');
+    await post('designer', `/studio/changes/${changeId}/services`, {
+      code: 'purchase', sysClassName: 'workflow_case', name: 'Purchase request', category: 'Finance', formVersionId: formItem.versionId,
+    }, 409);
+    await post('designer', `/studio/changes/${other.id}/withdraw`, {}, 200);
+    const detail = await get('designer', '/studio/apps/cw/services/purchase');
+    expect(detail.openChange).toEqual({ id: changeId, title: 'Purchase request', status: 'draft', versionId: serviceVersionId });
 
     const v = await post('designer', `/studio/changes/${changeId}/validate`, {}, 200);
     expect(v.ok).toBe(false);

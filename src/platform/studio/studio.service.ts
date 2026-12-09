@@ -234,7 +234,28 @@ export class StudioService {
     await this.requireAny(appCode, serviceCode);
     const versions = await this.catalog.listServiceVersions({ code: serviceCode, sysClassNames: await this.classesOf(appCode) });
     if (!versions.length) throw notFound('Service');
-    return { code: serviceCode, versions, audience: await this.catalog.getAudience(serviceCode), canRollBack: versions.filter((v) => v.status !== 'draft').length >= 2 };
+    return {
+      code: serviceCode,
+      versions,
+      audience: await this.catalog.getAudience(serviceCode),
+      canRollBack: versions.filter((v) => v.status !== 'draft').length >= 2,
+      openChange: await this.openServiceChange(serviceCode),
+    };
+  }
+
+  /** The change that already holds a draft of this service (draft, in review or rejected), if any: a service has one draft at a time. */
+  private async openServiceChange(serviceCode: string, except?: string): Promise<{ id: string; title: string; status: string; versionId: string } | null> {
+    const { rows } = await currentTx().query<{ id: string; title: string; status: string; version_id: string }>(
+      `SELECT r.id, r.title, r.status, i.version_id
+         FROM app.studio_change_item i
+         JOIN app.studio_change_request r ON r.tenant_id = i.tenant_id AND r.id = i.change_id
+        WHERE i.tenant_id = $1 AND i.kind = 'service' AND i.definition_code = $2
+          AND r.status IN ('draft', 'in_review', 'rejected') AND ($3::uuid IS NULL OR r.id <> $3::uuid)
+        ORDER BY r.created_at DESC LIMIT 1`,
+      [user().tenantId, serviceCode, except ?? null],
+    );
+    const r = rows[0];
+    return r ? { id: r.id, title: r.title, status: r.status, versionId: r.version_id } : null;
   }
 
   async forms(appCode: string): Promise<FormVersionAdmin[]> {
@@ -320,6 +341,16 @@ export class StudioService {
     const a = parse(serviceItemInput, input);
     await this.require('designer', c.app_code, a.code);
     if (!(await this.classesOf(c.app_code)).includes(a.sysClassName)) throw invalid('class_not_in_app', `Requests of type ${a.sysClassName} do not belong to this app`);
+    // One draft per service: a second one would point at the first one's form and flow, which only that change can publish.
+    const open = await this.openServiceChange(a.code);
+    if (open) {
+      throw conflict(
+        'service_draft_open',
+        open.id === changeId
+          ? `This change already holds the service ${a.code}; edit it there`
+          : `The service ${a.code} is already being changed in change CR-${open.id.slice(-6).toUpperCase()} ("${open.title}"); continue there or withdraw that change first`,
+      );
+    }
     const v = await this.catalog.createServiceVersion(a);
     await this.addItem(c, 'service', v.versionId, a.code, a.payload);
     return this.getChange(changeId);
@@ -732,11 +763,11 @@ export class StudioService {
       usedByServices.add(v.formVersionId);
       if (v.approvalDefinitionVersionId) usedByServices.add(v.approvalDefinitionVersionId);
       const form = await this.catalog.getFormVersionAdmin(v.formVersionId);
-      if (form && form.status !== 'published' && !inChange.has(form.id)) issues.push({ severity: 'error', item: ref, path: 'formVersionId', message: `the form ${form.code} v${form.versionNo} is a draft of another change` });
+      if (form && form.status !== 'published' && !inChange.has(form.id)) issues.push({ severity: 'error', item: ref, path: 'formVersionId', message: `the form ${form.code} v${form.versionNo} is a draft of another change; open the service and choose a published form or one from this change` });
       if (form?.status === 'retired') issues.push({ severity: 'warning', item: ref, path: 'formVersionId', message: `the form ${form.code} v${form.versionNo} has been replaced by a newer version` });
       if (v.approvalDefinitionVersionId) {
         const flow = await this.approvals.getDefinitionVersion(v.approvalDefinitionVersionId);
-        if (flow && flow.status === 'draft' && !inChange.has(flow.id)) issues.push({ severity: 'error', item: ref, path: 'approvalDefinitionVersionId', message: `the workflow ${flow.code} v${flow.versionNo} is a draft of another change` });
+        if (flow && flow.status === 'draft' && !inChange.has(flow.id)) issues.push({ severity: 'error', item: ref, path: 'approvalDefinitionVersionId', message: `the workflow ${flow.code} v${flow.versionNo} is a draft of another change; open the service and choose a published flow or one from this change` });
       } else {
         issues.push({ severity: 'warning', item: ref, path: 'approvalDefinitionVersionId', message: 'the service has no approval workflow: requests are approved when submitted' });
       }

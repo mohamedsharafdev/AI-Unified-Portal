@@ -37,6 +37,7 @@ function useChoices(ctx: EditorContext) {
   const formDrafts = inChange('form');
   const flowDrafts = inChange('approval');
   return {
+    ready: forms.isSuccess && flows.isSuccess,
     forms: [
       ...formDrafts,
       ...published(
@@ -203,6 +204,7 @@ function ServiceEditor({ ctx }: { ctx: EditorContext }) {
                 data={choices.forms}
                 value={v.formVersionId}
                 onChange={(id) => id && set({ formVersionId: id })}
+                error={choices.ready && !choices.forms.some((o) => o.value === v.formVersionId) ? t('studio.service.pickForm') : undefined}
                 allowDeselect={false}
                 searchable
                 required
@@ -213,6 +215,11 @@ function ServiceEditor({ ctx }: { ctx: EditorContext }) {
                 data={choices.flows}
                 value={v.approvalDefinitionVersionId}
                 onChange={(id) => set({ approvalDefinitionVersionId: id })}
+                error={
+                  v.approvalDefinitionVersionId && !choices.flows.some((o) => o.value === v.approvalDefinitionVersionId)
+                    ? t('studio.service.pickFlow')
+                    : undefined
+                }
                 searchable
                 clearable
               />

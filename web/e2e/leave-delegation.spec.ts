@@ -17,7 +17,8 @@ test('Studio: the leave setting reads well in English and Arabic', async ({ brow
   for (const lang of ['en', 'ar'] as const) {
     const huda = await signIn(browser, 'huda', lang);
     await go(huda, '/studio/apps/cw/services/annual-leave');
-    await huda.getByRole('button', { name: lang === 'en' ? 'Edit' : 'تعديل', exact: true }).click();
+    // A draft already open (from an earlier run) is continued instead of starting a second one.
+    await huda.getByRole('button', { name: lang === 'en' ? /^(Edit|Continue editing)/ : /^(تعديل|متابعة التعديل)/ }).click();
     const section = huda.getByRole('region', { name: lang === 'en' ? 'After approval' : 'بعد الموافقة' });
     await expect(section).toBeVisible();
     await expect(section.getByRole('switch', { name: lang === 'en' ? /hand over approvals/ : /تفويض الموافقات/ })).toBeChecked();

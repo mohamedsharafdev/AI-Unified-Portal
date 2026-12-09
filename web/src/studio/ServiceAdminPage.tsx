@@ -13,6 +13,7 @@ import { errorMessage, QueryState } from '../components/QueryState';
 import { useUserNames } from '../components/useUserNames';
 import { type Audience, can, type ChangeRequest, type ServiceDetailAdmin } from './api';
 import { useGroups, VersionBadge } from './components';
+import { changeRef } from './AppPage';
 import { useStudioMe } from './StudioHome';
 import classes from './Studio.module.css';
 
@@ -43,6 +44,8 @@ export function ServiceAdminPage() {
   /** Opens a change request with a new draft of this service, starting from the published version. */
   const edit = async () => {
     if (!latest || !d) return;
+    // A service has one draft at a time: continue in the change that holds it.
+    if (d.openChange) return navigate(`/studio/changes/${d.openChange.id}/service/${d.openChange.versionId}`);
     setBusy(true);
     try {
       const c = await api.post<ChangeRequest>(`/studio/apps/${app}/changes`, { title: t('studio.service.changeTitle', { name: latest.name }) });
@@ -113,7 +116,7 @@ export function ServiceAdminPage() {
               <>
                 {designer && (
                   <Button leftSection={<IconPencil size={18} />} onClick={() => void edit()} loading={busy}>
-                    {t('studio.service.edit')}
+                    {d.openChange ? t('studio.service.continueEdit', { ref: changeRef(d.openChange.id) }) : t('studio.service.edit')}
                   </Button>
                 )}
                 {publisher && d.canRollBack && (
