@@ -105,3 +105,43 @@ The test IdP and the demo seed are for development and CI only. Never deploy the
 ### Browser gate test
 
 With the stack running: `cd web && npx playwright test` (desktop and phone, English and Arabic, axe accessibility checks on every screen). Tokens live in memory only, so a reload signs in again; tests move between screens inside the app instead of loading URLs.
+
+## Phase 3 and 4: Studio and Case Workflow
+
+- **Studio roles** (admin, designer, publisher, auditor) are design-time only and always end on a date. Grant the first tenant-wide Studio admin as `app_migrator` (`INSERT INTO app.studio_role_assignment ...`); after that, admins grant roles in the Studio.
+- **Changes go through review.** A change request holds draft versions; a publisher other than its author publishes it (maker-checker in the database). Packages exported from one environment (`APP_ENVIRONMENT`) import into another as a new change request, never straight into production.
+- **Definitions in Git:** `definitions/case-workflow/*.json` are Studio packages. Load them into a tenant through the Studio import, not with SQL, so they are validated and reviewed.
+
+## Phase 5: people, notifications, dashboard, settings
+
+### Directory sync (Entra ID)
+
+1. Register one multi-tenant app for the portal with Microsoft Graph application permissions `User.Read.All` and `GroupMember.Read.All`. Put its id and secret in `DIRECTORY_CLIENT_ID` and `DIRECTORY_CLIENT_SECRET` (secret store; rotate before expiry, the dashboard shows failing syncs).
+2. Each customer's Entra admin grants consent to that app in their tenant.
+3. Set `tenant_idp.directory_url = 'https://graph.microsoft.com/v1.0'` for the tenant (as `app_migrator`). NULL keeps sync off: people then come from sign-in only.
+4. Syncs run every `DIRECTORY_SYNC_INTERVAL_MINUTES` (default 60; 0 = only "Sync now" in the Studio). A department or manager set by hand in the Studio survives syncs. People removed from the directory are deactivated, never deleted.
+5. The department head rule follows `org_unit.head_user_id` up the tree; a department without a head falls through to its parent.
+
+### Notifications
+
+- Email: `SMTP_URL`, `SMTP_FROM`. Locally, Mailpit catches everything (`docs/local-testing.md`).
+- Teams: `TEAMS_WEBHOOK_URL` points at the notification bot (POST `{recipient, title, text}`). Unset = Teams messages are marked `skipped`, visibly, in the delivery log.
+- Templates are edited in the Studio per tenant (English and Arabic, conditions, preview). Dead messages show on the Studio dashboard with their error; resend by setting the row back to `queued` as the worker role.
+
+### Tenant settings
+
+- Portal name, logo (PNG, JPEG or WebP, 256 KB at most, checked by content), brand colour (one of the design system's validated accents), working week and holidays are edited by tenant-wide Studio admins under Studio, Settings.
+- **Custom domain:** the admin enters the host name; the portal shows a TXT record `_portal-verify.<host>` with a token. After they add it and press Verify, operations must (a) point the host at the portal's load balancer (CNAME), (b) issue a TLS certificate for it (ACME on the load balancer), and (c) add it to the CSP `connect-src` only if the API is on another origin (it is not by default). Only a verified domain resolves to the tenant (`GET /api/v1/public/tenant-for-host`).
+- The working week and holidays feed the SLA calendar: changing them changes due dates of timers started afterwards, not running ones.
+
+### Delegation during leave
+
+Leave services carry `typeSettings.absence` (which form fields hold the first day, last day and stand-in). When the request is approved, a delegation is created for those days, to the stand-in or else the requester's manager. Overlapping delegations are skipped, not overwritten; the person sees it under Delegation and can end it early.
+
+## Operations (Phase 5 freeze)
+
+- **Monitoring and alerts:** [ops/monitoring.md](ops/monitoring.md) (`scripts/ops/health-check.mjs`).
+- **Backup and restore:** [ops/backup-restore.md](ops/backup-restore.md) (`scripts/ops/backup-restore-drill.sh`, quarterly).
+- **Load test:** [perf/load-test.md](perf/load-test.md). **Volume:** seed a scratch database with `scripts/perf/seed.sql`, then `scripts/perf/seed-phase5.sql`, then `TEST_DB_NAME=<db> npm run perf:explain`.
+- **Role passwords are cluster-wide.** `db:bootstrap` sets the passwords of the five roles for the whole PostgreSQL cluster. Bootstrapping a second database on the same cluster with other passwords (the test suite does this with `test-*` passwords) breaks every running process that uses the old ones (error `28P01`). In shared environments, use one cluster per environment, and always bootstrap with the passwords from that environment's secret store.
+- **Autovacuum:** tuned per table in migration 0507 for `task`, `task_sla`, `task_search`, `outbox_event`, `idempotency_key`, `notification_message`.

@@ -88,6 +88,16 @@ describe('database roles and row metadata', () => {
     const ts = parseInt(rows[0].a.replace(/-/g, '').slice(0, 12), 16);
     expect(Math.abs(ts - Date.now())).toBeLessThan(60_000);
   });
+  it('keeps hot-path helper functions inlinable (no SET clause, not SECURITY DEFINER)', async () => {
+    const { rows } = await pool('app_migrator').query(
+      `SELECT p.proname, p.proconfig, p.prosecdef FROM pg_proc p
+        WHERE p.pronamespace = 'app'::regnamespace AND p.proname IN ('uuid_v7', 'task_is_late') ORDER BY 1`,
+    );
+    expect(rows).toEqual([
+      { proname: 'task_is_late', proconfig: null, prosecdef: false },
+      { proname: 'uuid_v7', proconfig: null, prosecdef: false },
+    ]);
+  });
   it('keeps uuid_v7() usable in parallel plans (regression: SET clause made it fail in parallel mode)', async () => {
     const c = await pool('app_migrator').connect();
     try {

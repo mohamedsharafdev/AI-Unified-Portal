@@ -6,6 +6,8 @@
 --   psql -f scripts/perf/seed-phase5.sql <db>
 \set ON_ERROR_STOP on
 BEGIN;
+-- Triggers and foreign keys are off for speed: every row must still satisfy the FKs
+-- (scripts/ops/backup-restore-drill.sh fails on a restore if one does not).
 SET LOCAL session_replication_role = replica;
 SET LOCAL synchronous_commit = off;
 SET max_parallel_workers_per_gather = 0;
@@ -38,6 +40,15 @@ SELECT t.tenant_id, t.id, 'task', t.tenant_id, 2400, 80, 'running', t.created_at
 INSERT INTO app.service (tenant_id, id, code, sys_class_name)
 SELECT t.id, ('00000000-0000-7000-8006-' || lpad((k * 100 + s)::text, 12, '0'))::uuid, 'svc-' || s, 'workflow_case'
   FROM (VALUES ('00000000-0000-7000-8000-000000000001'::uuid, 1), ('00000000-0000-7000-8000-000000000002'::uuid, 2)) t(id, k), generate_series(0, 11) s;
+-- One published form per service (form id = version id = service id, for simple joins).
+INSERT INTO app.form_definition (tenant_id, id, code, name)
+SELECT s.tenant_id, s.id, 'perf-' || s.code, 'Service ' || replace(s.code, 'svc-', '')
+  FROM app.service s WHERE s.code LIKE 'svc-%';
+INSERT INTO app.form_version (tenant_id, id, form_id, version_no, status, schema, created_by, published_by, published_at)
+SELECT s.tenant_id, s.id, s.id, 1, 'published', '{"fields": []}',
+       (SELECT id FROM app.app_user u WHERE u.tenant_id = s.tenant_id ORDER BY id LIMIT 1),
+       (SELECT id FROM app.app_user u WHERE u.tenant_id = s.tenant_id ORDER BY id DESC LIMIT 1), now()
+  FROM app.service s WHERE s.code LIKE 'svc-%';
 INSERT INTO app.service_version (tenant_id, id, service_id, version_no, status, name, name_ar, category, form_version_id, created_by, published_by, published_at)
 SELECT s.tenant_id, s.id, s.id, 1, 'published', 'Service ' || replace(s.code, 'svc-', ''), 'خدمة ' || replace(s.code, 'svc-', ''), 'Perf', s.id,
        (SELECT id FROM app.app_user u WHERE u.tenant_id = s.tenant_id ORDER BY id LIMIT 1),
