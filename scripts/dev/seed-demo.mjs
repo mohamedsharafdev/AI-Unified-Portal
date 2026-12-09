@@ -236,7 +236,7 @@ await db.transaction('rw', { tenantId: T, userId: adminA, companyIds: [hq.id], r
 
 // Case Workflow services from their JSON definitions in Git, through the Studio (maker-checker).
 const asStudio = (userId, role, fn) => db.transaction('rw', { tenantId: T, userId, companyIds: [hq.id], roles: [`studio.${role}`] }, fn);
-for (const file of ['job-change-request.json', 'fish-quotation.json', 'annual-leave.json']) {
+for (const file of ['job-change-request.json', 'fish-quotation.json', 'annual-leave.json', 'supplier-invoice.json']) {
   const pkg = JSON.parse(readFileSync(path.join(root, 'definitions/case-workflow', file), 'utf8'));
   const change = await asStudio(huda, 'designer', () => studio.importPackage('cw', pkg, `Load ${file} from Git`));
   await asStudio(huda, 'designer', () => studio.submit(change.id));

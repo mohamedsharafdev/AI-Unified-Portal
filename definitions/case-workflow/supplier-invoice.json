@@ -1,0 +1,74 @@
+{
+  "format": "unified-portal/studio-package",
+  "formatVersion": 1,
+  "app": "cw",
+  "source": { "environment": "git" },
+  "forms": [
+    {
+      "code": "supplier-invoice-form",
+      "name": "Supplier invoice",
+      "schema": {
+        "fields": [
+          { "key": "invoice", "type": "attachment", "label": { "en": "Invoice (PDF or photo)", "ar": "الفاتورة (PDF أو صورة)" }, "help": { "en": "Attach it first: the fields below fill in from its QR code or text.", "ar": "أرفقها أولًا: تُعبّأ الحقول أدناه من رمز QR أو نصها." }, "required": true, "maxFiles": 3 },
+          { "key": "supplier", "type": "text", "label": { "en": "Supplier", "ar": "المورد" }, "required": true, "maxLength": 200, "fromInvoice": { "attachment": "invoice", "read": "seller" } },
+          { "key": "supplierVat", "type": "text", "label": { "en": "Supplier VAT number", "ar": "الرقم الضريبي للمورد" }, "maxLength": 15, "fromInvoice": { "attachment": "invoice", "read": "vatNumber" } },
+          { "key": "invoiceNumber", "type": "text", "label": { "en": "Invoice number", "ar": "رقم الفاتورة" }, "required": true, "maxLength": 60, "fromInvoice": { "attachment": "invoice", "read": "invoiceNumber" } },
+          { "key": "invoiceDate", "type": "date", "label": { "en": "Invoice date", "ar": "تاريخ الفاتورة" }, "required": true, "fromInvoice": { "attachment": "invoice", "read": "date" } },
+          { "key": "amount", "type": "number", "label": { "en": "Total including VAT (SAR)", "ar": "الإجمالي شامل الضريبة (ريال)" }, "required": true, "min": 0.01, "fromInvoice": { "attachment": "invoice", "read": "total" } },
+          { "key": "vatAmount", "type": "number", "label": { "en": "VAT amount (SAR)", "ar": "مبلغ الضريبة (ريال)" }, "min": 0, "fromInvoice": { "attachment": "invoice", "read": "vat" } },
+          { "key": "poNumber", "type": "text", "label": { "en": "Purchase order number", "ar": "رقم أمر الشراء" }, "maxLength": 60, "fromInvoice": { "attachment": "invoice", "read": "label", "anchors": ["PO number", "PO No", "Purchase order", "رقم أمر الشراء", "أمر الشراء"] } },
+          {
+            "key": "costCenter", "type": "select", "label": { "en": "Cost centre", "ar": "مركز التكلفة" }, "required": true,
+            "options": [
+              { "value": "operations", "label": { "en": "Operations", "ar": "العمليات" } },
+              { "value": "marketing", "label": { "en": "Marketing", "ar": "التسويق" } },
+              { "value": "it", "label": { "en": "IT", "ar": "تقنية المعلومات" } }
+            ]
+          },
+          { "key": "notes", "type": "textarea", "label": { "en": "Notes for accounts payable", "ar": "ملاحظات للحسابات الدائنة" }, "maxLength": 1000 }
+        ]
+      }
+    }
+  ],
+  "workflows": [
+    {
+      "code": "supplier-invoice-flow",
+      "name": "Supplier invoice approval",
+      "spec": {
+        "stages": [
+          { "key": "line_manager", "name": "Line manager", "nameAr": "المدير المباشر", "approvers": [{ "type": "manager_of_requester" }], "slaMinutes": 480 },
+          {
+            "key": "accounts_payable", "name": "Accounts payable", "nameAr": "الحسابات الدائنة",
+            "routes": [
+              {
+                "when": "lower(supplier) in ['gulf trading co.', 'شركة الخليج للتجارة']",
+                "match": { "field": "supplier", "op": "in", "values": ["Gulf Trading Co.", "شركة الخليج للتجارة"] },
+                "approvers": [{ "type": "user", "user": "khalid.nasser@demo.example" }]
+              },
+              {
+                "when": "amount > 50000",
+                "match": { "field": "amount", "op": "gt", "values": [50000] },
+                "approvers": [{ "type": "group", "group": "Finance" }]
+              }
+            ],
+            "approvers": [{ "type": "group", "group": "Procurement" }],
+            "slaMinutes": 960
+          }
+        ]
+      }
+    }
+  ],
+  "services": [
+    {
+      "code": "supplier-invoice", "sysClassName": "workflow_case",
+      "name": "Supplier invoice", "nameAr": "فاتورة مورد",
+      "description": "Send a supplier's invoice for approval and payment. Attach it and the form fills itself in.",
+      "descriptionAr": "أرسل فاتورة المورد للاعتماد والدفع. أرفقها وسيُعبّأ النموذج تلقائيًا.",
+      "category": "Procurement", "categoryAr": "المشتريات",
+      "keywords": { "en": ["invoice", "supplier", "vendor", "payment", "bill", "vat"], "ar": ["فاتورة", "مورد", "دفع", "سداد", "ضريبة"] },
+      "form": "supplier-invoice-form", "workflow": "supplier-invoice-flow", "defaultPriority": 3,
+      "typeSettings": { "fulfilment": [{ "key": "pay", "title": { "en": "Pay the invoice", "ar": "سداد الفاتورة" }, "assignToGroup": "Finance" }] },
+      "audience": [{ "kind": "everyone" }], "active": true
+    }
+  ]
+}

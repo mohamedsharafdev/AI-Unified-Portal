@@ -11,6 +11,9 @@ export default defineConfig({
   resolve: {
     alias: { '@shared': fileURLToPath(new URL('../src/platform/shared', import.meta.url)) },
   },
+  // Libraries loaded on demand (exports, invoice reading): listed so the dev server prepares
+  // them at start instead of reloading the page (and signing the user out) on first use.
+  optimizeDeps: { include: ['exceljs', 'docx', 'jsqr', 'pdfjs-dist', 'tesseract.js'] },
   server: {
     port: 5173,
     proxy: { '/api': { target: process.env.API_URL ?? 'http://localhost:3000', changeOrigin: false } },

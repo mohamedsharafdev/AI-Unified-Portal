@@ -13,6 +13,9 @@ import { type FieldTypeRegistry, localizedText } from './field-types';
  */
 const RESERVED_KEYS = new Set(['true', 'false', 'null', 'and', 'or', 'not', 'in']);
 
+/** What a field can take from an invoice: the five ZATCA QR values, the invoice number, or the text after chosen words. */
+export const INVOICE_PARTS = ['seller', 'vatNumber', 'date', 'total', 'vat', 'invoiceNumber', 'label'] as const;
+
 const commonField = z.object({
   key: z
     .string()
@@ -28,7 +31,22 @@ const commonField = z.object({
   default: z.unknown().optional(),
   /** Value set by the server from the requester's SSO profile (read-only). */
   prefill: z.string().optional(),
+  /**
+   * Filled in the browser from an invoice attached in an earlier attachment field: the
+   * ZATCA QR code first, then the PDF's text, then text recognition on the picture. The
+   * requester sees and can change the value; nothing is read on the server.
+   */
+  fromInvoice: z
+    .object({
+      attachment: z.string().regex(/^[a-z][a-zA-Z0-9_]{0,63}$/),
+      read: z.enum(INVOICE_PARTS),
+      /** Words printed before the value on the invoice, in Arabic or English (e.g. "Supplier", "المورد"). */
+      anchors: z.array(z.string().trim().min(1).max(80)).max(12).optional(),
+    })
+    .strict()
+    .optional(),
 });
+export type InvoicePart = (typeof INVOICE_PARTS)[number];
 const COMMON_KEYS = new Set(Object.keys(commonField.shape));
 
 /** Data sources a field can be pre-filled from (extension point: add a source here and in prefillValues). */
@@ -71,6 +89,7 @@ export interface FieldSpec {
   readOnly: boolean;
   default?: unknown;
   prefill?: string;
+  fromInvoice?: { attachment: string; read: InvoicePart; anchors?: string[] };
   /** Type-specific settings, validated by the field type. */
   config: Record<string, unknown>;
 }
@@ -97,7 +116,16 @@ export function validateFormSchema(input: unknown, types: FieldTypeRegistry): { 
   const fields: FieldSpec[] = [];
   parsed.data.fields.forEach((raw, i) => {
     const at = `fields.${i}`;
-    const { key, type, label, help, required, requiredWhen, visibleWhen, readOnly, default: dflt, prefill } = raw;
+    const { key, type, label, help, required, requiredWhen, visibleWhen, readOnly, default: dflt, prefill, fromInvoice } = raw;
+    if (fromInvoice) {
+      const src = parsed.data.fields.findIndex((f) => f.key === fromInvoice.attachment);
+      if (src < 0 || src >= i || parsed.data.fields[src]!.type !== 'attachment') {
+        issues.push({ path: `${at}.fromInvoice.attachment`, message: `${fromInvoice.attachment} must be an attachment field placed before ${key}` });
+      }
+      if (fromInvoice.read === 'label' && !fromInvoice.anchors?.length) issues.push({ path: `${at}.fromInvoice.anchors`, message: 'give the words printed before the value' });
+      if (!['text', 'textarea', 'number', 'date'].includes(type)) issues.push({ path: `${at}.fromInvoice`, message: 'only text, number and date fields can be filled from an invoice' });
+      if (prefill !== undefined) issues.push({ path: `${at}.fromInvoice`, message: 'a pre-filled field cannot also be filled from an invoice' });
+    }
     if (prefill !== undefined) {
       if (!(PREFILL_SOURCES as readonly string[]).includes(prefill)) issues.push({ path: `${at}.prefill`, message: `unknown prefill source ${prefill}` });
       if (dflt !== undefined) issues.push({ path: `${at}.prefill`, message: 'a pre-filled field cannot also have a default' });
@@ -139,6 +167,7 @@ export function validateFormSchema(input: unknown, types: FieldTypeRegistry): { 
       // A pre-filled field is read-only by definition.
       readOnly: (readOnly ?? false) || prefill !== undefined, default: dflt, config,
       ...(prefill !== undefined ? { prefill } : {}),
+      ...(fromInvoice ? { fromInvoice } : {}),
     });
   });
   const access = parsed.data.access;

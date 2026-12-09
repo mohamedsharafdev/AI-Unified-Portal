@@ -46,6 +46,8 @@ export interface FieldSpec {
   default?: unknown;
   /** Auto-filled from the requester's profile (SSO), e.g. requester.employeeId; read-only. */
   prefill?: string;
+  /** Filled in the browser from an invoice attached in an earlier attachment field. */
+  fromInvoice?: { attachment: string; read: 'seller' | 'vatNumber' | 'date' | 'total' | 'vat' | 'invoiceNumber' | 'label'; anchors?: string[] };
   config: Record<string, unknown>;
 }
 

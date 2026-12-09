@@ -1,0 +1,38 @@
+/* "Fill from an attached invoice": a quiet box that turns blue when switched on. */
+.box {
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-canvas);
+  transition:
+    background var(--app-dur-2) var(--app-ease),
+    border-color var(--app-dur-2) var(--app-ease);
+}
+
+.box[data-on] {
+  border-color: color-mix(in srgb, var(--mantine-color-brand-6) 35%, transparent);
+  background: color-mix(in srgb, var(--mantine-color-brand-6) 5%, var(--app-surface));
+}
+
+.hint {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.sample {
+  padding: var(--mantine-spacing-sm);
+  border-radius: var(--mantine-radius-sm);
+  border: 1px dashed var(--app-border);
+  background: var(--app-surface);
+}
+
+.table tr[data-current] td {
+  font-weight: 600;
+}
+
+.low {
+  background: color-mix(in srgb, var(--app-gold) 22%, transparent);
+  border-radius: 4px;
+  padding: 0 4px;
+}

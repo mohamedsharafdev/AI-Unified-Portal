@@ -1,11 +1,13 @@
-import { Checkbox, MultiSelect, NumberInput, Select, Stack, Switch, Textarea, TextInput } from '@mantine/core';
+import { Box, Checkbox, Group, Loader, MultiSelect, NumberInput, Select, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
 import { evaluateForm, isEmptyValue } from '@shared/form-runtime/form-runtime';
-import { IconLock } from '@tabler/icons-react';
-import { useMemo } from 'react';
+import { IconAlertTriangle, IconLock, IconScan } from '@tabler/icons-react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FieldSpec, FormSchema } from '../../api/types';
 import { localized } from '../../app/format';
 import { AttachmentField } from './AttachmentField';
+import { type FilledValue, type InvoiceTarget, LOW_CONFIDENCE, type Source } from './invoice/invoiceParse';
+import classes from './SmartForm.module.css';
 import { UserPicker } from './UserPicker';
 
 export type FormValues = Record<string, unknown>;
@@ -36,6 +38,7 @@ export function SmartForm({
   const lng = i18n.language;
   // Fields only approvers fill (access.submit.hidden) are not on the requester's form.
   const state = useMemo(() => evaluateForm(form.fields, values, submitOverrides(form)), [form, values]);
+  const invoice = useInvoiceFill(form, values, onChange);
 
   return (
     <Stack gap="lg">
@@ -53,12 +56,90 @@ export function SmartForm({
             error={errors[f.key]}
             disabled={disabled}
             files={files}
-            onChange={(v) => onChange({ ...values, [f.key]: v })}
+            onChange={(v) => {
+              invoice.touched(f.key);
+              onChange({ ...values, [f.key]: v });
+            }}
+            autofill={invoice.filled[f.key]}
+            onFile={invoice.reads(f.key) ? (file) => invoice.read(f.key, file) : undefined}
+            note={invoice.note(f.key)}
           />
         );
       })}
     </Stack>
   );
+}
+
+type Reading = { state: 'busy' } | { state: 'done'; source: Source | null; count: number; low: number } | { state: 'failed' };
+
+/**
+ * Invoice auto-fill: when a file is attached to a field other fields read from
+ * (fromInvoice), the invoice is read in the browser and those fields are filled, unless
+ * the requester already typed something there. Values read with less certainty are
+ * highlighted for checking. Nothing is sent anywhere; the requester can change every value.
+ */
+function useInvoiceFill(form: FormSchema, values: FormValues, onChange: (next: FormValues) => void) {
+  const { t } = useTranslation();
+  const [filled, setFilled] = useState<Record<string, FilledValue>>({});
+  const [reading, setReading] = useState<Record<string, Reading>>({});
+  const latest = useRef({ values, onChange, filled });
+  useEffect(() => {
+    latest.current = { values, onChange, filled };
+  });
+  const targets = (att: string): InvoiceTarget[] =>
+    form.fields
+      .filter((f) => f.fromInvoice?.attachment === att)
+      .map((f) => ({ key: f.key, type: f.type, read: f.fromInvoice!.read, anchors: f.fromInvoice!.anchors }));
+
+  const read = async (att: string, file: File) => {
+    setReading((r) => ({ ...r, [att]: { state: 'busy' } }));
+    try {
+      const { readInvoice } = await import('./invoice/readInvoice');
+      const res = await readInvoice(file, targets(att));
+      const cur = latest.current;
+      // Keep what the requester typed; replace only empty fields or ones filled from an earlier invoice.
+      const take = Object.entries(res.values).filter(([k]) => isEmptyValue(cur.values[k]) || cur.filled[k]);
+      if (take.length) cur.onChange({ ...cur.values, ...Object.fromEntries(take.map(([k, v]) => [k, v.value])) });
+      setFilled((f) => ({ ...f, ...Object.fromEntries(take) }));
+      setReading((r) => ({
+        ...r,
+        [att]: { state: 'done', source: res.source, count: take.length, low: take.filter(([, v]) => v.confidence < LOW_CONFIDENCE).length },
+      }));
+    } catch {
+      setReading((r) => ({ ...r, [att]: { state: 'failed' } }));
+    }
+  };
+
+  const note = (att: string): ReactNode => {
+    const r = reading[att];
+    if (!r) return null;
+    if (r.state === 'busy')
+      return (
+        <Group gap={8} className={classes.note} role="status">
+          <Loader size={14} />
+          <Text size="sm">{t('form.invoice.reading')}</Text>
+        </Group>
+      );
+    const none = r.state === 'failed' || r.count === 0;
+    return (
+      <Group gap={8} className={classes.note} data-tone={none ? 'none' : r.low ? 'low' : 'ok'} role="status" wrap="nowrap">
+        {none ? <IconAlertTriangle size={16} aria-hidden /> : <IconScan size={16} aria-hidden />}
+        <Text size="sm">
+          {none
+            ? t('form.invoice.nothing')
+            : t(`form.invoice.filled.${r.source ?? 'text'}`, { count: r.count }) + (r.low ? ` ${t('form.invoice.check', { count: r.low })}` : '')}
+        </Text>
+      </Group>
+    );
+  };
+
+  return {
+    filled,
+    read: (att: string, file: File) => void read(att, file),
+    reads: (att: string) => form.fields.some((f) => f.fromInvoice?.attachment === att),
+    touched: (key: string) => filled[key] && setFilled(({ [key]: _gone, ...rest }) => rest),
+    note,
+  };
 }
 
 export interface FilesTarget {
@@ -102,10 +183,26 @@ interface ControlProps {
   disabled?: boolean;
   files?: FilesTarget;
   onChange: (v: unknown) => void;
+  /** Set when the value was read from an invoice (highlighted; gold when less certain). */
+  autofill?: FilledValue;
+  onFile?: (file: File) => void;
+  note?: ReactNode;
 }
 
 /** One field's input, by type. Also used for the fields an approver fills at their stage. */
-export function FieldControl({ field, label, description, required, value, error, disabled, files, onChange }: ControlProps) {
+export function FieldControl(props: ControlProps) {
+  const { t } = useTranslation();
+  const a = props.autofill;
+  if (!a) return <FieldInput {...props} />;
+  const low = a.confidence < LOW_CONFIDENCE;
+  return (
+    <Box className={classes.filled} data-low={low || undefined}>
+      <FieldInput {...props} description={[props.description, t(low ? 'form.invoice.fieldLow' : 'form.invoice.field')].filter(Boolean).join(' · ')} />
+    </Box>
+  );
+}
+
+function FieldInput({ field, label, description, required, value, error, disabled, files, onChange, onFile, note }: ControlProps) {
   const { t, i18n } = useTranslation();
   const common = {
     label,
@@ -209,6 +306,8 @@ export function FieldControl({ field, label, description, required, value, error
           value={Array.isArray(value) ? (value as string[]) : []}
           files={files ?? { taskId: null }}
           onChange={(v) => onChange(v.length ? v : undefined)}
+          onFile={onFile}
+          note={note}
         />
       );
     case 'text':

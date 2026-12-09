@@ -1,7 +1,7 @@
 import { ActionIcon, Anchor, Badge, Button, FileButton, Group, Input, Stack, Text } from '@mantine/core';
 import { IconDeviceFloppy, IconDownload, IconPaperclip, IconTrash } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AttachmentView } from '../../api/types';
 import { formatNumber } from '../../app/format';
@@ -55,6 +55,8 @@ export function AttachmentField({
   maxFiles,
   files,
   onChange,
+  onFile,
+  note,
 }: {
   label: string;
   description?: string;
@@ -66,6 +68,10 @@ export function AttachmentField({
   maxFiles: number;
   files: FilesTarget;
   onChange: (ids: string[]) => void;
+  /** Called with each file once it is uploaded (e.g. to read an invoice). */
+  onFile?: (file: File) => void;
+  /** Shown under the files (e.g. what was read from an invoice). */
+  note?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const { api } = useSession();
@@ -91,6 +97,7 @@ export function AttachmentField({
       if (!put.ok) throw new Error(`upload ${put.status}`);
       await api.post(`/attachments/${req.attachment.id}/complete`);
       onChange([...value, req.attachment.id]);
+      onFile?.(file);
       await qc.invalidateQueries({ queryKey: ['attachments', files.taskId] });
     } catch (e) {
       setUploadError(e instanceof Error && e.message.startsWith('upload') ? t('files.uploadFailed') : errorMessage(e, t));
@@ -128,6 +135,7 @@ export function AttachmentField({
             )}
           </Group>
         )}
+        {note}
       </Stack>
     </Input.Wrapper>
   );

@@ -103,7 +103,23 @@
     "userPlaceholder": "Type a name or email",
     "required": "{{label}} is required",
     "notEditable": "Set by the form",
-    "fromProfile": "From your profile (company directory)"
+    "fromProfile": "From your profile (company directory)",
+    "invoice": {
+      "reading": "Reading the invoice…",
+      "nothing": "Nothing could be read from this file. Fill in the fields yourself.",
+      "filled": {
+        "qr_one": "Filled {{count}} field from the invoice's QR code.",
+        "qr_other": "Filled {{count}} fields from the invoice's QR code.",
+        "text_one": "Filled {{count}} field from the invoice's text.",
+        "text_other": "Filled {{count}} fields from the invoice's text.",
+        "ocr_one": "Filled {{count}} field by reading the invoice.",
+        "ocr_other": "Filled {{count}} fields by reading the invoice."
+      },
+      "check_one": "Check the highlighted field.",
+      "check_other": "Check the {{count}} highlighted fields.",
+      "field": "From the invoice",
+      "fieldLow": "From the invoice: please check"
+    }
   },
   "lists": {
     "draft": {
@@ -1309,6 +1325,38 @@
       "summary_other": "{{count}} routing rules · otherwise {{otherwise}}",
       "via": "Chosen by rule {{n}}",
       "viaOtherwise": "Chosen by Otherwise"
+    },
+    "invoice": {
+      "toggle": "Fill from an attached invoice",
+      "toggleHelp": "Read in the requester's browser from the invoice's QR code or text. They can still change it.",
+      "needsAttachment": "Add an attachment field above this one to fill it from an invoice.",
+      "attachment": "Invoice field",
+      "read": "What to read",
+      "part": {
+        "seller": "Supplier name",
+        "vatNumber": "Supplier VAT number",
+        "date": "Invoice date",
+        "total": "Total including VAT",
+        "vat": "VAT amount",
+        "invoiceNumber": "Invoice number",
+        "label": "Text after chosen words"
+      },
+      "anchors": "Words printed before the value",
+      "anchorsHelp": "Arabic or English, as on the invoice. Press Enter after each.",
+      "anchorsNeeded": "Give at least one word or phrase.",
+      "moreAnchors": "More words to look for (optional)",
+      "defaults": "Already looks for: {{words}}…",
+      "tryTitle": "Try with a sample invoice",
+      "try": "Choose a sample",
+      "tryAnother": "Try another",
+      "tryHelp": "PDF or picture. Read here on this device; nothing is uploaded.",
+      "notFound": "Not found",
+      "src": {
+        "qr": "QR code",
+        "text": "PDF text",
+        "ocr": "Recognised text"
+      },
+      "badge": "Filled from an invoice"
     }
   },
   "cw": {

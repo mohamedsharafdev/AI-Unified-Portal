@@ -23,7 +23,7 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import { IconArrowDown, IconArrowUp, IconGripVertical, IconLock, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowUp, IconGripVertical, IconLock, IconPlus, IconScan, IconTrash } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,6 +34,7 @@ import { evaluateForm } from '@shared/form-runtime/form-runtime';
 import { FieldControl, type FormValues, SmartForm } from '../features/service/SmartForm';
 import type { DesignerCatalog, StageSpec } from './api';
 import { ExpressionInput, LocalizedTextInput } from './components';
+import { InvoiceFill } from './InvoiceFill';
 import { EditorShell, type EditorContext, SaveBar, useGuidedEditor, useSaveDraft } from './EditorShell';
 import {
   keyFromLabel,
@@ -173,6 +174,7 @@ export function FormDesigner({ ctx }: { ctx: EditorContext }) {
                   field={field}
                   index={idx}
                   keys={keys}
+                  fields={form.fields}
                   access={form.access}
                   readOnly={ro}
                   onChange={setField}
@@ -332,6 +334,7 @@ function FieldRow({
           </Badge>
         )}
         {field.prefill && <IconLock size={14} aria-label={t('studio.form.prefilled')} />}
+        {field.fromInvoice && <IconScan size={14} aria-label={t('studio.invoice.badge')} className={classes.scanIcon} />}
         {!readOnly && (
           <>
             <ActionIcon variant="subtle" size="sm" onClick={() => onMove(index, index - 1)} disabled={index === 0} aria-label={t('studio.common.moveUp')}>
@@ -359,6 +362,7 @@ function FieldProperties({
   field,
   index,
   keys,
+  fields,
   access,
   readOnly,
   onChange,
@@ -368,6 +372,7 @@ function FieldProperties({
   field: RawField;
   index: number;
   keys: string[];
+  fields: RawField[];
   access: FormAccess | undefined;
   readOnly: boolean;
   onChange: (p: Partial<RawField>) => void;
@@ -434,9 +439,10 @@ function FieldProperties({
             ...(catalog.data?.prefillSources ?? []).map((s) => ({ value: s, label: t(`studio.prefill.${s.split('.')[1]}`, s) })),
           ]}
           value={field.prefill ?? ''}
-          onChange={(v) => onChange({ prefill: v || undefined, readOnly: v ? true : field.readOnly })}
+          onChange={(v) => onChange({ prefill: v || undefined, readOnly: v ? true : field.readOnly, ...(v ? { fromInvoice: undefined } : {}) })}
           allowDeselect={false}
         />
+        <InvoiceFill field={field} fields={fields} index={index} onChange={onChange} />
         <Group gap="lg">
           <Switch
             label={t('studio.form.required')}
