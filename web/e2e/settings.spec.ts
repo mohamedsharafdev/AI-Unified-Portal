@@ -25,7 +25,8 @@ test('Organisation settings change the portal for everyone, in both languages', 
   // Name and logo.
   await omar.getByLabel('Portal name (English)').fill('Gulf Services');
   await omar.getByLabel('Portal name (Arabic)').fill('خدمات الخليج');
-  await omar.getByRole('region', { name: 'Name and logo' }).getByRole('button', { name: 'Save' }).click();
+  // Enter in a field presses the card's Save.
+  await omar.getByLabel('Portal name (Arabic)').press('Enter');
   await expect(
     omar
       .getByRole('link', { name: /^Gulf Services/ })

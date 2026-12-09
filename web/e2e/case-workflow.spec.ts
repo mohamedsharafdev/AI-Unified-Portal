@@ -60,6 +60,10 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   await layla.getByRole('button', { name: 'Add a file' }).click();
   await (await chooser).setFiles({ name: 'appraisal.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 appraisal') });
   await expect(layla.getByRole('button', { name: 'appraisal.pdf' })).toBeVisible({ timeout: 20_000 });
+  const chooser2 = layla.waitForEvent('filechooser');
+  await layla.getByRole('button', { name: 'Add a file' }).click();
+  await (await chooser2).setFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Notes from the appraisal meeting.') });
+  await expect(layla.getByRole('button', { name: 'notes.txt' })).toBeVisible({ timeout: 20_000 });
   // The virus scan runs in the worker; the request can be sent once it is clean.
   await expect(layla.getByText(/Checking for viruses|جارٍ الفحص/)).toHaveCount(0, { timeout: 30_000 });
   await shot(layla, '02-draft-with-file');
@@ -76,14 +80,19 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   const omar = await signIn(browser, 'omar', 'en');
   await openFromInbox(omar, number);
   await expect(omar.getByText('Your input at this stage')).toBeVisible();
-  // Opening the file shows it in place of the approval area; closing brings the approval back.
+  // Opening a file shows it under the answers; the decision and approval path stay below it.
+  // Arrows (buttons or keys) step to the request's other file.
   await omar.getByRole('button', { name: 'appraisal.pdf', exact: true }).click();
-  await expect(omar.getByRole('region', { name: 'File: appraisal.pdf' })).toBeVisible();
-  await expect(omar.getByRole('heading', { name: 'Approval', exact: true })).toHaveCount(0);
-  await omar.getByRole('button', { name: 'Show approval' }).click();
+  const viewer = omar.getByRole('region', { name: 'File: appraisal.pdf' });
+  await expect(viewer).toBeVisible();
   await expect(omar.getByRole('heading', { name: 'Approval', exact: true })).toBeVisible();
-  await omar.getByRole('button', { name: 'Close file' }).click();
-  await expect(omar.getByRole('region', { name: 'File: appraisal.pdf' })).toHaveCount(0);
+  await expect(viewer.getByText('1 of 2')).toBeVisible();
+  await viewer.getByRole('button', { name: 'Next file' }).click();
+  await expect(omar.getByRole('region', { name: 'File: notes.txt' })).toBeVisible();
+  await omar.getByRole('region', { name: 'File: notes.txt' }).press('ArrowLeft');
+  await expect(viewer).toBeVisible();
+  await viewer.getByRole('button', { name: 'Close file' }).click();
+  await expect(viewer).toHaveCount(0);
   await decide(omar, /^Approve$/);
   await expect(omar.getByText(/Manager recommendation is required/)).toBeVisible();
   await pick(omar, /Manager recommendation/, 'Strongly support');

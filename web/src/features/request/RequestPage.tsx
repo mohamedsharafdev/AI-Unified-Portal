@@ -1,5 +1,5 @@
-import { ActionIcon, Button, Card, Grid, Group, SimpleGrid, Stack, Text, Title, Tooltip } from '@mantine/core';
-import { IconArrowsMaximize, IconChevronDown, IconChevronUp, IconX } from '@tabler/icons-react';
+import { ActionIcon, Card, Group, SimpleGrid, Stack, Text, Title, Tooltip } from '@mantine/core';
+import { IconArrowsMaximize, IconX } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -35,12 +35,12 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
   const { t } = useTranslation();
   const { api, me, language } = useSession();
   const qc = useQueryClient();
-  // A file opened from the answers takes the approval area's place until it is closed.
+  // A file opened from the answers shows under them; the decision stays in place below.
   const [viewing, setViewing] = useState<AttachmentView | null>(null);
-  const [approvalShown, setApprovalShown] = useState(false);
-  const view = (f: AttachmentView) => {
+  const [viewList, setViewList] = useState<AttachmentView[]>([]);
+  const view = (f: AttachmentView, files: AttachmentView[]) => {
     setViewing(f);
-    setApprovalShown(false);
+    setViewList(files);
   };
   // Always fresh when opened: other people move the request on (decisions, closure).
   const task = useQuery({
@@ -184,30 +184,8 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
     </>
   );
 
-  const hasApproval = d.sysClassName !== 'case_fulfilment';
-  // An open file comes first, where it can be read before deciding; the approval steps aside
-  // (one click brings it back) until the file is closed.
-  const viewer = viewing && <AttachmentViewer file={viewing} onClose={() => setViewing(null)} />;
-  const approvalCard = viewing ? (
-    <>
-      {hasApproval && (
-        <Button
-          variant="subtle"
-          color="sand.8"
-          size="compact-sm"
-          className={classes.fitButton}
-          onClick={() => setApprovalShown((v) => !v)}
-          aria-expanded={approvalShown}
-          rightSection={approvalShown ? <IconChevronUp size={16} /> : <IconChevronDown size={16} />}
-        >
-          {t(approvalShown ? 'request.hideApproval' : 'request.showApproval')}
-        </Button>
-      )}
-      {approvalShown && approvalTimeline}
-    </>
-  ) : (
-    approvalTimeline
-  );
+  // Reading order: the request and any open file first, then the decision, then the approval path.
+  const viewer = viewing && <AttachmentViewer file={viewing} files={viewList} onMove={setViewing} onClose={() => setViewing(null)} />;
 
   if (variant === 'pane') {
     return (
@@ -240,10 +218,10 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
               )}
             </Group>
           </Group>
+          {details}
           {viewer}
           {actions}
-          {details}
-          {approvalCard}
+          {approvalTimeline}
         </Stack>
       </AttachmentViewContext>
     );
@@ -276,19 +254,12 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
           ) : undefined
         }
       />
-      <Grid gap="lg">
-        {/* An open file gets the wider column. */}
-        <Grid.Col span={{ base: 12, md: viewing ? 5 : 7 }} order={{ base: 2, md: 1 }}>
-          <Stack gap="lg">{details}</Stack>
-        </Grid.Col>
-        <Grid.Col span={{ base: 12, md: viewing ? 7 : 5 }} order={{ base: 1, md: 2 }}>
-          <Stack gap="lg">
-            {viewer}
-            {actions}
-            {approvalCard}
-          </Stack>
-        </Grid.Col>
-      </Grid>
+      <Stack gap="lg" data-viewing={viewing ? '' : undefined}>
+        {details}
+        {viewer}
+        {actions}
+        {approvalTimeline}
+      </Stack>
     </AttachmentViewContext>
   );
 }

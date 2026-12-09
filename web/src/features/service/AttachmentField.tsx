@@ -138,7 +138,7 @@ function FileRows({ files, onRemove, lng }: { files: AttachmentView[]; onRemove?
   const download = useDownload();
   // On a request page a picture, PDF or text file opens in the page's viewer; anything else downloads.
   const view = useViewAttachment();
-  const open = (f: AttachmentView) => (view && canView(f) ? view(f) : void download(f.id));
+  const open = (f: AttachmentView) => (view && canView(f) ? view(f, files.filter(canView)) : void download(f.id));
   return (
     <ul className={classes.list}>
       {files.map((f) => (

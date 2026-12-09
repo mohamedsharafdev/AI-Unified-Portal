@@ -43,3 +43,9 @@
   outline: 2px solid var(--mantine-primary-color-filled);
   outline-offset: 2px;
 }
+
+.position {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  padding-inline: 2px;
+}

@@ -171,9 +171,7 @@
     "cancelled": "تم إلغاء الطلب",
     "noApproval": "لا تتضمن هذه الخدمة خطوة موافقة.",
     "children": "طلبات مرتبطة",
-    "empty": "لم تتم الإجابة",
-    "showApproval": "إظهار الموافقات",
-    "hideApproval": "إخفاء الموافقات"
+    "empty": "لم تتم الإجابة"
   },
   "approval": {
     "yourDecision": "قرارك",
@@ -275,7 +273,10 @@
     "viewFailed": "تعذر فتح الملف. حاول مرة أخرى أو قم بتنزيله.",
     "viewing": "الملف: {{name}}",
     "closeViewer": "إغلاق الملف",
-    "loading": "جارٍ فتح الملف"
+    "loading": "جارٍ فتح الملف",
+    "previous": "الملف السابق",
+    "next": "الملف التالي",
+    "position": "{{n}} من {{total}}"
   },
   "case": {
     "returnedTitle": "أُعيد إليك للتعديل",

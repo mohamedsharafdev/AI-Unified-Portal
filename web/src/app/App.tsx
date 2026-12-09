@@ -13,6 +13,7 @@ import { cssVariablesResolver, themeFor } from '../theme/theme';
 import { accentOf, type Branding, BrandingContext, DocumentTitle } from './branding';
 import { Bootstrap } from './Bootstrap';
 import { Layout } from './Layout';
+import { EnterToSubmit } from '../components/EnterToSubmit';
 import { NotFound } from './NotFound';
 import { RouteError } from './RouteError';
 
@@ -174,6 +175,7 @@ export function App() {
       <BrandingContext.Provider value={brandingState}>
         <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} defaultColorScheme="light">
           <Notifications position="top-center" limit={3} />
+          <EnterToSubmit />
           <QueryClientProvider client={client}>
             <DocumentTitle>
               <Bootstrap>

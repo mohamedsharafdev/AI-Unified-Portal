@@ -172,9 +172,7 @@
     "cancelled": "Request cancelled",
     "noApproval": "This service has no approval step.",
     "children": "Linked requests",
-    "empty": "Not answered",
-    "showApproval": "Show approval",
-    "hideApproval": "Hide approval"
+    "empty": "Not answered"
   },
   "approval": {
     "yourDecision": "Your decision",
@@ -276,7 +274,10 @@
     "viewFailed": "The file could not be opened. Try again, or download it.",
     "viewing": "File: {{name}}",
     "closeViewer": "Close file",
-    "loading": "Opening file"
+    "loading": "Opening file",
+    "previous": "Previous file",
+    "next": "Next file",
+    "position": "{{n}} of {{total}}"
   },
   "case": {
     "returnedTitle": "Returned to you for changes",
