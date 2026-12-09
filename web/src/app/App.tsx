@@ -12,6 +12,7 @@ import { cssVariablesResolver, theme } from '../theme/theme';
 import { Bootstrap } from './Bootstrap';
 import { Layout } from './Layout';
 import { NotFound } from './NotFound';
+import { RouteError } from './RouteError';
 
 // Screens off the first-load path are loaded when opened (first-load JS budget: 300 KB compressed).
 const ServicePage = lazy(() =>
@@ -72,43 +73,48 @@ const routes = () =>
     {
       element: <Layout />,
       children: [
-        { path: '/', element: <HomePage /> },
-        { path: '/services/:code', element: page(<ServicePage />) },
-        { path: '/drafts/:id', element: page(<DraftPage />) },
-        { path: '/requests/:id', element: page(<RequestPage />) },
-        { path: '/tasks/inbox', element: <InboxPage /> },
         {
-          path: '/tasks/todo',
-          element: <TaskListPage key="todo" kind="todo" />,
+          errorElement: <RouteError />,
+          children: [
+            { path: '/', element: <HomePage /> },
+            { path: '/services/:code', element: page(<ServicePage />) },
+            { path: '/drafts/:id', element: page(<DraftPage />) },
+            { path: '/requests/:id', element: page(<RequestPage />) },
+            { path: '/tasks/inbox', element: <InboxPage /> },
+            {
+              path: '/tasks/todo',
+              element: <TaskListPage key="todo" kind="todo" />,
+            },
+            {
+              path: '/tasks/open',
+              element: <TaskListPage key="open" kind="open" />,
+            },
+            {
+              path: '/tasks/draft',
+              element: <TaskListPage key="draft" kind="draft" />,
+            },
+            {
+              path: '/tasks/completed',
+              element: <TaskListPage key="completed" kind="completed" />,
+            },
+            {
+              path: '/tasks/archived',
+              element: <TaskListPage key="archived" kind="archived" />,
+            },
+            { path: '/delegation', element: page(<DelegationPage />) },
+            { path: '/search', element: page(<SearchPage />) },
+            { path: '/studio', element: page(<StudioHome />) },
+            { path: '/studio/apps/:app', element: page(<StudioAppPage />) },
+            { path: '/studio/apps/:app/services/:code', element: page(<StudioServicePage />) },
+            { path: '/studio/changes/:id', element: page(<StudioChangePage />) },
+            { path: '/studio/changes/:id/form/:versionId', element: page(<FormDesignerPage />) },
+            { path: '/studio/changes/:id/approval/:versionId', element: page(<WorkflowDesignerPage />) },
+            { path: '/studio/changes/:id/service/:versionId', element: page(<ServiceEditorPage />) },
+            { path: '/studio/roles', element: page(<StudioRolesPage />) },
+            { path: '/studio/audit', element: page(<StudioAuditPage />) },
+            { path: '*', element: <NotFound /> },
+          ],
         },
-        {
-          path: '/tasks/open',
-          element: <TaskListPage key="open" kind="open" />,
-        },
-        {
-          path: '/tasks/draft',
-          element: <TaskListPage key="draft" kind="draft" />,
-        },
-        {
-          path: '/tasks/completed',
-          element: <TaskListPage key="completed" kind="completed" />,
-        },
-        {
-          path: '/tasks/archived',
-          element: <TaskListPage key="archived" kind="archived" />,
-        },
-        { path: '/delegation', element: page(<DelegationPage />) },
-        { path: '/search', element: page(<SearchPage />) },
-        { path: '/studio', element: page(<StudioHome />) },
-        { path: '/studio/apps/:app', element: page(<StudioAppPage />) },
-        { path: '/studio/apps/:app/services/:code', element: page(<StudioServicePage />) },
-        { path: '/studio/changes/:id', element: page(<StudioChangePage />) },
-        { path: '/studio/changes/:id/form/:versionId', element: page(<FormDesignerPage />) },
-        { path: '/studio/changes/:id/approval/:versionId', element: page(<WorkflowDesignerPage />) },
-        { path: '/studio/changes/:id/service/:versionId', element: page(<ServiceEditorPage />) },
-        { path: '/studio/roles', element: page(<StudioRolesPage />) },
-        { path: '/studio/audit', element: page(<StudioAuditPage />) },
-        { path: '*', element: <NotFound /> },
       ],
     },
   ]);

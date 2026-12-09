@@ -234,7 +234,8 @@
     "network": "The portal cannot reach the server. Check your connection and try again.",
     "forbidden": "You are not allowed to do this.",
     "conflict": "This was changed by someone else. Reload and try again.",
-    "notFoundPage": "This page does not exist."
+    "notFoundPage": "This page does not exist.",
+    "screenFailed": "This screen could not be shown"
   },
   "time": {
     "relative": "{{value}}"

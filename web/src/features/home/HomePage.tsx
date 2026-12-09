@@ -1,4 +1,4 @@
-import { Anchor, Card, Group, SimpleGrid, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
+import { Anchor, Card, Group, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
 import { IconArrowNarrowRight, IconInbox, IconSearch } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useDeferredValue, useMemo, useState } from 'react';
@@ -132,20 +132,22 @@ export function HomePage() {
                     <Title order={3} size="h4" id={`module-${m.code}`} mb="sm" className={classes.module}>
                       {m.name}
                     </Title>
-                    <Stack gap="lg">
+                    <div className={classes.categories}>
                       {m.categories.map((c) => (
-                        <div key={c.name} role="group" aria-label={c.name}>
-                          <Text size="xs" fw={600} c="brand.7" tt="uppercase" lts={0.5} mb={8}>
+                        <Card key={c.name} className={classes.category} padding={0} component="section" aria-label={c.name}>
+                          <Text size="xs" fw={600} c="brand.7" tt="uppercase" lts={0.5} className={classes.categoryName}>
                             {c.name}
                           </Text>
-                          <SimpleGrid cols={{ base: 1, xs: 2, lg: 3 }} spacing="md">
+                          <ul className={classes.serviceList}>
                             {c.services.map((s) => (
-                              <ServiceCard key={s.code} s={s} />
+                              <li key={s.code}>
+                                <ServiceLink s={s} />
+                              </li>
                             ))}
-                          </SimpleGrid>
-                        </div>
+                          </ul>
+                        </Card>
                       ))}
-                    </Stack>
+                    </div>
                   </section>
                 ))}
               </Stack>
@@ -193,22 +195,21 @@ export function HomePage() {
   );
 }
 
-function ServiceCard({ s }: { s: CatalogItem }) {
-  const { t } = useTranslation();
+/** One service: name and what it is for; the whole row starts the request. */
+function ServiceLink({ s }: { s: CatalogItem }) {
   return (
-    <Card component={Link} to={`/services/${encodeURIComponent(s.code)}`} className={classes.service} padding="lg">
-      <Text fw={600} size="lg" mb={4}>
-        {s.name}
-      </Text>
-      <Text size="sm" c="var(--app-text-muted)" lineClamp={2} mb="md">
-        <bdi>{s.description}</bdi>
-      </Text>
-      <Group gap={6} mt="auto" c="brand.7" className={classes.cta}>
-        <Text size="sm" fw={500}>
-          {t('service.start')}
+    <UnstyledButton component={Link} to={`/services/${encodeURIComponent(s.code)}`} className={classes.service}>
+      <span className={classes.serviceText}>
+        <Text fw={600} component="span" display="block">
+          {s.name}
         </Text>
-        <IconArrowNarrowRight size={16} className={classes.arrow} aria-hidden />
-      </Group>
-    </Card>
+        {s.description && (
+          <Text size="sm" c="var(--app-text-muted)" lineClamp={2} component="span" display="block">
+            <bdi>{s.description}</bdi>
+          </Text>
+        )}
+      </span>
+      <IconArrowNarrowRight size={18} className={classes.arrow} aria-hidden />
+    </UnstyledButton>
   );
 }

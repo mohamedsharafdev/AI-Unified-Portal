@@ -66,9 +66,10 @@ function useDesignerCatalog() {
 }
 
 /** Stage keys this form can set access for: from the flows in the same change and any already used. */
-function stageKeysOf(ctx: EditorContext, access: FormAccess | undefined): { key: string; name: string }[] {
+function stageKeysOf(ctx: EditorContext, access: FormAccess | undefined, lng: string): { key: string; name: string }[] {
   const out = new Map<string, string>();
-  for (const it of ctx.change.items) if (it.kind === 'approval') for (const s of (it.content.spec?.stages ?? []) as StageSpec[]) out.set(s.key, s.name);
+  for (const it of ctx.change.items)
+    if (it.kind === 'approval') for (const s of (it.content.spec?.stages ?? []) as StageSpec[]) out.set(s.key, (lng === 'ar' && s.nameAr) || s.name);
   for (const k of Object.keys(access?.stages ?? {})) if (!out.has(k)) out.set(k, k);
   return [...out].map(([key, name]) => ({ key, name }));
 }
@@ -79,7 +80,7 @@ function stageKeysOf(ctx: EditorContext, access: FormAccess | undefined): { key:
  * approval stage, and a live preview as the requester or as an approver.
  */
 function FormDesigner({ ctx }: { ctx: EditorContext }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const initial = ctx.item.content.schema as unknown as RawForm;
   const [name, setName] = useState(ctx.item.content.name);
   const [form, setForm] = useState<RawForm>(() => structuredClone(initial ?? { fields: [] }));
@@ -97,8 +98,8 @@ function FormDesigner({ ctx }: { ctx: EditorContext }) {
   const idx = form.fields.findIndex((f) => f.key === selected);
   const field = idx >= 0 ? form.fields[idx]! : null;
   const stages = [
-    ...stageKeysOf(ctx, form.access),
-    ...extraStages.filter((k) => !stageKeysOf(ctx, form.access).some((s) => s.key === k)).map((key) => ({ key, name: key })),
+    ...stageKeysOf(ctx, form.access, i18n.language),
+    ...extraStages.filter((k) => !stageKeysOf(ctx, form.access, i18n.language).some((s) => s.key === k)).map((key) => ({ key, name: key })),
   ];
 
   const setField = (patch: Partial<RawField>) => {

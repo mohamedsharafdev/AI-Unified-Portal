@@ -111,11 +111,11 @@ async function flow(code, name, spec) {
   return v.versionId;
 }
 
-async function service({ code, name, nameAr, category, description, fields, approval }) {
+async function service({ code, name, nameAr, category, description, fields, approval, ...meta }) {
   const f = await as(adminA, () => catalog.createFormVersion({ code: `${code}-form`, name, schema: { fields } }));
   await as(adminB, () => catalog.publishFormVersion(f.versionId));
   const s = await as(adminA, () =>
-    catalog.createServiceVersion({ code, sysClassName: 'workflow_case', name, nameAr, category, description, formVersionId: f.versionId, approvalDefinitionVersionId: approval }),
+    catalog.createServiceVersion({ code, sysClassName: 'workflow_case', name, nameAr, category, description, ...meta, formVersionId: f.versionId, approvalDefinitionVersionId: approval }),
   );
   await as(adminB, () => catalog.publishServiceVersion(s.versionId));
   await as(adminA, () => catalog.setAudience(code, [{ kind: 'everyone' }]));
@@ -123,17 +123,17 @@ async function service({ code, name, nameAr, category, description, fields, appr
 
 const itFlow = await flow('it-equipment', 'IT equipment approval', {
   stages: [
-    { key: 'it_review', name: 'IT review', approvers: [{ type: 'group', groupId: groups['entra-it-approvers'] }], slaMinutes: 960 },
-    { key: 'finance', name: 'Finance approval', condition: 'estimatedCost > 5000', approvers: [{ type: 'group', groupId: groups['entra-finance'] }], slaMinutes: 960 },
+    { key: 'it_review', name: 'IT review', nameAr: 'مراجعة تقنية المعلومات', approvers: [{ type: 'group', groupId: groups['entra-it-approvers'] }], slaMinutes: 960 },
+    { key: 'finance', name: 'Finance approval', nameAr: 'اعتماد المالية', condition: 'estimatedCost > 5000', approvers: [{ type: 'group', groupId: groups['entra-finance'] }], slaMinutes: 960 },
   ],
 });
 const leaveFlow = await flow('leave', 'Leave approval', {
-  stages: [{ key: 'manager', name: 'Line manager', approvers: [{ type: 'manager_of_requester' }], slaMinutes: 480 }],
+  stages: [{ key: 'manager', name: 'Line manager', nameAr: 'المدير المباشر', approvers: [{ type: 'manager_of_requester' }], slaMinutes: 480 }],
 });
 const accessFlow = await flow('system-access', 'System access approval', {
   stages: [
-    { key: 'manager', name: 'Line manager', approvers: [{ type: 'manager_of_requester' }] },
-    { key: 'it_desk', name: 'IT service desk', approvers: [{ type: 'group', groupId: groups['entra-it-desk'] }] },
+    { key: 'manager', name: 'Line manager', nameAr: 'المدير المباشر', approvers: [{ type: 'manager_of_requester' }] },
+    { key: 'it_desk', name: 'IT service desk', nameAr: 'مكتب خدمة تقنية المعلومات', approvers: [{ type: 'group', groupId: groups['entra-it-desk'] }] },
   ],
 });
 
@@ -142,7 +142,10 @@ await service({
   name: 'IT equipment request',
   nameAr: 'طلب أجهزة تقنية',
   category: 'IT',
+  categoryAr: 'تقنية المعلومات',
   description: 'Laptops, monitors, headsets and other equipment for your work.',
+  descriptionAr: 'أجهزة حاسوب محمول وشاشات وسماعات ومعدات أخرى لعملك.',
+  keywords: { en: ['laptop', 'computer', 'monitor', 'headset', 'hardware'], ar: ['لابتوب', 'حاسوب', 'كمبيوتر', 'شاشة', 'سماعة', 'جهاز'] },
   approval: itFlow,
   fields: [
     {
@@ -166,7 +169,10 @@ await service({
   name: 'Leave request',
   nameAr: 'طلب إجازة',
   category: 'HR',
+  categoryAr: 'الموارد البشرية',
   description: 'Annual, sick or unpaid leave, approved by your line manager.',
+  descriptionAr: 'إجازة سنوية أو مرضية أو بدون راتب، يعتمدها مديرك المباشر.',
+  keywords: { en: ['vacation', 'holiday', 'time off', 'sick leave'], ar: ['إجازة', 'اجازة', 'عطلة', 'إجازة مرضية', 'إجازة سنوية'] },
   approval: leaveFlow,
   fields: [
     {
@@ -189,7 +195,10 @@ await service({
   name: 'Access to a system',
   nameAr: 'صلاحية دخول إلى نظام',
   category: 'IT',
+  categoryAr: 'تقنية المعلومات',
   description: 'Ask for access to a business system, approved by your manager and the IT service desk.',
+  descriptionAr: 'اطلب صلاحية دخول إلى نظام عمل، يعتمدها مديرك ومكتب خدمة تقنية المعلومات.',
+  keywords: { en: ['access', 'permission', 'account', 'login', 'system'], ar: ['صلاحية', 'صلاحيات', 'حساب', 'دخول', 'نظام'] },
   approval: accessFlow,
   fields: [
     {

@@ -33,7 +33,7 @@ async function decide(page: Page, decision: RegExp, comment?: string) {
 test('Job change request: stage fields, return and resubmit, fulfilment, closure', async ({ browser }, info) => {
   test.skip(info.project.name === 'phone', 'the phone layout is checked by the Arabic run below');
   const layla = await signIn(browser, 'layla', 'en');
-  await layla.getByRole('link', { name: /Job change request/ }).click();
+  await layla.getByRole('link', { name: /^Job change request/ }).click();
   await expect(layla.getByRole('heading', { level: 1, name: 'Job change request' })).toBeVisible();
   // Auto-filled from the sign-in (SSO) profile, read-only; approver-only fields are not on the form.
   await expect(layla.getByLabel('Employee ID')).toHaveValue('E-1001');
@@ -51,6 +51,8 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   await layla.getByRole('button', { name: 'Add a file' }).click();
   await (await chooser).setFiles({ name: 'appraisal.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 appraisal') });
   await expect(layla.getByRole('button', { name: 'appraisal.pdf' })).toBeVisible({ timeout: 20_000 });
+  // The virus scan runs in the worker; the request can be sent once it is clean.
+  await expect(layla.getByText(/Checking for viruses|جارٍ الفحص/)).toHaveCount(0, { timeout: 30_000 });
   await shot(layla, '02-draft-with-file');
   await layla.getByRole('button', { name: 'Submit' }).click();
   await layla.waitForURL(/\/requests\//);
@@ -150,7 +152,7 @@ test('Arabic on a phone: fish quotation with a file, branch manager, procurement
   test.skip(info.project.name !== 'phone', 'phone layout');
   const vp = { viewport: { width: 412, height: 915 }, isMobile: true };
   const layla = await signIn(browser, 'layla', 'ar', vp);
-  await layla.getByRole('link', { name: /عرض سعر أسماك/ }).click();
+  await layla.getByRole('link', { name: /^عرض سعر أسماك/ }).click();
   await expect(layla.getByLabel('الفرع')).toHaveValue('Jeddah');
   await layla.getByRole('textbox', { name: 'المورد', exact: true }).fill('صيد البحر الأحمر');
   await pick(layla, /^النوع/, 'هامور');
@@ -167,6 +169,8 @@ test('Arabic on a phone: fish quotation with a file, branch manager, procurement
   await layla.getByRole('button', { name: 'إضافة ملف' }).click();
   await (await chooser).setFiles({ name: 'quote.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 quote') });
   await expect(layla.getByRole('button', { name: 'quote.pdf' })).toBeVisible({ timeout: 20_000 });
+  // The virus scan runs in the worker; the request can be sent once it is clean.
+  await expect(layla.getByText(/Checking for viruses|جارٍ الفحص/)).toHaveCount(0, { timeout: 30_000 });
   await layla.getByRole('button', { name: 'إرسال الطلب' }).click();
   await layla.waitForURL(/\/requests\//);
   const number = (await layla

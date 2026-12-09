@@ -54,7 +54,7 @@ export function AppPage() {
   const newService = async () => {
     setBusy(true);
     try {
-      const c = await start(t('studio.app.newServiceTitle'));
+      const c = await start(t('studio.app.newService'));
       navigate(`/studio/changes/${c.id}?add=service`);
     } catch (e) {
       notify(errorMessage(e, t), 'red');

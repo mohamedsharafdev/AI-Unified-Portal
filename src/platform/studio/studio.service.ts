@@ -408,7 +408,7 @@ export class StudioService {
             const view = viewForm(form.fields, form.access, data, { kind: 'approver', stageKey: s.key, roles: [] });
             return {
               ...s,
-              approverNames: await this.userNames(s.approvers),
+              approverNames: await this.userNames(s.approvers).then((n) => s.approvers.map((id) => n[id] ?? id)),
               editable: view.filter((f) => f.editable).map((f) => f.key),
               required: view.filter((f) => f.required).map((f) => f.key),
               hidden: view.filter((f) => !f.visible).map((f) => f.key),

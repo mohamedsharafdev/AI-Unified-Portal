@@ -341,7 +341,7 @@ function StageNode({ data }: NodeProps<Node<StageData>>) {
           </Badge>
         )}
         {s.slaMinutes && (
-          <Badge size="xs" color="blue" variant="light" leftSection={<IconClock size={10} />}>
+          <Badge size="xs" color="blue" variant="light" tt="none" leftSection={<IconClock size={10} />}>
             {t('studio.flow.hours', { count: Math.round((s.slaMinutes / 60) * 10) / 10 })}
           </Badge>
         )}
