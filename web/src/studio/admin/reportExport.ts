@@ -156,7 +156,14 @@ export async function exportReport(report: ReportData, list: RequestList | null,
   else await toWord(report, list, o, cols, fields, fileBase);
 }
 
-async function toExcel(report: ReportData, list: RequestList | null, o: ExportOptions, cols: ExportColumn[], fields: Map<string, ReportFormField>, fileBase: string) {
+async function toExcel(
+  report: ReportData,
+  list: RequestList | null,
+  o: ExportOptions,
+  cols: ExportColumn[],
+  fields: Map<string, ReportFormField>,
+  fileBase: string,
+) {
   const { default: ExcelJS } = await import('exceljs');
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Masar';
@@ -206,18 +213,31 @@ async function toExcel(report: ReportData, list: RequestList | null, o: ExportOp
   download(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${fileBase}.xlsx`);
 }
 
-async function toWord(report: ReportData, list: RequestList | null, o: ExportOptions, cols: ExportColumn[], fields: Map<string, ReportFormField>, fileBase: string) {
+async function toWord(
+  report: ReportData,
+  list: RequestList | null,
+  o: ExportOptions,
+  cols: ExportColumn[],
+  fields: Map<string, ReportFormField>,
+  fileBase: string,
+) {
   const d = await import('docx');
   const rtl = o.lang === 'ar';
   const font = rtl ? 'Arial' : 'Calibri';
   const run = (t: string | number, opts: { bold?: boolean; color?: string; size?: number } = {}) =>
     new d.TextRun({ text: String(t), bold: opts.bold, color: opts.color, size: opts.size ?? 18, font, rightToLeft: rtl });
-  const para = (t: string | number, opts: { bold?: boolean; color?: string; size?: number; align?: (typeof d.AlignmentType)[keyof typeof d.AlignmentType] } = {}) =>
-    new d.Paragraph({ children: [run(t, opts)], bidirectional: rtl, alignment: opts.align });
+  const para = (
+    t: string | number,
+    opts: { bold?: boolean; color?: string; size?: number; align?: (typeof d.AlignmentType)[keyof typeof d.AlignmentType] } = {},
+  ) => new d.Paragraph({ children: [run(t, opts)], bidirectional: rtl, alignment: opts.align });
   const cell = (t: string | number, headCell = false, shade?: string) =>
     new d.TableCell({
       children: [para(t, { bold: headCell, color: headCell ? 'FFFFFF' : '122040', size: 17 })],
-      shading: headCell ? { fill: NAVY, type: d.ShadingType.CLEAR, color: 'auto' } : shade ? { fill: shade, type: d.ShadingType.CLEAR, color: 'auto' } : undefined,
+      shading: headCell
+        ? { fill: NAVY, type: d.ShadingType.CLEAR, color: 'auto' }
+        : shade
+          ? { fill: shade, type: d.ShadingType.CLEAR, color: 'auto' }
+          : undefined,
       margins: { top: 60, bottom: 60, left: 90, right: 90 },
     });
   const table = (header: string[], rows: (string | number)[][], boldLast = false) =>
@@ -231,7 +251,9 @@ async function toWord(report: ReportData, list: RequestList | null, o: ExportOpt
             new d.TableRow({
               children: r.map((v) => {
                 const c = cell(v, false, i % 2 ? GREY : undefined);
-                return boldLast && i === rows.length - 1 ? new d.TableCell({ children: [para(v, { bold: true, size: 17 })], margins: { top: 60, bottom: 60, left: 90, right: 90 } }) : c;
+                return boldLast && i === rows.length - 1
+                  ? new d.TableCell({ children: [para(v, { bold: true, size: 17 })], margins: { top: 60, bottom: 60, left: 90, right: 90 } })
+                  : c;
               }),
             }),
         ),
@@ -255,7 +277,10 @@ async function toWord(report: ReportData, list: RequestList | null, o: ExportOpt
             children: cards.map(
               (c) =>
                 new d.TableCell({
-                  children: [para(text(c.label, o.lang), { color: '56627A', size: 16 }), para(summaryCell(total[c.key], c.unit), { bold: true, size: 30, color: BLUE })],
+                  children: [
+                    para(text(c.label, o.lang), { color: '56627A', size: 16 }),
+                    para(summaryCell(total[c.key], c.unit), { bold: true, size: 30, color: BLUE }),
+                  ],
                   margins: { top: 100, bottom: 100, left: 120, right: 120 },
                   borders: {
                     top: { style: d.BorderStyle.SINGLE, size: 4, color: 'E4E9F2' },
@@ -285,7 +310,12 @@ async function toWord(report: ReportData, list: RequestList | null, o: ExportOpt
   if (o.sections.list && list) {
     children.push(new d.Paragraph({ children: [] }));
     children.push(para(o.words.list, { bold: true, size: 24, color: NAVY }));
-    children.push(table(cols.map((c) => c.label), list.rows.map((r) => cols.map((c) => cellValue(r, c, fields, o)))));
+    children.push(
+      table(
+        cols.map((c) => c.label),
+        list.rows.map((r) => cols.map((c) => cellValue(r, c, fields, o))),
+      ),
+    );
   }
   children.push(new d.Paragraph({ children: [] }));
   children.push(para(o.words.generated, { color: '8A93A6', size: 15 }));
@@ -295,7 +325,12 @@ async function toWord(report: ReportData, list: RequestList | null, o: ExportOpt
     title: o.title,
     sections: [
       {
-        properties: { page: { size: { orientation: wide ? d.PageOrientation.LANDSCAPE : d.PageOrientation.PORTRAIT }, margin: { top: 900, bottom: 900, left: 900, right: 900 } } },
+        properties: {
+          page: {
+            size: { orientation: wide ? d.PageOrientation.LANDSCAPE : d.PageOrientation.PORTRAIT },
+            margin: { top: 900, bottom: 900, left: 900, right: 900 },
+          },
+        },
         children,
       },
     ],

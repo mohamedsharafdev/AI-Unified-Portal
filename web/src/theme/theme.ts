@@ -27,7 +27,10 @@ const gold: MantineColorsTuple = ['#fdf6d6', '#fbeeb0', '#f7e083', '#f2d052', '#
 /** The frame (navigation, welcome card): the brand's darkest shade, deepened towards black. */
 function frameOf(darkest: string): string {
   const n = parseInt(darkest.slice(1), 16);
-  const f = (v: number) => Math.round(v * 0.62).toString(16).padStart(2, '0');
+  const f = (v: number) =>
+    Math.round(v * 0.62)
+      .toString(16)
+      .padStart(2, '0');
   return `#${f(n >> 16)}${f((n >> 8) & 255)}${f(n & 255)}`;
 }
 
@@ -35,7 +38,22 @@ export const theme = createTheme({
   primaryColor: 'brand',
   primaryShade: { light: 6, dark: 4 },
   // Five colours only (navy, blue, gold, red, greys): Mantine's other hues map onto them, so no screen can drift.
-  colors: { brand, sand, gold, green: brand, teal: brand, blue: brand, cyan: brand, indigo: brand, violet: brand, grape: brand, yellow: gold, orange: gold, lime: gold, dark: ['#e6ecf7', '#c3cde0', '#9fb0cf', '#7a8db3', '#2f4570', '#24365a', '#1b2e52', '#12213d', '#0d1a34', '#0a1630'] },
+  colors: {
+    brand,
+    sand,
+    gold,
+    green: brand,
+    teal: brand,
+    blue: brand,
+    cyan: brand,
+    indigo: brand,
+    violet: brand,
+    grape: brand,
+    yellow: gold,
+    orange: gold,
+    lime: gold,
+    dark: ['#e6ecf7', '#c3cde0', '#9fb0cf', '#7a8db3', '#2f4570', '#24365a', '#1b2e52', '#12213d', '#0d1a34', '#0a1630'],
+  },
   white: '#ffffff',
   black: sand[9],
   fontFamily: "'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif",

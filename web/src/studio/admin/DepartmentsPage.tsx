@@ -28,7 +28,7 @@ export function DepartmentsPage() {
   return (
     <>
       <PageHeader
-        back={{ to: "/studio", label: t('studio.title') }}
+        back={{ to: '/studio', label: t('studio.title') }}
         title={t('studio.departments.title')}
         subtitle={t('studio.departments.subtitle')}
         actions={

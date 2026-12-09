@@ -30,7 +30,7 @@ export function GroupsPage() {
   return (
     <>
       <PageHeader
-        back={{ to: "/studio", label: t('studio.title') }}
+        back={{ to: '/studio', label: t('studio.title') }}
         title={t('studio.groups.title')}
         subtitle={t('studio.groups.subtitle')}
         actions={
@@ -158,7 +158,7 @@ export function GroupPage() {
       ) : (
         <>
           <PageHeader
-            back={{ to: "/studio/groups", label: t('studio.groups.title') }}
+            back={{ to: '/studio/groups', label: t('studio.groups.title') }}
             title={g.name}
             subtitle={g.fromDirectory ? t('studio.groups.fromDirectoryHint') : t('studio.groups.portalHint')}
             actions={

@@ -45,7 +45,7 @@ export function PeoplePage() {
   return (
     <>
       <PageHeader
-        back={{ to: "/studio", label: t('studio.title') }}
+        back={{ to: '/studio', label: t('studio.title') }}
         title={t('studio.people.title')}
         subtitle={t('studio.people.subtitle')}
         actions={

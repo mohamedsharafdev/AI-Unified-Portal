@@ -21,7 +21,12 @@ export function ServicePage() {
     <QueryState isLoading={q.isLoading} error={q.error} retry={() => void q.refetch()} notFound={t('service.notFound')}>
       {q.data && (
         <>
-          <PageHeader back={{ to: '/services', label: t('nav.services') }} eyebrow={q.data.category} title={q.data.name} subtitle={<bdi>{q.data.description}</bdi>} />
+          <PageHeader
+            back={{ to: '/services', label: t('nav.services') }}
+            eyebrow={q.data.category}
+            title={q.data.name}
+            subtitle={<bdi>{q.data.description}</bdi>}
+          />
           <RequestForm key={q.data.serviceVersionId} target={{ kind: 'new', serviceCode: code }} form={q.data.form} initial={prefilled(q.data)} />
         </>
       )}

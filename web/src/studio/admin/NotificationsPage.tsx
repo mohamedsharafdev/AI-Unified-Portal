@@ -101,7 +101,7 @@ export function NotificationsPage() {
   return (
     <>
       <PageHeader
-        back={{ to: "/studio", label: t('studio.title') }}
+        back={{ to: '/studio', label: t('studio.title') }}
         title={t('studio.notifications.title')}
         subtitle={t('studio.notifications.subtitle')}
         actions={
@@ -342,7 +342,7 @@ function Editor({ initial, catalog }: { initial: Template; catalog: Catalog }) {
   return (
     <>
       <PageHeader
-        back={{ to: "/studio/notifications", label: t('studio.notifications.title') }}
+        back={{ to: '/studio/notifications', label: t('studio.notifications.title') }}
         title={tpl.id ? tpl.name || t('studio.notifications.untitled') : t('studio.notifications.new')}
         actions={<Switch label={t('studio.notifications.on')} checked={tpl.active} onChange={(e) => set({ active: e.currentTarget.checked })} />}
       />

@@ -4,7 +4,7 @@ import { currentDbContext, currentTx } from '../shared/database/request-context'
 import { emitEvent, isPgError } from '../shared/database/sql';
 import { conflict, forbidden, invalid, notFound } from '../shared/errors/domain-error';
 import { compileCached } from '../shared/expression/expression';
-import { type ApprovalSnapshot, type ApprovalSpec, type ApproverRule, type SnapshotStage, type SpecIssue, validateSpec } from './approval-spec';
+import { type ApprovalSnapshot, type ApprovalSpec, type ApproverRule, type SnapshotStage, routeFor, type SpecIssue, validateSpec } from './approval-spec';
 
 export interface DefinitionVersionView {
   id: string;
@@ -22,7 +22,7 @@ export interface DefinitionVersionView {
 }
 
 export interface DryRunResult {
-  stages: { key: string; name: string; nameAr?: string; applies: boolean; approvers: string[]; slaMinutes: number | null; conditionError?: string }[];
+  stages: { key: string; name: string; nameAr?: string; applies: boolean; approvers: string[]; slaMinutes: number | null; conditionError?: string; route?: number | null }[];
   problems: string[];
 }
 
@@ -267,7 +267,10 @@ export class ApprovalService {
     const { tenantId } = this.ctx();
     const issues: SpecIssue[] = [];
     for (const [i, s] of spec.stages.entries()) {
-      const rules = [...s.approvers.map((a, j) => [`stages.${i}.approvers.${j}`, a] as const), ...(s.escalation?.approvers ?? []).map((a, j) => [`stages.${i}.escalation.approvers.${j}`, a] as const)];
+      const rules = [
+        ...s.approvers.map((a, j) => [`stages.${i}.approvers.${j}`, a] as const),
+        ...(s.routes ?? []).flatMap((r, k) => r.approvers.map((a, j) => [`stages.${i}.routes.${k}.approvers.${j}`, a] as const)),
+        ...(s.escalation?.approvers ?? []).map((a, j) => [`stages.${i}.escalation.approvers.${j}`, a] as const)];
       for (const [path, r] of rules) {
         if (r.type === 'user') {
           const u = await tx.query(`SELECT 1 FROM app.app_user WHERE tenant_id = $1 AND id = $2 AND active AND NOT is_system`, [tenantId, r.userId]);
@@ -312,8 +315,18 @@ export class ApprovalService {
           conditionError = (e as Error).message;
         }
       }
-      const approvers = applies ? await this.resolveApprovers(tx, tenantId, s.approvers, requesterId, managerId, evalContext) : [];
-      stages.push({ key: s.key, name: s.name, ...(s.nameAr ? { nameAr: s.nameAr } : {}), applies, approvers, slaMinutes: s.slaMinutes ?? null, ...(conditionError ? { conditionError } : {}) });
+      const routed = routeFor(s, evalContext);
+      const approvers = applies ? await this.resolveApprovers(tx, tenantId, routed.approvers, requesterId, managerId, evalContext) : [];
+      stages.push({
+        key: s.key,
+        name: s.name,
+        ...(s.nameAr ? { nameAr: s.nameAr } : {}),
+        applies,
+        approvers,
+        slaMinutes: s.slaMinutes ?? null,
+        ...(conditionError ? { conditionError } : {}),
+        ...(s.routes?.length && applies ? { route: routed.route } : {}),
+      });
     }
     const applied = stages.filter((s) => s.applies);
     const problems: string[] = [];
@@ -368,7 +381,7 @@ export class ApprovalService {
       }
       const resolve = (rules: ApproverRule[]) =>
         this.resolveApprovers(tx, tenantId, rules, input.requesterId, requester.rows[0]!.manager_id, evalContext);
-      const approvers = await resolve(s.approvers);
+      const approvers = await resolve(routeFor(s, evalContext).approvers);
       if (approvers.length === 0) {
         throw invalid('approval_no_approvers', `Stage '${s.key}' has no eligible approvers (the requester cannot approve their own request)`);
       }

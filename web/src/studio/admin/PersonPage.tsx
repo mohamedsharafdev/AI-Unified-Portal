@@ -29,7 +29,7 @@ export function PersonPage() {
       {p && (
         <>
           <PageHeader
-            back={{ to: "/studio/people", label: t('studio.people.title') }}
+            back={{ to: '/studio/people', label: t('studio.people.title') }}
             title={
               <Group gap="sm" component="span">
                 <bdi>{p.displayName}</bdi>

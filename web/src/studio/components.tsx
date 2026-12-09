@@ -136,7 +136,17 @@ export function ExpressionInput({
 const RULE_TYPES = ['manager_of_requester', 'department_head', 'user', 'group', 'role'] as const;
 
 /** Who approves: line manager, department head, a person, a group, or holders of a role. */
-export function ApproverRulesEditor({ value, onChange, label }: { value: ApproverRule[]; onChange: (v: ApproverRule[]) => void; label: string }) {
+export function ApproverRulesEditor({
+  value,
+  onChange,
+  label,
+  required,
+}: {
+  value: ApproverRule[];
+  onChange: (v: ApproverRule[]) => void;
+  label: string;
+  required?: boolean;
+}) {
   const { t } = useTranslation();
   const set = (i: number, r: ApproverRule) => onChange(value.map((x, j) => (j === i ? r : x)));
   const blank = (type: ApproverRule['type']): ApproverRule =>
@@ -180,7 +190,7 @@ export function ApproverRulesEditor({ value, onChange, label }: { value: Approve
             size="lg"
             onClick={() => onChange(value.filter((_, j) => j !== i))}
             aria-label={t('studio.common.remove')}
-            disabled={value.length === 1 && label === t('studio.flow.approvers')}
+            disabled={value.length === 1 && (required || label === t('studio.flow.approvers'))}
           >
             <IconTrash size={18} />
           </ActionIcon>

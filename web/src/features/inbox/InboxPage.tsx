@@ -1,4 +1,21 @@
-import { ActionIcon, Avatar, Badge, Button, Card, Checkbox, Group, Popover, Table, Tabs, Text, Textarea, TextInput, Tooltip, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import {
+  ActionIcon,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  Group,
+  Popover,
+  Table,
+  Tabs,
+  Text,
+  Textarea,
+  TextInput,
+  Tooltip,
+  UnstyledButton,
+  VisuallyHidden,
+} from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconArrowBackUp, IconCheck, IconChecklist, IconClipboardText, IconSearch, IconSend, IconX } from '@tabler/icons-react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -391,7 +408,13 @@ export function InboxPage() {
               {tab === 'waiting' ? (
                 <Group gap={6} wrap="wrap" role="group" aria-label={t('inbox.filterLabel')}>
                   {[['all', counts.all] as const, ...types].map(([k, n]) => (
-                    <UnstyledButton key={k} className={classes.typeChip} data-on={filter === k || undefined} aria-pressed={filter === k} onClick={() => setParam('show', k === 'all' ? null : k)}>
+                    <UnstyledButton
+                      key={k}
+                      className={classes.typeChip}
+                      data-on={filter === k || undefined}
+                      aria-pressed={filter === k}
+                      onClick={() => setParam('show', k === 'all' ? null : k)}
+                    >
                       {k !== 'all' && <span className={classes.typeDot} data-type={k} aria-hidden />}
                       {k === 'all' ? t('inbox.type.all') : t(`inbox.type.${k}`, { defaultValue: t('inbox.type.other') })}
                       <span className={classes.typeCount}>{n}</span>
@@ -456,7 +479,8 @@ export function InboxPage() {
                 {tab === 'waiting' && wide && (
                   <Text size="xs" c="dimmed" className={classes.keys}>
                     <kbd>J</kbd>
-                    <kbd>K</kbd> {t('inbox.keys.move')} · <kbd>A</kbd> {t('inbox.keys.approve')} · <kbd>R</kbd> {t('inbox.keys.reject')} · <kbd>Enter</kbd> {t('inbox.keys.open')}
+                    <kbd>K</kbd> {t('inbox.keys.move')} · <kbd>A</kbd> {t('inbox.keys.approve')} · <kbd>R</kbd> {t('inbox.keys.reject')} · <kbd>Enter</kbd>{' '}
+                    {t('inbox.keys.open')}
                   </Text>
                 )}
                 {more && (
@@ -561,17 +585,35 @@ function InboxTable({
                 </Table.Tr>
               );
             return (
-              <Table.Tr key={i.key} className={classes.tr} data-selected={openId === i.taskId || undefined} data-checked={quick.selected.has(i.key) || undefined} onClick={go}>
+              <Table.Tr
+                key={i.key}
+                className={classes.tr}
+                data-selected={openId === i.taskId || undefined}
+                data-checked={quick.selected.has(i.key) || undefined}
+                onClick={go}
+              >
                 {tab === 'waiting' && (
                   <Table.Td onClick={(e) => e.stopPropagation()}>
                     {i.kind === 'approval' && (
-                      <Checkbox size="xs" checked={quick.selected.has(i.key)} onChange={() => quick.toggle(i.key)} aria-label={t('inbox.bulk.selectOne', { number: i.number })} />
+                      <Checkbox
+                        size="xs"
+                        checked={quick.selected.has(i.key)}
+                        onChange={() => quick.toggle(i.key)}
+                        aria-label={t('inbox.bulk.selectOne', { number: i.number })}
+                      />
                     )}
                   </Table.Td>
                 )}
                 <Table.Td className={classes.numberCell}>
                   <TypeBadge item={i} />
-                  <Link to={`/requests/${i.taskId}`} data-row data-key={i.key} className={classes.numberLink} aria-current={openId === i.taskId || undefined} onClick={go}>
+                  <Link
+                    to={`/requests/${i.taskId}`}
+                    data-row
+                    data-key={i.key}
+                    className={classes.numberLink}
+                    aria-current={openId === i.taskId || undefined}
+                    onClick={go}
+                  >
                     {i.number}
                   </Link>
                 </Table.Td>
@@ -768,13 +810,27 @@ function QuickActions({ item, quick }: { item: Item; quick: QuickProps }) {
   return (
     <Group gap={6} justify="flex-end" wrap="nowrap">
       <Tooltip label={t('inbox.quick.approve')}>
-        <ActionIcon variant="default" radius="xl" size={32} className={classes.qYes} aria-label={t('inbox.quick.approveOne', { number: item.number })} onClick={() => quick.decide([item], 'approve')}>
+        <ActionIcon
+          variant="default"
+          radius="xl"
+          size={32}
+          className={classes.qYes}
+          aria-label={t('inbox.quick.approveOne', { number: item.number })}
+          onClick={() => quick.decide([item], 'approve')}
+        >
           <IconCheck size={16} stroke={2.4} />
         </ActionIcon>
       </Tooltip>
       <Popover opened={open} onChange={(o) => quick.setRejectKey(o ? item.key : null)} position="bottom-end" width={300} shadow="md" withArrow trapFocus>
         <Popover.Target>
-          <ActionIcon variant="default" radius="xl" size={32} className={classes.qNo} aria-label={t('inbox.quick.rejectOne', { number: item.number })} onClick={() => quick.setRejectKey(open ? null : item.key)}>
+          <ActionIcon
+            variant="default"
+            radius="xl"
+            size={32}
+            className={classes.qNo}
+            aria-label={t('inbox.quick.rejectOne', { number: item.number })}
+            onClick={() => quick.setRejectKey(open ? null : item.key)}
+          >
             <IconX size={15} stroke={2.4} />
           </ActionIcon>
         </Popover.Target>
@@ -782,7 +838,15 @@ function QuickActions({ item, quick }: { item: Item; quick: QuickProps }) {
           <Text fw={600} size="sm" mb={6}>
             {t('inbox.quick.rejectTitle', { number: item.number })}
           </Text>
-          <Textarea size="sm" minRows={2} autoFocus value={reason} onChange={(e) => setReason(e.currentTarget.value)} placeholder={t('inbox.quick.reason')} aria-label={t('inbox.quick.reason')} />
+          <Textarea
+            size="sm"
+            minRows={2}
+            autoFocus
+            value={reason}
+            onChange={(e) => setReason(e.currentTarget.value)}
+            placeholder={t('inbox.quick.reason')}
+            aria-label={t('inbox.quick.reason')}
+          />
           <Group justify="flex-end" gap={8} mt="sm">
             <Button size="xs" variant="default" onClick={() => quick.setRejectKey(null)}>
               {t('app.cancel')}
@@ -817,7 +881,15 @@ function BulkReject({ disabled, onConfirm }: { disabled: boolean; onConfirm: (re
         </Button>
       </Popover.Target>
       <Popover.Dropdown>
-        <Textarea size="sm" minRows={2} autoFocus value={reason} onChange={(e) => setReason(e.currentTarget.value)} placeholder={t('inbox.quick.reason')} aria-label={t('inbox.quick.reason')} />
+        <Textarea
+          size="sm"
+          minRows={2}
+          autoFocus
+          value={reason}
+          onChange={(e) => setReason(e.currentTarget.value)}
+          placeholder={t('inbox.quick.reason')}
+          aria-label={t('inbox.quick.reason')}
+        />
         <Group justify="flex-end" mt="sm">
           <Button
             size="xs"

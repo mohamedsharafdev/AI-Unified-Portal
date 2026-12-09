@@ -71,7 +71,7 @@ export function SettingsPage() {
   const q = useQuery({ queryKey: KEY, queryFn: () => api.get<Settings>('/studio/settings'), enabled: admin });
   return (
     <>
-      <PageHeader back={{ to: "/studio", label: t('studio.title') }} title={t('studio.settings.title')} subtitle={t('studio.settings.subtitle')} />
+      <PageHeader back={{ to: '/studio', label: t('studio.title') }} title={t('studio.settings.title')} subtitle={t('studio.settings.subtitle')} />
       {!loading && !admin ? (
         <Card className={classes.panel}>
           <EmptyState title={t('studio.settings.adminOnly')} />
@@ -132,14 +132,7 @@ function NameAndLogo({ s }: { s: Settings }) {
     <Section id="set-name" title={t('studio.settings.nameTitle')} hint={t('studio.settings.nameHint')}>
       <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
         <TextInput label={t('studio.settings.nameEn')} placeholder={t('app.name')} value={en} onChange={(e) => setEn(e.currentTarget.value)} maxLength={80} />
-        <TextInput
-          label={t('studio.settings.nameAr')}
-          placeholder="مسار"
-          value={ar}
-          onChange={(e) => setAr(e.currentTarget.value)}
-          maxLength={80}
-          dir="rtl"
-        />
+        <TextInput label={t('studio.settings.nameAr')} placeholder="مسار" value={ar} onChange={(e) => setAr(e.currentTarget.value)} maxLength={80} dir="rtl" />
       </SimpleGrid>
       <Group justify="flex-end">
         <Button

@@ -88,11 +88,26 @@ export type ApproverRule =
   | { type: 'group'; groupId: string }
   | { type: 'role'; role: string };
 
+export type RouteOp = 'in' | 'not_in' | 'eq' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains';
+export interface RouteMatch {
+  field: string;
+  op: RouteOp;
+  values: (string | number)[];
+}
+/** A routing rule: when `when` holds, `approvers` take the stage; the first match wins. */
+export interface RouteSpec {
+  when: string;
+  match?: RouteMatch;
+  approvers: ApproverRule[];
+}
+
 export interface StageSpec {
   key: string;
   name: string;
   nameAr?: string;
+  /** With routes: the "Otherwise" approvers. */
   approvers: ApproverRule[];
+  routes?: RouteSpec[];
   rule?: 'any' | 'all';
   condition?: string;
   slaMinutes?: number;
@@ -201,6 +216,8 @@ export interface TestRunResult {
     approverNames: string[];
     slaMinutes: number | null;
     conditionError?: string;
+    /** With routing rules: the rule that chose the approvers (index), or null for "Otherwise". */
+    route?: number | null;
     editable: string[];
     required: string[];
     hidden: string[];

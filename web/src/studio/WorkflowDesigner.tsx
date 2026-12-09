@@ -17,7 +17,7 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import { IconArrowDown, IconArrowUp, IconClock, IconFilter, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowsSplit, IconArrowUp, IconClock, IconFilter, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Background, Controls, type Edge, Handle, MarkerType, type Node, type NodeProps, Position, ReactFlow } from '@xyflow/react';
 import { useMemo, useState } from 'react';
@@ -27,7 +27,9 @@ import { useUserNames } from '../components/useUserNames';
 import type { ApproverRule, FormVersion, StageSpec, WorkflowSpec } from './api';
 import { ApproverRulesEditor, ExpressionInput, useGroups } from './components';
 import { EditorShell, type EditorContext, SaveBar, useGuidedEditor, useSaveDraft } from './EditorShell';
-import type { RawForm } from './formModel';
+import type { RawField, RawForm } from './formModel';
+import { RoutingRules, routableFields } from './RoutingRules';
+import routing from './RoutingRules.module.css';
 import classes from './Studio.module.css';
 
 export function WorkflowDesignerPage() {
@@ -39,8 +41,8 @@ export function WorkflowDesignerPage() {
   );
 }
 
-/** Field keys conditions may use: the forms in this change, or the form of a service in it that uses this flow. */
-function useConditionFields(ctx: EditorContext): string[] | null {
+/** Fields conditions and routing rules may use: the forms in this change, or the form of a service in it that uses this flow. */
+function useConditionFields(ctx: EditorContext): RawField[] | null {
   const { api } = useSession();
   const forms = ctx.change.items.filter((i) => i.kind === 'form');
   const svc = ctx.change.items.find((i) => i.kind === 'service' && i.content.approvalDefinitionVersionId === ctx.item.versionId);
@@ -48,7 +50,7 @@ function useConditionFields(ctx: EditorContext): string[] | null {
   const q = useQuery({ queryKey: ['studio', 'form', linked], queryFn: () => api.get<FormVersion>(`/studio/forms/${linked}`), enabled: !!linked });
   const own = svc?.content.formVersionId ? forms.find((f) => f.versionId === svc.content.formVersionId) : forms.length === 1 ? forms[0] : undefined;
   const schema = (own?.content.schema ?? q.data?.schema) as RawForm | undefined;
-  return schema ? schema.fields.map((f) => f.key) : null;
+  return schema ? schema.fields : null;
 }
 
 const blankStage = (n: number): StageSpec => ({ key: `stage_${n}`, name: `Stage ${n}`, nameAr: `المرحلة ${n}`, approvers: [{ type: 'manager_of_requester' }] });
@@ -174,10 +176,15 @@ function StageEditor({
 }: {
   stage: StageSpec;
   onChange: (p: Partial<StageSpec>) => void;
-  fields: string[] | null;
+  fields: RawField[] | null;
   readOnly: boolean;
 }) {
   const { t } = useTranslation();
+  const keys = fields ? fields.map((f) => f.key) : null;
+  // Rules set aside when switching back to "the same for every request", restored if switched again.
+  const [parked, setParked] = useState<StageSpec['routes']>(undefined);
+  const routed = stage.routes !== undefined;
+  const canRoute = !!fields && routableFields(fields).length > 0;
   const comments = stage.commentRequired ?? { approve: false, reject: true, return: true };
   const hours = stage.slaMinutes ? stage.slaMinutes / 60 : '';
   return (
@@ -209,7 +216,37 @@ function StageEditor({
           dir="ltr"
           classNames={{ input: classes.mono }}
         />
-        <ApproverRulesEditor label={t('studio.flow.approvers')} value={stage.approvers} onChange={(approvers: ApproverRule[]) => onChange({ approvers })} />
+        <Stack gap="xs" component="fieldset" className={classes.fieldset}>
+          <Text component="legend" fw={500} size="sm" mb={6}>
+            {t('studio.route.who')}
+          </Text>
+          <SegmentedControl
+            className={routing.mode}
+            value={routed ? 'routes' : 'same'}
+            onChange={(v) => {
+              if (v === 'routes') onChange({ routes: parked ?? [] });
+              else {
+                setParked(stage.routes);
+                onChange({ routes: undefined });
+              }
+            }}
+            data={[
+              { value: 'same', label: t('studio.route.same') },
+              { value: 'routes', label: t('studio.route.byAnswers'), disabled: !canRoute && !routed },
+            ]}
+            disabled={readOnly}
+          />
+          {!canRoute && !routed && (
+            <Text size="xs" c="dimmed">
+              {t('studio.route.needsForm')}
+            </Text>
+          )}
+          {routed && fields ? (
+            <RoutingRules routes={stage.routes!} otherwise={stage.approvers} fields={fields} onChange={onChange} />
+          ) : (
+            <ApproverRulesEditor label={t('studio.flow.approvers')} value={stage.approvers} onChange={(approvers: ApproverRule[]) => onChange({ approvers })} />
+          )}
+        </Stack>
         <div>
           <Text size="sm" fw={500} mb={4} id="rule-label">
             {t('studio.flow.decisionRule')}
@@ -230,7 +267,7 @@ function StageEditor({
           description={t('studio.flow.conditionHelp')}
           value={stage.condition ?? ''}
           onChange={(v) => onChange({ condition: v || undefined })}
-          fields={fields}
+          fields={keys}
         />
         <NumberInput
           label={t('studio.flow.sla')}
@@ -335,6 +372,11 @@ function StageNode({ data }: NodeProps<Node<StageData>>) {
         {data.summary}
       </Text>
       <Group gap={6} mt={4}>
+        {!!s.routes?.length && (
+          <Badge size="xs" variant="light" tt="none" leftSection={<IconArrowsSplit size={10} />}>
+            {t('studio.route.badge', { count: s.routes.length })}
+          </Badge>
+        )}
         {s.condition && (
           <Badge size="xs" color="yellow" variant="light" leftSection={<IconFilter size={10} />}>
             {t('studio.flow.conditional')}
@@ -367,7 +409,9 @@ const STEP = 130;
 function FlowCanvas({ stages, selected, onSelect }: { stages: StageSpec[]; selected: number; onSelect: (i: number) => void }) {
   const { t, i18n } = useTranslation();
   const ruleText = useRuleText();
-  const nameOf = useUserNames(stages.flatMap((s) => s.approvers.flatMap((r) => (r.type === 'user' ? [r.userId] : []))));
+  const nameOf = useUserNames(
+    stages.flatMap((s) => [...s.approvers, ...(s.routes ?? []).flatMap((r) => r.approvers)].flatMap((r) => (r.type === 'user' ? [r.userId] : []))),
+  );
   const { nodes, edges } = useMemo(() => {
     const nodes: Node[] = [
       { id: 'start', type: 'terminal', position: { x: 60, y: 0 }, data: { label: t('studio.flow.start'), start: true }, draggable: false, selectable: false },
@@ -375,7 +419,15 @@ function FlowCanvas({ stages, selected, onSelect }: { stages: StageSpec[]; selec
         id: `s${i}`,
         type: 'stage',
         position: { x: 0, y: 70 + i * STEP },
-        data: { stage: s, index: i, summary: ruleText(s.approvers, nameOf), selected: i === selected, onSelect },
+        data: {
+          stage: s,
+          index: i,
+          summary: s.routes?.length
+            ? t('studio.route.summary', { count: s.routes.length, otherwise: ruleText(s.approvers, nameOf) })
+            : ruleText(s.approvers, nameOf),
+          selected: i === selected,
+          onSelect,
+        },
         draggable: false,
       })),
       {

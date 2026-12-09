@@ -1,7 +1,22 @@
 import { closestCenter, DndContext, type DragEndEvent, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ActionIcon, Box, Button, Checkbox, Drawer, Group, Kbd, ScrollArea, SegmentedControl, Stack, Table, Text, TextInput, UnstyledButton } from '@mantine/core';
+import {
+  ActionIcon,
+  Box,
+  Button,
+  Checkbox,
+  Drawer,
+  Group,
+  Kbd,
+  ScrollArea,
+  SegmentedControl,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  UnstyledButton,
+} from '@mantine/core';
 import { IconDeviceFloppy, IconDownload, IconGripVertical, IconPencil, IconTrash } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
@@ -26,7 +41,21 @@ const layoutsKey = (userId: string, app: string) => `masar.report-layouts.${user
  * under what heading, in which language and calendar. Layouts can be saved and reused.
  * The file is built in the browser from the same data as the screen.
  */
-export function ReportExport({ opened, onClose, app, appName, days, report }: { opened: boolean; onClose: () => void; app: string; appName: string; days: string; report: ReportData }) {
+export function ReportExport({
+  opened,
+  onClose,
+  app,
+  appName,
+  days,
+  report,
+}: {
+  opened: boolean;
+  onClose: () => void;
+  app: string;
+  appName: string;
+  days: string;
+  report: ReportData;
+}) {
   const { t, i18n } = useTranslation();
   const { api, me } = useSession();
   const list = useQuery({
@@ -48,19 +77,39 @@ export function ReportExport({ opened, onClose, app, appName, days, report }: { 
 
   // Columns: the common ones on, then every form field (off until chosen). Headings follow the file's language.
   const fresh = useMemo<ExportColumn[]>(() => {
-    const common: ExportColumn[] = COMMON_COLUMNS.map((k) => ({ key: k, kind: 'common', label: t(`studio.export.col.${k}`, { lng }), on: k !== 'stage' && k !== 'hoursToClose' }));
-    const form: ExportColumn[] = (list.data?.fields ?? []).map((f) => ({ key: f.key, kind: 'form', label: (lng === 'ar' && f.label.ar) || f.label.en, on: false }));
+    const common: ExportColumn[] = COMMON_COLUMNS.map((k) => ({
+      key: k,
+      kind: 'common',
+      label: t(`studio.export.col.${k}`, { lng }),
+      on: k !== 'stage' && k !== 'hoursToClose',
+    }));
+    const form: ExportColumn[] = (list.data?.fields ?? []).map((f) => ({
+      key: f.key,
+      kind: 'form',
+      label: (lng === 'ar' && f.label.ar) || f.label.en,
+      on: false,
+    }));
     return [...common, ...form];
   }, [list.data, lng, t]);
   // The user's arrangement once they change anything; until then the defaults (which follow the language).
   const freshLabel = useMemo(() => new Map(fresh.map((c) => [c.key, c.label])), [fresh]);
   const columns = (custom ?? fresh).map((c) => (c.renamed ? c : { ...c, label: freshLabel.get(c.key) ?? c.label }));
-  const setColumns = (next: ExportColumn[] | ((cs: ExportColumn[]) => ExportColumn[])) => setCustom((prev) => (typeof next === 'function' ? next(prev ?? fresh) : next));
+  const setColumns = (next: ExportColumn[] | ((cs: ExportColumn[]) => ExportColumn[])) =>
+    setCustom((prev) => (typeof next === 'function' ? next(prev ?? fresh) : next));
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
   const onDragEnd = (e: DragEndEvent) => {
     if (!e.over || e.active.id === e.over.id) return;
-    setColumns((cs) => arrayMove(cs, cs.findIndex((c) => c.key === e.active.id), cs.findIndex((c) => c.key === e.over!.id)));
+    setColumns((cs) =>
+      arrayMove(
+        cs,
+        cs.findIndex((c) => c.key === e.active.id),
+        cs.findIndex((c) => c.key === e.over!.id),
+      ),
+    );
   };
   const patch = (key: string, p: Partial<ExportColumn>) => setColumns((cs) => cs.map((c) => (c.key === key ? { ...c, ...p } : c)));
 
@@ -95,7 +144,9 @@ export function ReportExport({ opened, onClose, app, appName, days, report }: { 
     yes: t('form.yes', { lng }),
     no: t('form.no', { lng }),
     generated: t('studio.export.generated', { lng, at: new Date().toLocaleString(lng === 'ar' ? 'ar-AE-u-nu-latn' : 'en-GB') }),
-    state: Object.fromEntries(['awaiting_approval', 'returned', 'fulfilment', 'closed', 'cancelled', 'approved', 'rejected'].map((s) => [s, t(`studio.export.state.${s}`, { lng })])),
+    state: Object.fromEntries(
+      ['awaiting_approval', 'returned', 'fulfilment', 'closed', 'cancelled', 'approved', 'rejected'].map((s) => [s, t(`studio.export.state.${s}`, { lng })]),
+    ),
   };
   const options: ExportOptions = {
     format,
@@ -152,7 +203,14 @@ export function ReportExport({ opened, onClose, app, appName, days, report }: { 
             <Text className={classes.label}>{t('studio.export.fileType')}</Text>
             <div className={classes.formats} role="radiogroup" aria-label={t('studio.export.fileType')}>
               {(['xlsx', 'docx'] as const).map((f) => (
-                <UnstyledButton key={f} role="radio" aria-checked={format === f} className={classes.format} data-on={format === f || undefined} onClick={() => setFormat(f)}>
+                <UnstyledButton
+                  key={f}
+                  role="radio"
+                  aria-checked={format === f}
+                  className={classes.format}
+                  data-on={format === f || undefined}
+                  onClick={() => setFormat(f)}
+                >
                   <span className={classes.fileIcon} data-f={f}>
                     {f.toUpperCase()}
                   </span>
@@ -180,7 +238,13 @@ export function ReportExport({ opened, onClose, app, appName, days, report }: { 
                   <UnstyledButton onClick={() => applyLayout(l)} className={classes.layoutName}>
                     {l.name}
                   </UnstyledButton>
-                  <ActionIcon size="sm" variant="transparent" color="inherit" aria-label={t('studio.export.deleteLayout', { name: l.name })} onClick={() => saveLayouts(layouts.filter((x) => x.name !== l.name))}>
+                  <ActionIcon
+                    size="sm"
+                    variant="transparent"
+                    color="inherit"
+                    aria-label={t('studio.export.deleteLayout', { name: l.name })}
+                    onClick={() => saveLayouts(layouts.filter((x) => x.name !== l.name))}
+                  >
                     <IconTrash size={13} />
                   </ActionIcon>
                 </Group>
@@ -192,7 +256,14 @@ export function ReportExport({ opened, onClose, app, appName, days, report }: { 
               )}
             </Group>
             <Group gap={8} mt="sm" wrap="nowrap">
-              <TextInput size="sm" style={{ flex: 1 }} value={layoutName} onChange={(e) => setLayoutName(e.currentTarget.value)} placeholder={t('studio.export.layoutName')} aria-label={t('studio.export.layoutName')} />
+              <TextInput
+                size="sm"
+                style={{ flex: 1 }}
+                value={layoutName}
+                onChange={(e) => setLayoutName(e.currentTarget.value)}
+                placeholder={t('studio.export.layoutName')}
+                aria-label={t('studio.export.layoutName')}
+              />
               <Button size="sm" variant="light" leftSection={<IconDeviceFloppy size={16} />} disabled={!layoutName.trim()} onClick={saveLayout}>
                 {t('studio.export.saveLayout')}
               </Button>
@@ -202,8 +273,16 @@ export function ReportExport({ opened, onClose, app, appName, days, report }: { 
           <section>
             <Text className={classes.label}>{t('studio.export.sections')}</Text>
             <Stack gap={8}>
-              <Checkbox label={t('studio.export.sectionSummary')} checked={sections.summary} onChange={(e) => setSections({ ...sections, summary: e.currentTarget.checked })} />
-              <Checkbox label={t('studio.export.sectionList', { n: rows.length })} checked={sections.list} onChange={(e) => setSections({ ...sections, list: e.currentTarget.checked })} />
+              <Checkbox
+                label={t('studio.export.sectionSummary')}
+                checked={sections.summary}
+                onChange={(e) => setSections({ ...sections, summary: e.currentTarget.checked })}
+              />
+              <Checkbox
+                label={t('studio.export.sectionList', { n: rows.length })}
+                checked={sections.list}
+                onChange={(e) => setSections({ ...sections, list: e.currentTarget.checked })}
+              />
             </Stack>
           </section>
 
@@ -225,7 +304,14 @@ export function ReportExport({ opened, onClose, app, appName, days, report }: { 
                     ))}
                     {formCols.length > 0 && <div className={classes.group}>{t('studio.export.formFields')}</div>}
                     {formCols.map((c) => (
-                      <ColumnRow key={c.key} c={c} editing={editing === c.key} setEditing={setEditing} patch={patch} hint={fieldMap.get(c.key)?.services.join(', ')} />
+                      <ColumnRow
+                        key={c.key}
+                        c={c}
+                        editing={editing === c.key}
+                        setEditing={setEditing}
+                        patch={patch}
+                        hint={fieldMap.get(c.key)?.services.join(', ')}
+                      />
                     ))}
                   </SortableContext>
                 </DndContext>
@@ -240,7 +326,15 @@ export function ReportExport({ opened, onClose, app, appName, days, report }: { 
             <Text className={classes.label}>{t('studio.export.options')}</Text>
             <Group justify="space-between" mb={8}>
               <Text size="sm">{t('studio.export.language')}</Text>
-              <SegmentedControl size="xs" value={lang} onChange={(v) => setLang(v as 'en' | 'ar')} data={[{ value: 'en', label: 'English' }, { value: 'ar', label: 'العربية' }]} />
+              <SegmentedControl
+                size="xs"
+                value={lang}
+                onChange={(v) => setLang(v as 'en' | 'ar')}
+                data={[
+                  { value: 'en', label: 'English' },
+                  { value: 'ar', label: 'العربية' },
+                ]}
+              />
             </Group>
             <Group justify="space-between">
               <Text size="sm">{t('studio.export.dates')}</Text>
@@ -294,7 +388,13 @@ export function ReportExport({ opened, onClose, app, appName, days, report }: { 
           <Button variant="default" onClick={onClose}>
             {t('app.cancel')}
           </Button>
-          <Button leftSection={<IconDownload size={17} />} rightSection={<Kbd size="xs">Enter</Kbd>} onClick={() => void run()} loading={busy || list.isLoading} disabled={nothing}>
+          <Button
+            leftSection={<IconDownload size={17} />}
+            rightSection={<Kbd size="xs">Enter</Kbd>}
+            onClick={() => void run()}
+            loading={busy || list.isLoading}
+            disabled={nothing}
+          >
             {t(`studio.export.download.${format}`)}
           </Button>
         </Group>
@@ -303,12 +403,38 @@ export function ReportExport({ opened, onClose, app, appName, days, report }: { 
   );
 }
 
-function ColumnRow({ c, editing, setEditing, patch, hint }: { c: ExportColumn; editing: boolean; setEditing: (k: string | null) => void; patch: (k: string, p: Partial<ExportColumn>) => void; hint?: string }) {
+function ColumnRow({
+  c,
+  editing,
+  setEditing,
+  patch,
+  hint,
+}: {
+  c: ExportColumn;
+  editing: boolean;
+  setEditing: (k: string | null) => void;
+  patch: (k: string, p: Partial<ExportColumn>) => void;
+  hint?: string;
+}) {
   const { t } = useTranslation();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: c.key });
   return (
-    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={classes.col} data-off={!c.on || undefined} data-dragging={isDragging || undefined}>
-      <ActionIcon variant="transparent" color="gray" size="sm" className={classes.grip} aria-label={t('studio.export.move', { name: c.label })} {...attributes} {...listeners}>
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={classes.col}
+      data-off={!c.on || undefined}
+      data-dragging={isDragging || undefined}
+    >
+      <ActionIcon
+        variant="transparent"
+        color="gray"
+        size="sm"
+        className={classes.grip}
+        aria-label={t('studio.export.move', { name: c.label })}
+        {...attributes}
+        {...listeners}
+      >
         <IconGripVertical size={15} />
       </ActionIcon>
       <Checkbox size="xs" checked={c.on} onChange={(e) => patch(c.key, { on: e.currentTarget.checked })} aria-label={c.label} />
@@ -339,7 +465,13 @@ function ColumnRow({ c, editing, setEditing, patch, hint }: { c: ExportColumn; e
           {hint}
         </Text>
       )}
-      <ActionIcon variant="subtle" color="gray" size="sm" aria-label={t('studio.export.rename', { name: c.label })} onClick={() => setEditing(editing ? null : c.key)}>
+      <ActionIcon
+        variant="subtle"
+        color="gray"
+        size="sm"
+        aria-label={t('studio.export.rename', { name: c.label })}
+        onClick={() => setEditing(editing ? null : c.key)}
+      >
         <IconPencil size={14} />
       </ActionIcon>
     </div>

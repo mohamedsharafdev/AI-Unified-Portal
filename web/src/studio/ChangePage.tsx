@@ -527,6 +527,11 @@ export function TestRunCard({ change }: { change: ChangeRequest }) {
                               </Text>
                             )
                           : '—'}
+                        {s.applies && s.route !== undefined && (
+                          <Text size="xs" c="dimmed">
+                            {s.route === null ? t('studio.route.viaOtherwise') : t('studio.route.via', { n: s.route + 1 })}
+                          </Text>
+                        )}
                       </Table.Td>
                       <Table.Td>{s.editable.map(labelOf).join(', ') || '—'}</Table.Td>
                     </Table.Tr>

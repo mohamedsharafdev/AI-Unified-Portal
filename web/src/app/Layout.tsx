@@ -88,7 +88,9 @@ export function Layout() {
     { to: '/services', label: t('nav.services'), match: ['/services/', '/drafts/'] },
   ];
   const isActive = (l: TopLink) =>
-    l.to === '/' ? location.pathname === '/' : location.pathname === l.to || location.pathname.startsWith(`${l.to}/`) || !!l.match?.some((m) => location.pathname.startsWith(m));
+    l.to === '/'
+      ? location.pathname === '/'
+      : location.pathname === l.to || location.pathname.startsWith(`${l.to}/`) || !!l.match?.some((m) => location.pathname.startsWith(m));
 
   // Ctrl+K (or Cmd+K) jumps to search from anywhere; on phones it opens the search page.
   useHotkeys([
@@ -281,7 +283,19 @@ export function Layout() {
                 </Group>
                 <Menu.Divider />
                 {lists.map((l) => (
-                  <Menu.Item key={l.to} component={Link} to={l.to} leftSection={l.icon} rightSection={l.n ? <Text size="xs" c="dimmed">{formatNumber(l.n, language)}</Text> : undefined}>
+                  <Menu.Item
+                    key={l.to}
+                    component={Link}
+                    to={l.to}
+                    leftSection={l.icon}
+                    rightSection={
+                      l.n ? (
+                        <Text size="xs" c="dimmed">
+                          {formatNumber(l.n, language)}
+                        </Text>
+                      ) : undefined
+                    }
+                  >
                     {l.label}
                   </Menu.Item>
                 ))}
@@ -306,7 +320,12 @@ export function Layout() {
         trapFocus={false}
         lockScroll={false}
       >
-        <Box component="nav" aria-label={t('nav.main')} className={classes.drawerNav} onClick={(e) => (e.target as HTMLElement).closest('a') && setMenuOpenOn(null)}>
+        <Box
+          component="nav"
+          aria-label={t('nav.main')}
+          className={classes.drawerNav}
+          onClick={(e) => (e.target as HTMLElement).closest('a') && setMenuOpenOn(null)}
+        >
           {links.map((l) => (
             <Link key={l.to} to={l.to} className={classes.drawerLink} data-active={isActive(l) || undefined}>
               {l.label}

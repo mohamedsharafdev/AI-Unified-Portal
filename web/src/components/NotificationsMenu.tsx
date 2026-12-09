@@ -40,17 +40,53 @@ export function NotificationsMenu() {
   const [seen, setSeen] = useState(() => localStorage.getItem(seenKey(me.id)) ?? '');
   const [now] = useState(() => Date.now());
 
-  const approvals = useQuery({ queryKey: ['tasks', 'inbox', 'bell'], queryFn: () => api.get<InboxItem[]>('/workflows/inbox', { limit: 20 }), refetchInterval: 60_000 });
-  const todo = useQuery({ queryKey: ['tasks', 'list', 'todo', 'bell'], queryFn: () => api.get<Page<TaskView>>('/tasks/todo', { limit: 10 }), refetchInterval: 60_000 });
-  const done = useQuery({ queryKey: ['tasks', 'list', 'completed', 'bell'], queryFn: () => api.get<Page<TaskView>>('/tasks/mine', { filter: 'completed', limit: 10 }), refetchInterval: 120_000 });
+  const approvals = useQuery({
+    queryKey: ['tasks', 'inbox', 'bell'],
+    queryFn: () => api.get<InboxItem[]>('/workflows/inbox', { limit: 20 }),
+    refetchInterval: 60_000,
+  });
+  const todo = useQuery({
+    queryKey: ['tasks', 'list', 'todo', 'bell'],
+    queryFn: () => api.get<Page<TaskView>>('/tasks/todo', { limit: 10 }),
+    refetchInterval: 60_000,
+  });
+  const done = useQuery({
+    queryKey: ['tasks', 'list', 'completed', 'bell'],
+    queryFn: () => api.get<Page<TaskView>>('/tasks/mine', { filter: 'completed', limit: 10 }),
+    refetchInterval: 120_000,
+  });
 
   const notes = useMemo<Note[]>(() => {
     const cutoff = new Date(now - 14 * DAY).toISOString();
-    const a: Note[] = (approvals.data ?? []).map((i) => ({ key: `a:${i.stepId}`, kind: 'decide', taskId: i.taskId, number: i.number ?? '', title: i.shortDescription, who: i.requestedBy, at: i.openedAt }));
-    const b: Note[] = (todo.data?.items ?? []).map((i) => ({ key: `t:${i.id}`, kind: 'assigned', taskId: i.id, number: i.number ?? '', title: i.shortDescription, who: i.openedBy, at: i.updatedAt }));
+    const a: Note[] = (approvals.data ?? []).map((i) => ({
+      key: `a:${i.stepId}`,
+      kind: 'decide',
+      taskId: i.taskId,
+      number: i.number ?? '',
+      title: i.shortDescription,
+      who: i.requestedBy,
+      at: i.openedAt,
+    }));
+    const b: Note[] = (todo.data?.items ?? []).map((i) => ({
+      key: `t:${i.id}`,
+      kind: 'assigned',
+      taskId: i.id,
+      number: i.number ?? '',
+      title: i.shortDescription,
+      who: i.openedBy,
+      at: i.updatedAt,
+    }));
     const c: Note[] = (done.data?.items ?? [])
       .filter((i) => (i.closedAt ?? i.updatedAt) > cutoff)
-      .map((i) => ({ key: `d:${i.id}`, kind: 'finished', taskId: i.id, number: i.number ?? '', title: i.shortDescription, who: null, at: i.closedAt ?? i.updatedAt }));
+      .map((i) => ({
+        key: `d:${i.id}`,
+        kind: 'finished',
+        taskId: i.id,
+        number: i.number ?? '',
+        title: i.shortDescription,
+        who: null,
+        at: i.closedAt ?? i.updatedAt,
+      }));
     return [...a, ...b, ...c].sort((x, y) => y.at.localeCompare(x.at));
   }, [approvals.data, todo.data, done.data, now]);
 
@@ -74,10 +110,27 @@ export function NotificationsMenu() {
   };
 
   const icon = (k: Kind) =>
-    k === 'decide' ? <IconHourglass size={17} stroke={1.8} /> : k === 'assigned' ? <IconClipboardList size={17} stroke={1.8} /> : <IconCircleCheck size={17} stroke={1.8} />;
+    k === 'decide' ? (
+      <IconHourglass size={17} stroke={1.8} />
+    ) : k === 'assigned' ? (
+      <IconClipboardList size={17} stroke={1.8} />
+    ) : (
+      <IconCircleCheck size={17} stroke={1.8} />
+    );
 
   return (
-    <Popover opened={opened} onChange={setOpened} position="bottom-end" width={400} shadow="lg" radius="md" withArrow arrowPosition="center" offset={10} trapFocus={false}>
+    <Popover
+      opened={opened}
+      onChange={setOpened}
+      position="bottom-end"
+      width={400}
+      shadow="lg"
+      radius="md"
+      withArrow
+      arrowPosition="center"
+      offset={10}
+      trapFocus={false}
+    >
       <Popover.Target>
         <Tooltip label={t('notifications.title')} disabled={opened}>
           <Indicator disabled={!unread} color="gold.4" size={9} offset={9} withBorder processing={false}>
