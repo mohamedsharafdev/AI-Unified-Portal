@@ -13,7 +13,7 @@ import { LinkList } from '../../components/LinkList';
 import { PageHeader } from '../../components/PageHeader';
 import { errorMessage, QueryState } from '../../components/QueryState';
 import classes from '../Studio.module.css';
-import { BackTo, usePeopleAdmin, useUnits } from './AdminShared';
+import { usePeopleAdmin, useUnits } from './AdminShared';
 import { type DirectoryCandidate, type DirectoryStatus, type Person, type ReviewDue, treeOrder, unitName } from './peopleApi';
 
 /** Everyone who can use the portal: department, manager and status, mostly from the directory. */
@@ -45,7 +45,7 @@ export function PeoplePage() {
   return (
     <>
       <PageHeader
-        eyebrow={<BackTo to="/studio" label={t('studio.title')} />}
+        back={{ to: "/studio", label: t('studio.title') }}
         title={t('studio.people.title')}
         subtitle={t('studio.people.subtitle')}
         actions={

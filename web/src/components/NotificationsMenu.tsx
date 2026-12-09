@@ -38,25 +38,26 @@ export function NotificationsMenu() {
   const [opened, setOpened] = useState(false);
   const [show, setShow] = useState<'all' | 'action'>('all');
   const [seen, setSeen] = useState(() => localStorage.getItem(seenKey(me.id)) ?? '');
+  const [now] = useState(() => Date.now());
 
   const approvals = useQuery({ queryKey: ['tasks', 'inbox', 'bell'], queryFn: () => api.get<InboxItem[]>('/workflows/inbox', { limit: 20 }), refetchInterval: 60_000 });
   const todo = useQuery({ queryKey: ['tasks', 'list', 'todo', 'bell'], queryFn: () => api.get<Page<TaskView>>('/tasks/todo', { limit: 10 }), refetchInterval: 60_000 });
   const done = useQuery({ queryKey: ['tasks', 'list', 'completed', 'bell'], queryFn: () => api.get<Page<TaskView>>('/tasks/mine', { filter: 'completed', limit: 10 }), refetchInterval: 120_000 });
 
   const notes = useMemo<Note[]>(() => {
-    const cutoff = new Date(Date.now() - 14 * DAY).toISOString();
+    const cutoff = new Date(now - 14 * DAY).toISOString();
     const a: Note[] = (approvals.data ?? []).map((i) => ({ key: `a:${i.stepId}`, kind: 'decide', taskId: i.taskId, number: i.number ?? '', title: i.shortDescription, who: i.requestedBy, at: i.openedAt }));
     const b: Note[] = (todo.data?.items ?? []).map((i) => ({ key: `t:${i.id}`, kind: 'assigned', taskId: i.id, number: i.number ?? '', title: i.shortDescription, who: i.openedBy, at: i.updatedAt }));
     const c: Note[] = (done.data?.items ?? [])
       .filter((i) => (i.closedAt ?? i.updatedAt) > cutoff)
       .map((i) => ({ key: `d:${i.id}`, kind: 'finished', taskId: i.id, number: i.number ?? '', title: i.shortDescription, who: null, at: i.closedAt ?? i.updatedAt }));
     return [...a, ...b, ...c].sort((x, y) => y.at.localeCompare(x.at));
-  }, [approvals.data, todo.data, done.data]);
+  }, [approvals.data, todo.data, done.data, now]);
 
   const nameOf = useUserNames(notes.map((n) => n.who));
   const unread = notes.filter((n) => n.at > seen).length;
   const shown = show === 'action' ? notes.filter((n) => n.kind !== 'finished') : notes;
-  const today = new Date().toDateString();
+  const today = new Date(now).toDateString();
   const groups: { label: string; items: Note[] }[] = [
     { label: t('notifications.today'), items: shown.filter((n) => new Date(n.at).toDateString() === today) },
     { label: t('notifications.earlier'), items: shown.filter((n) => new Date(n.at).toDateString() !== today) },
@@ -148,7 +149,7 @@ export function NotificationsMenu() {
                     </Text>
                   </span>
                   <Text size="xs" c="dimmed" className={classes.time}>
-                    {formatRelative(n.at, language)}
+                    {formatRelative(n.at, language, now)}
                   </Text>
                 </UnstyledButton>
               ))}

@@ -118,11 +118,7 @@ export function ServiceDesignPage() {
       {c && item && content && (
         <GuidedEditorContext value={guide}>
           <PageHeader
-            eyebrow={
-              <Anchor component={Link} to={item.publishedVersionNo ? servicePath : `/studio/apps/${c.appCode}`} size="sm">
-                {t(item.publishedVersionNo ? 'studio.guide.backToService' : 'studio.service.backToApp')}
-              </Anchor>
-            }
+            back={{ to: item.publishedVersionNo ? servicePath : `/studio/apps/${c.appCode}`, label: t(item.publishedVersionNo ? 'studio.guide.backToService' : 'studio.service.backToApp') }}
             title={<bdi>{name || t('studio.kind.service')}</bdi>}
             subtitle={
               <Group gap="xs" component="span">

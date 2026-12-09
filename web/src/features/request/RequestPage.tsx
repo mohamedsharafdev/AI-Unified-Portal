@@ -230,6 +230,7 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
   return (
     <AttachmentViewContext value={view}>
       <PageHeader
+        back={{ to: '/tasks/inbox', label: t('nav.inbox') }}
         eyebrow={
           <Group gap="sm" component="span">
             <Text span ff="monospace" fw={600} c="var(--mantine-color-text)">

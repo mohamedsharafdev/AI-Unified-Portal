@@ -72,7 +72,7 @@ export function TaskListPage({ kind }: { kind: ListKind }) {
 
   return (
     <>
-      <PageHeader title={t(`lists.${kind}.title`)} subtitle={i18n.exists(`lists.${kind}.hint`) ? t(`lists.${kind}.hint`) : undefined} />
+      <PageHeader back={{ to: '/tasks/inbox', label: t('nav.inbox') }} title={t(`lists.${kind}.title`)} subtitle={i18n.exists(`lists.${kind}.hint`) ? t(`lists.${kind}.hint`) : undefined} />
       <ListBody isLoading={q.isLoading} error={q.error} retry={() => void q.refetch()} empty={items.length === 0} emptyTitle={t(`lists.${kind}.empty`)}>
         <RecordList
           label={t(`lists.${kind}.title`)}

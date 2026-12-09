@@ -16,3 +16,17 @@
   padding: 0;
   min-width: 0;
 }
+
+/* The four choices: a raised segmented bar; the chosen one takes its meaning's colour. */
+.choice {
+  background: var(--app-canvas);
+  padding: 4px;
+
+  & label {
+    font-weight: 600;
+  }
+}
+
+.panel {
+  border-top: 3px solid var(--mantine-color-brand-6);
+}

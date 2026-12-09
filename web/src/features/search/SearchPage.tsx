@@ -45,7 +45,7 @@ export function SearchPage() {
 
   return (
     <>
-      <PageHeader title={q ? t('search.results', { q }) : t('search.title')} />
+      <PageHeader back={{ to: '/', label: t('nav.home') }} title={q ? t('search.results', { q }) : t('search.title')} />
       <form role="search" onSubmit={submit} className={classes.form}>
         <Group gap="sm" wrap="nowrap">
           <TextInput

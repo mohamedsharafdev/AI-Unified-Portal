@@ -12,7 +12,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { QueryState } from '../../components/QueryState';
 import type { StudioApp } from '../api';
 import classes from '../Studio.module.css';
-import { BackTo, Muted } from './AdminShared';
+import { Muted } from './AdminShared';
 
 interface Bilingual {
   en: string;
@@ -128,7 +128,7 @@ export function DashboardPage() {
   const problems = (d?.notifications.byStatus.failed ?? 0) + (d?.notifications.byStatus.dead ?? 0);
   return (
     <>
-      <PageHeader eyebrow={<BackTo to="/studio" label={t('studio.title')} />} title={t('studio.insights.title')} subtitle={t('studio.insights.subtitle')} />
+      <PageHeader back={{ to: "/studio", label: t('studio.title') }} title={t('studio.insights.title')} subtitle={t('studio.insights.subtitle')} />
       <QueryState isLoading={q.isLoading} error={q.error} retry={() => void q.refetch()}>
         {d && (
           <Stack gap="lg">
@@ -303,7 +303,7 @@ export function ReportPage() {
   return (
     <>
       <PageHeader
-        eyebrow={<BackTo to="/studio/dashboard" label={t('studio.insights.title')} />}
+        back={{ to: "/studio/dashboard", label: t('studio.insights.title') }}
         title={r ? `${appName} · ${text(r.title, lng)}` : appName}
         subtitle={t('studio.insights.reportSubtitle')}
       />

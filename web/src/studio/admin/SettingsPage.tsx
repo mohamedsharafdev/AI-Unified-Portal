@@ -29,7 +29,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { errorMessage, QueryState } from '../../components/QueryState';
 import { type Accent, ACCENTS } from '../../theme/accents';
 import classes from '../Studio.module.css';
-import { BackTo, Muted, usePeopleAdmin } from './AdminShared';
+import { Muted, usePeopleAdmin } from './AdminShared';
 
 type Day = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
 interface Settings {
@@ -71,7 +71,7 @@ export function SettingsPage() {
   const q = useQuery({ queryKey: KEY, queryFn: () => api.get<Settings>('/studio/settings'), enabled: admin });
   return (
     <>
-      <PageHeader eyebrow={<BackTo to="/studio" label={t('studio.title')} />} title={t('studio.settings.title')} subtitle={t('studio.settings.subtitle')} />
+      <PageHeader back={{ to: "/studio", label: t('studio.title') }} title={t('studio.settings.title')} subtitle={t('studio.settings.subtitle')} />
       {!loading && !admin ? (
         <Card className={classes.panel}>
           <EmptyState title={t('studio.settings.adminOnly')} />

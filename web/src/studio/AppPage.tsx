@@ -65,7 +65,7 @@ export function AppPage() {
   return (
     <>
       <PageHeader
-        eyebrow={t('studio.title')}
+        back={{ to: '/studio', label: t('studio.title') }}
         title={title}
         subtitle={a.data?.description}
         actions={

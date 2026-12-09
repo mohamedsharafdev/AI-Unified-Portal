@@ -80,7 +80,9 @@ export function InboxPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState<Map<string, Pending>>(new Map());
   const pendingRef = useRef(pending);
-  pendingRef.current = pending;
+  useEffect(() => {
+    pendingRef.current = pending;
+  }, [pending]);
   const [query, setQuery] = useState('');
   const wide = useMediaQuery('(min-width: 75em)', false, { getInitialValueInEffect: false });
   const listRef = useRef<HTMLDivElement>(null);
@@ -532,7 +534,7 @@ function InboxTable({
                 <Table.Th data-col="requester">{t('inbox.col.requester')}</Table.Th>
                 <Table.Th data-col="ask">{t('inbox.col.ask')}</Table.Th>
                 <Table.Th data-col="priority">{t('inbox.col.priority')}</Table.Th>
-                <Table.Th>{t('inbox.col.received')}</Table.Th>
+                <Table.Th data-col="age">{t('inbox.col.received')}</Table.Th>
                 <Table.Th ta="end">{t('inbox.col.quick')}</Table.Th>
               </>
             ) : (
@@ -608,7 +610,7 @@ function InboxTable({
                 <Table.Td data-col="priority">
                   <Priority p={i.priority} />
                 </Table.Td>
-                <Table.Td className={classes.ageCell}>
+                <Table.Td className={classes.ageCell} data-col="age">
                   <Text span size="sm" className={classes.age} data-long={long || undefined} title={formatDateTime(i.at, i18n.language)}>
                     {waited(ms, i18n.language)}
                   </Text>

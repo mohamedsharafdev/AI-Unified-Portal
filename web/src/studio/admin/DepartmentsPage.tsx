@@ -12,7 +12,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { errorMessage, QueryState } from '../../components/QueryState';
 import { UserPicker } from '../../features/service/UserPicker';
 import classes from '../Studio.module.css';
-import { BackTo, Muted, SourceBadge, usePeopleAdmin, useUnits } from './AdminShared';
+import { Muted, SourceBadge, usePeopleAdmin, useUnits } from './AdminShared';
 import { type OrgUnit, treeOrder, unitName } from './peopleApi';
 
 /** The organisation tree from the directory, with heads; any unit can be corrected or added by hand. */
@@ -28,7 +28,7 @@ export function DepartmentsPage() {
   return (
     <>
       <PageHeader
-        eyebrow={<BackTo to="/studio" label={t('studio.title')} />}
+        back={{ to: "/studio", label: t('studio.title') }}
         title={t('studio.departments.title')}
         subtitle={t('studio.departments.subtitle')}
         actions={

@@ -13,7 +13,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { errorMessage, QueryState } from '../../components/QueryState';
 import { UserPicker } from '../../features/service/UserPicker';
 import classes from '../Studio.module.css';
-import { BackTo, Muted, usePeopleAdmin } from './AdminShared';
+import { Muted, usePeopleAdmin } from './AdminShared';
 import type { GroupMember, PortalGroup, RunRoleGrant } from './peopleApi';
 
 function useGroups() {
@@ -30,7 +30,7 @@ export function GroupsPage() {
   return (
     <>
       <PageHeader
-        eyebrow={<BackTo to="/studio" label={t('studio.title')} />}
+        back={{ to: "/studio", label: t('studio.title') }}
         title={t('studio.groups.title')}
         subtitle={t('studio.groups.subtitle')}
         actions={
@@ -158,7 +158,7 @@ export function GroupPage() {
       ) : (
         <>
           <PageHeader
-            eyebrow={<BackTo to="/studio/groups" label={t('studio.groups.title')} />}
+            back={{ to: "/studio/groups", label: t('studio.groups.title') }}
             title={g.name}
             subtitle={g.fromDirectory ? t('studio.groups.fromDirectoryHint') : t('studio.groups.portalHint')}
             actions={

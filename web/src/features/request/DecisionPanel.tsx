@@ -1,3 +1,4 @@
+import { useMediaQuery } from '@mantine/hooks';
 import { Alert, Button, Card, Divider, Group, SegmentedControl, Stack, Text, Textarea, Title } from '@mantine/core';
 import { IconInfoCircle } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
@@ -100,6 +101,7 @@ export function DecisionPanel({
     { value: 'return', label: t('approval.return') },
     { value: 'reassign', label: t('approval.reassign') },
   ];
+  const narrow = useMediaQuery('(max-width: 30em)');
   const color = decision === 'reject' ? 'red' : decision === 'return' ? 'yellow' : 'brand';
 
   return (
@@ -141,7 +143,10 @@ export function DecisionPanel({
         )}
         <SegmentedControl
           fullWidth
-          orientation="vertical"
+          orientation={narrow ? 'vertical' : 'horizontal'}
+          size="md"
+          radius="md"
+          className={classes.choice}
           value={decision}
           onChange={(v) => {
             setDecision(v as Decision);

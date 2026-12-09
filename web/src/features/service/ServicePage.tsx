@@ -21,7 +21,7 @@ export function ServicePage() {
     <QueryState isLoading={q.isLoading} error={q.error} retry={() => void q.refetch()} notFound={t('service.notFound')}>
       {q.data && (
         <>
-          <PageHeader eyebrow={q.data.category} title={q.data.name} subtitle={<bdi>{q.data.description}</bdi>} />
+          <PageHeader back={{ to: '/services', label: t('nav.services') }} eyebrow={q.data.category} title={q.data.name} subtitle={<bdi>{q.data.description}</bdi>} />
           <RequestForm key={q.data.serviceVersionId} target={{ kind: 'new', serviceCode: code }} form={q.data.form} initial={prefilled(q.data)} />
         </>
       )}
@@ -44,7 +44,7 @@ export function DraftPage() {
       {d && d.state !== 'draft' && <Navigate to={`/requests/${d.id}`} replace />}
       {d && d.state === 'draft' && d.form && (
         <>
-          <PageHeader eyebrow={t('lists.unnumbered')} title={d.service?.name ?? d.shortDescription} />
+          <PageHeader back={{ to: '/tasks/draft', label: t('nav.draft') }} eyebrow={t('lists.unnumbered')} title={d.service?.name ?? d.shortDescription} />
           <RequestForm key={d.id} target={{ kind: 'draft', taskId: d.id }} form={d.form} initial={d.request?.formData ?? {}} companyId={d.companyId} />
         </>
       )}

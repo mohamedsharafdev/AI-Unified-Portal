@@ -13,7 +13,7 @@ import { errorMessage, QueryState } from '../../components/QueryState';
 import { UserPicker } from '../../features/service/UserPicker';
 import classes from '../Studio.module.css';
 import { ActivityPanel } from './InsightsPages';
-import { BackTo, Muted, SourceBadge, usePeopleAdmin, useUnits } from './AdminShared';
+import { Muted, SourceBadge, usePeopleAdmin, useUnits } from './AdminShared';
 import { type PersonDetail, treeOrder, unitName } from './peopleApi';
 
 /** One person: department and manager (from the directory or corrected here), access, reviews, and switching access off. */
@@ -29,7 +29,7 @@ export function PersonPage() {
       {p && (
         <>
           <PageHeader
-            eyebrow={<BackTo to="/studio/people" label={t('studio.people.title')} />}
+            back={{ to: "/studio/people", label: t('studio.people.title') }}
             title={
               <Group gap="sm" component="span">
                 <bdi>{p.displayName}</bdi>

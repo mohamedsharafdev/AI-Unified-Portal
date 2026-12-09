@@ -1,9 +1,9 @@
-import { Alert, Anchor, Button, Group, Text } from '@mantine/core';
+import { Alert, Button, Group, Text } from '@mantine/core';
 import { IconAlertTriangle, IconDeviceFloppy } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, type ReactNode, type RefObject, useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { notify } from '../app/notify';
 import { useSession } from '../app/session';
@@ -50,14 +50,8 @@ export function EditorShell({
       {c && item && (
         <>
           <PageHeader
-            eyebrow={
-              <Group gap="sm" component="span">
-                <Anchor component={Link} to={`/studio/changes/${c.id}`} size="sm">
-                  {t('studio.editor.backToChange', { ref: changeRef(c.id) })}
-                </Anchor>
-                <VersionBadge status={item.status} versionNo={item.versionNo} />
-              </Group>
-            }
+            back={{ to: `/studio/changes/${c.id}`, label: t('studio.editor.backToChange', { ref: changeRef(c.id) }) }}
+            eyebrow={<VersionBadge status={item.status} versionNo={item.versionNo} />}
             title={title(item)}
             subtitle={
               <Text span ff="monospace" size="sm">

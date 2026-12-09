@@ -1,4 +1,4 @@
-import { Alert, Anchor, Badge, Button, Card, Collapse, Group, Menu, Modal, Select, Stack, Table, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Alert, Badge, Button, Card, Collapse, Group, Menu, Modal, Select, Stack, Table, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
   IconAlertTriangle,
@@ -124,11 +124,9 @@ export function ChangePage() {
       {c && (
         <>
           <PageHeader
+            back={{ to: `/studio/apps/${c.appCode}?tab=changes`, label: (i18n.language === 'ar' && app.data?.nameAr) || app.data?.name || c.appCode }}
             eyebrow={
               <Group gap="sm" component="span">
-                <Anchor component={Link} to={`/studio/apps/${c.appCode}?tab=changes`} size="sm">
-                  {(i18n.language === 'ar' && app.data?.nameAr) || app.data?.name || c.appCode}
-                </Anchor>
                 <Text span ff="monospace" size="sm">
                   {changeRef(c.id)}
                 </Text>

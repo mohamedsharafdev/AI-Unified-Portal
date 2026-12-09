@@ -1,9 +1,9 @@
-import { Anchor, Button, Card, Group, Stack, Switch, Table, Text, Title } from '@mantine/core';
+import { Button, Card, Group, Stack, Switch, Table, Text, Title } from '@mantine/core';
 import { IconArrowBackUp, IconPencil } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { formatDateTime } from '../app/format';
 import { notify } from '../app/notify';
 import { useSession } from '../app/session';
@@ -107,11 +107,7 @@ export function ServiceAdminPage() {
       {d && latest && (
         <>
           <PageHeader
-            eyebrow={
-              <Anchor component={Link} to={`/studio/apps/${app}`} size="sm">
-                {t('studio.service.backToApp')}
-              </Anchor>
-            }
+            back={{ to: `/studio/apps/${app}`, label: t('studio.service.backToApp') }}
             title={(i18n.language === 'ar' && latest.nameAr) || latest.name}
             subtitle={<bdi>{latest.description}</bdi>}
             actions={
