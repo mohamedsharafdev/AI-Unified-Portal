@@ -21,6 +21,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:https';
+import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 
@@ -32,7 +33,7 @@ const { values: args } = parseArgs({
     key: { type: 'string' },
     audience: { type: 'string', default: 'api://unified-portal' },
     'client-id': { type: 'string', default: 'portal-local' },
-    groups: { type: 'string', default: 'e2e/support/directory-groups.json' },
+    groups: { type: 'string' },
     'directory-client-id': { type: 'string', default: 'portal-directory' },
     'directory-secret': { type: 'string', default: 'dev-directory-secret' },
   },
@@ -42,7 +43,8 @@ const issuer = `https://localhost:${args.port}`;
 const users = JSON.parse(readFileSync(args.users, 'utf8'));
 const { privateKey, publicKey } = await generateKeyPair('RS256');
 const jwk = { ...(await exportJWK(publicKey)), kid: 'test-1', alg: 'RS256', use: 'sig' };
-const groupNames = JSON.parse(readFileSync(args.groups, 'utf8'));
+// Directory groups (id -> name); by default next to the users file.
+const groupNames = JSON.parse(readFileSync(args.groups ?? path.join(path.dirname(args.users), 'directory-groups.json'), 'utf8'));
 const directoryTokens = new Set();
 const codes = new Map(); // code -> { user, clientId, redirectUri, challenge, nonce, scope, exp }
 const refreshTokens = new Map(); // token -> { user, clientId, scope }

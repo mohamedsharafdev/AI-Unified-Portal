@@ -1,5 +1,4 @@
-import { Badge, Button, Card, Group, Stack, Text, Title, UnstyledButton } from '@mantine/core';
-import { IconHistory, IconShieldLock } from '@tabler/icons-react';
+import { Badge, Card, Group, Stack, Text, Title, UnstyledButton } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -8,6 +7,7 @@ import { EmptyState } from '../components/EmptyState';
 import { PageHeader } from '../components/PageHeader';
 import { QueryState } from '../components/QueryState';
 import { can, type StudioApp, type StudioMe } from './api';
+import { AdminTiles } from './admin/AdminTiles';
 import classes from './Studio.module.css';
 
 export function useStudioMe() {
@@ -15,7 +15,7 @@ export function useStudioMe() {
   return useQuery({ queryKey: ['studio', 'me'], queryFn: () => api.get<StudioMe>('/studio/me'), staleTime: 60_000 });
 }
 
-/** The Studio's front page: the applications you may design, and governance (roles, audit). */
+/** The Studio's front page: the applications you may design, then administration (people, departments, groups, roles, audit). */
 export function StudioHome() {
   const { t, i18n } = useTranslation();
   const { api } = useSession();
@@ -32,18 +32,6 @@ export function StudioHome() {
         }
         title={t('studio.title')}
         subtitle={t('studio.subtitle')}
-        actions={
-          governance && (
-            <>
-              <Button component={Link} to="/studio/roles" variant="default" leftSection={<IconShieldLock size={18} />}>
-                {t('studio.roles.title')}
-              </Button>
-              <Button component={Link} to="/studio/audit" variant="default" leftSection={<IconHistory size={18} />}>
-                {t('studio.audit.title')}
-              </Button>
-            </>
-          )
-        }
       />
       <QueryState isLoading={apps.isLoading} error={apps.error} retry={() => void apps.refetch()}>
         {apps.data?.length === 0 ? (
@@ -74,6 +62,7 @@ export function StudioHome() {
           </div>
         )}
       </QueryState>
+      {governance && <AdminTiles admin={can(me.data, 'admin')} />}
     </>
   );
 }

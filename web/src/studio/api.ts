@@ -78,7 +78,9 @@ export interface FormVersion {
 export type ApproverRule =
   | { type: 'manager_of_requester' }
   | { type: 'department_head' }
-  | { type: 'user'; userId: string } | { type: 'group'; groupId: string } | { type: 'role'; role: string };
+  | { type: 'user'; userId: string }
+  | { type: 'group'; groupId: string }
+  | { type: 'role'; role: string };
 
 export interface StageSpec {
   key: string;

@@ -53,6 +53,11 @@ const WorkflowDesignerPage = studio(() => import('../studio/WorkflowDesigner'), 
 const ServiceEditorPage = studio(() => import('../studio/ServiceEditor'), 'ServiceEditorPage');
 const StudioRolesPage = studio(() => import('../studio/GovernancePages'), 'RolesPage');
 const StudioAuditPage = studio(() => import('../studio/GovernancePages'), 'AuditPage');
+const PeoplePage = studio(() => import('../studio/admin/PeoplePage'), 'PeoplePage');
+const PersonPage = studio(() => import('../studio/admin/PersonPage'), 'PersonPage');
+const DepartmentsPage = studio(() => import('../studio/admin/DepartmentsPage'), 'DepartmentsPage');
+const GroupsPage = studio(() => import('../studio/admin/GroupsPage'), 'GroupsPage');
+const GroupPage = studio(() => import('../studio/admin/GroupsPage'), 'GroupPage');
 
 const page = (el: React.ReactNode) => (
   <Suspense
@@ -112,6 +117,11 @@ const routes = () =>
             { path: '/studio/changes/:id/service/:versionId', element: page(<ServiceEditorPage />) },
             { path: '/studio/roles', element: page(<StudioRolesPage />) },
             { path: '/studio/audit', element: page(<StudioAuditPage />) },
+            { path: '/studio/people', element: page(<PeoplePage />) },
+            { path: '/studio/people/:id', element: page(<PersonPage />) },
+            { path: '/studio/departments', element: page(<DepartmentsPage />) },
+            { path: '/studio/groups', element: page(<GroupsPage />) },
+            { path: '/studio/groups/:id', element: page(<GroupPage />) },
             { path: '*', element: <NotFound /> },
           ],
         },

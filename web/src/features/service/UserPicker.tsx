@@ -22,7 +22,7 @@ export function UserPicker({
 }: {
   value: string | null;
   onChange: (id: string | null) => void;
-  label: string;
+  label: React.ReactNode;
   description?: string;
   required?: boolean;
   error?: string;
