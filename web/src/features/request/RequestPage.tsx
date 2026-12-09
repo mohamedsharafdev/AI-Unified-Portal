@@ -185,10 +185,11 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
   );
 
   const hasApproval = d.sysClassName !== 'case_fulfilment';
-  // While a file is open the approval steps aside; one click brings it back under the file.
+  // An open file comes first, where it can be read before deciding; the approval steps aside
+  // (one click brings it back) until the file is closed.
+  const viewer = viewing && <AttachmentViewer file={viewing} onClose={() => setViewing(null)} />;
   const approvalCard = viewing ? (
     <>
-      <AttachmentViewer file={viewing} onClose={() => setViewing(null)} />
       {hasApproval && (
         <Button
           variant="subtle"
@@ -239,10 +240,10 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
               )}
             </Group>
           </Group>
+          {viewer}
           {actions}
-          {viewing && approvalCard}
           {details}
-          {!viewing && approvalCard}
+          {approvalCard}
         </Stack>
       </AttachmentViewContext>
     );
@@ -282,6 +283,7 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: viewing ? 7 : 5 }} order={{ base: 1, md: 2 }}>
           <Stack gap="lg">
+            {viewer}
             {actions}
             {approvalCard}
           </Stack>

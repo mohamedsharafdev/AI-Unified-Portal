@@ -60,7 +60,10 @@ export function AttachmentViewer({ file, onClose }: { file: AttachmentView; onCl
   useEffect(() => () => void (src && URL.revokeObjectURL(src)), [src]);
   // Opened from the answers further down (or on a phone, further up): bring the viewer into sight.
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.focus({ preventScroll: false }), [file.id]);
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+    ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [file.id]);
 
   return (
     <Card ref={ref} tabIndex={-1} className={classes.viewer} padding={0} role="region" aria-label={t('files.viewing', { name: file.fileName })}>
