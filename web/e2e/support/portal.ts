@@ -29,12 +29,19 @@ export async function signIn(
   // The saved language preference arrives with the profile a moment after the first screen.
   await page.waitForLoadState('networkidle');
   const current = await page.locator('html').getAttribute('lang');
-  if (current !== lang) {
-    await page.getByRole('button', { name: lang === 'ar' ? /Switch to Arabic/ : /التبديل إلى الإنجليزية/ }).click();
-    await expect(page.locator('html')).toHaveAttribute('lang', lang);
-  }
+  if (current !== lang) await switchLanguage(page, lang);
   await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
   return page;
+}
+
+/** The language switch lives in the account menu (desktop and phone). */
+export async function switchLanguage(page: Page, lang: 'en' | 'ar'): Promise<void> {
+  await page.getByRole('button', { name: /Account menu|قائمة الحساب/ }).click();
+  const panel = page.getByRole('dialog', { name: /Account|الحساب/ });
+  await panel.getByText(lang === 'ar' ? 'العربية' : 'English', { exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', lang);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
 }
 
 /** In-app navigation (tokens live in memory, so a full page load would sign in again). */
@@ -48,7 +55,11 @@ export async function go(page: Page, path: string): Promise<void> {
 
 /** Accessibility: no serious or critical axe violations on the current screen. */
 export async function expectAccessible(page: Page, label: string): Promise<void> {
+  // Screens fade and slide in: check the settled screen, not a half-transparent frame (reduced motion ends every animation at once).
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity));
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(
     bad.map((v) => `${v.id}: ${v.help} (${v.nodes.map((n) => `${n.target.join(' ')} ${n.failureSummary ?? ''}`).join('; ')})`),
@@ -67,11 +78,17 @@ export async function openMenuItem(page: Page, name: string | RegExp): Promise<v
     }).toPass({ timeout: 15_000 });
   }
   const inNav = page.getByRole('navigation').getByRole('link', { name });
+  // Admin tools (Studio, Reports, Settings) are icons in the top bar on desktop.
+  const inBar = page.getByRole('banner').getByRole('link', { name });
   if (await inNav.count()) await inNav.first().click();
+  else if (await inBar.count()) await inBar.first().click();
   else {
     // Desktop: lists (drafts, completed, archived, delegation) live in the account menu.
     await page.getByRole('button', { name: /Account menu|قائمة الحساب/ }).click();
-    await page.getByRole('menuitem', { name }).click();
+    await page
+      .getByRole('dialog', { name: /Account|الحساب/ })
+      .getByRole('link', { name })
+      .click();
   }
   await page.waitForLoadState('networkidle');
 }

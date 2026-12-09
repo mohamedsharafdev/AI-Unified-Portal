@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
-import { expectAccessible, go, openMenuItem, signIn } from './support/portal';
+import { expectAccessible, go, openMenuItem, signIn, switchLanguage } from './support/portal';
 
 /**
  * Organisation settings (Phase 5): name, logo and colour change the portal for
@@ -73,19 +73,13 @@ test('Organisation settings change the portal for everyone, in both languages', 
   await expect(layla).toHaveTitle('خدمات الخليج');
   await shot(layla, `s02-home-branded-ar-${info.project.name}`);
   await go(omar, '/studio/settings');
-  await omar
-    .getByRole('button', { name: /^العربية|Switch to Arabic/ })
-    .first()
-    .click();
+  await switchLanguage(omar, 'ar');
   await expect(omar.getByRole('heading', { level: 1, name: 'إعدادات الجهة' })).toBeVisible();
   await shot(omar, `s03-settings-ar-${info.project.name}`);
   await expectAccessible(omar, 'settings ar');
 
   // Back to the defaults.
-  await omar
-    .getByRole('button', { name: /English|التبديل إلى الإنجليزية/ })
-    .first()
-    .click();
+  await switchLanguage(omar, 'en');
   await omar.getByRole('button', { name: 'Remove National Day' }).click();
   await omar.getByLabel('Your own address').fill('');
   await omar.getByRole('region', { name: 'Web address' }).getByRole('button', { name: 'Save' }).click();

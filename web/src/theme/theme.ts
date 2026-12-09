@@ -21,6 +21,9 @@ const brand: MantineColorsTuple = ACCENTS.masar;
 // Cool neutral for surfaces and text, matched to the brand and its deep frame ("sand" keeps its name for the components that use it).
 const sand: MantineColorsTuple = ['#f4f6fa', '#eef1f6', '#e3e8ef', '#cdd5e0', '#a4afbf', '#7b8799', '#56627a', '#3f4a5c', '#273244', '#111a2b'];
 
+// Red for rejections and destructive actions, deep enough that red text passes AA on the canvas too.
+const red: MantineColorsTuple = ['#fdecec', '#f9d4d4', '#f0a8a8', '#e57b7b', '#d95656', '#c94040', '#b83232', '#a12a2a', '#862323', '#6b1b1b'];
+
 // The logo's gold ring: counts and highlights on the deep frame only, never text on white.
 const gold: MantineColorsTuple = ['#fdf6d6', '#fbeeb0', '#f7e083', '#f2d052', '#e0b400', '#c9a100', '#a88500', '#7a6200', '#5e4b00', '#3f3200'];
 
@@ -42,6 +45,7 @@ export const theme = createTheme({
     brand,
     sand,
     gold,
+    red,
     green: brand,
     teal: brand,
     blue: brand,
@@ -126,7 +130,7 @@ export const cssVariablesResolver: CSSVariablesResolver = (t) => ({
     '--app-dur-3': '280ms',
     '--app-gold': t.colors.gold![4]!,
     '--app-gold-ink': t.colors.gold![7]!,
-    '--app-danger': '#c23a3a',
+    '--app-danger': '#b83232',
     '--app-content-max': rem(1200),
     // The frame (navy): Masar's darkest blue as it is; other accents deepen theirs towards black.
     '--app-navy': t.colors.brand![9]! === '#0f2a5c' ? '#0f2a5c' : frameOf(t.colors.brand![9]!),

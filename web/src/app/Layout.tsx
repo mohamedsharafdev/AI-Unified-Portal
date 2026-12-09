@@ -4,10 +4,11 @@ import {
   Box,
   Burger,
   Button,
+  Divider,
   Drawer,
   Group,
   Kbd,
-  Menu,
+  Popover,
   SegmentedControl,
   Text,
   TextInput,
@@ -66,6 +67,7 @@ export function Layout() {
   const [q, setQ] = useState('');
   // The phone menu stays open only on the page where it was opened, so moving to another page closes it.
   const [menuOpenOn, setMenuOpenOn] = useState<string | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
   const opened = menuOpenOn === location.pathname;
   const phone = useMediaQuery('(max-width: 61.99em)', false, { getInitialValueInEffect: false });
   const searchRef = useRef<HTMLInputElement>(null);
@@ -253,14 +255,24 @@ export function Layout() {
               </>
             )}
             <NotificationsMenu />
-            <Menu position="bottom-end" width={300} shadow="md" radius="md" closeOnItemClick>
-              <Menu.Target>
-                <UnstyledButton className={classes.account}>
+            <Popover
+              position="bottom-end"
+              width={300}
+              shadow="md"
+              radius="md"
+              opened={accountOpen}
+              onChange={setAccountOpen}
+              trapFocus
+              returnFocus
+              transitionProps={{ transition: 'pop-top-right', duration: 160 }}
+            >
+              <Popover.Target>
+                <UnstyledButton className={classes.account} onClick={() => setAccountOpen((o) => !o)} aria-expanded={accountOpen} aria-haspopup="dialog">
                   <Avatar size={36} radius="xl" color="brand" variant="filled" name={me.displayName} aria-hidden />
                   <VisuallyHidden>{t('header.account')}</VisuallyHidden>
                 </UnstyledButton>
-              </Menu.Target>
-              <Menu.Dropdown>
+              </Popover.Target>
+              <Popover.Dropdown p={6} role="dialog" aria-label={t('header.account')}>
                 <Group gap="sm" px="sm" py="xs" wrap="nowrap">
                   <Avatar size={38} radius="xl" color="brand" variant="filled" name={me.displayName} aria-hidden />
                   <Box miw={0}>
@@ -272,7 +284,7 @@ export function Layout() {
                     </Text>
                   </Box>
                 </Group>
-                <Menu.Divider />
+                <Divider my={4} />
                 <Group justify="space-between" px="sm" py={6} wrap="nowrap">
                   <Text size="sm">{t('header.languageTitle')}</Text>
                   {languageSwitch}
@@ -281,30 +293,29 @@ export function Layout() {
                   <Text size="sm">{t('header.appearance')}</Text>
                   {themeSwitch}
                 </Group>
-                <Menu.Divider />
-                {lists.map((l) => (
-                  <Menu.Item
-                    key={l.to}
-                    component={Link}
-                    to={l.to}
-                    leftSection={l.icon}
-                    rightSection={
-                      l.n ? (
-                        <Text size="xs" c="dimmed">
+                <Divider my={4} />
+                <nav aria-label={t('nav.lists')} onClick={(e) => (e.target as HTMLElement).closest('a') && setAccountOpen(false)}>
+                  {lists.map((l) => (
+                    <Link key={l.to} to={l.to} className={classes.accountItem}>
+                      <span className={classes.accountIcon}>{l.icon}</span>
+                      <span className={classes.accountLabel}>{l.label}</span>
+                      {!!l.n && (
+                        <Text span size="xs" c="dimmed">
                           {formatNumber(l.n, language)}
                         </Text>
-                      ) : undefined
-                    }
-                  >
-                    {l.label}
-                  </Menu.Item>
-                ))}
-                <Menu.Divider />
-                <Menu.Item color="red" leftSection={<IconLogout size={18} />} onClick={() => void auth.signOut()}>
-                  {t('auth.signOut')}
-                </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
+                      )}
+                    </Link>
+                  ))}
+                </nav>
+                <Divider my={4} />
+                <UnstyledButton className={classes.accountItem} data-danger onClick={() => void auth.signOut()}>
+                  <span className={classes.accountIcon}>
+                    <IconLogout size={18} />
+                  </span>
+                  <span className={classes.accountLabel}>{t('auth.signOut')}</span>
+                </UnstyledButton>
+              </Popover.Dropdown>
+            </Popover>
           </Group>
         </div>
       </header>

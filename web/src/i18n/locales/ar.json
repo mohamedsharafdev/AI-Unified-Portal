@@ -37,7 +37,8 @@
     "reports": "التقارير",
     "settings": "الإعدادات",
     "admin": "الإدارة",
-    "waitingCount": "{{n}} بانتظارك"
+    "waitingCount": "{{n}} بانتظارك",
+    "lists": "قوائمك"
   },
   "header": {
     "searchPlaceholder": "ابحث عن طلب أو خدمة أو شخص",

@@ -278,3 +278,40 @@
     top: var(--mantine-spacing-sm);
   }
 }
+
+/* Account panel rows: the look of menu items, but plain links and buttons (the panel holds switches too). */
+.accountItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--mantine-color-text);
+  font-size: var(--mantine-font-size-sm);
+  text-decoration: none;
+  transition: background var(--app-dur-1) var(--app-ease);
+}
+
+.accountItem:hover,
+.accountItem:focus-visible {
+  background: var(--app-row-hover, var(--app-canvas));
+}
+
+.accountItem[data-danger] {
+  color: var(--app-danger);
+}
+
+.accountIcon {
+  display: inline-flex;
+  color: var(--mantine-color-brand-6);
+}
+
+.accountItem[data-danger] .accountIcon {
+  color: inherit;
+}
+
+.accountLabel {
+  flex: 1;
+  min-width: 0;
+}

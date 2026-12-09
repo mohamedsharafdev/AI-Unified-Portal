@@ -37,7 +37,8 @@
     "reports": "Reports",
     "settings": "Settings",
     "admin": "Administration",
-    "waitingCount": "{{n}} waiting for you"
+    "waitingCount": "{{n}} waiting for you",
+    "lists": "Your lists"
   },
   "header": {
     "searchPlaceholder": "Find a request, service or person",
