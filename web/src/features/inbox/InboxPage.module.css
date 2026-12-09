@@ -267,6 +267,7 @@
 
 .main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   min-width: 0;
   flex: 1;
@@ -274,16 +275,20 @@
 
 .titleLine {
   display: flex;
-  gap: var(--mantine-spacing-sm);
+  flex-wrap: wrap;
+  gap: 0 var(--mantine-spacing-sm);
   align-items: baseline;
   justify-content: space-between;
 }
 
 .title {
+  flex: 1 1 9rem;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 .age {
@@ -583,6 +588,9 @@
 .item > .row {
   flex: 1 1 auto;
   min-width: 0;
+  width: auto;
+  overflow: hidden;
+  outline-offset: -2px;
 }
 
 .rowQuick {
