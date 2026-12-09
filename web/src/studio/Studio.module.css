@@ -183,6 +183,25 @@
   height: 100%;
   color: inherit;
   text-decoration: none;
+  transition: background-color 120ms ease;
+
+  @mixin hover {
+    background: var(--app-canvas);
+  }
+}
+
+.appIcon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-7);
+}
+
+.tileArrow {
+  color: var(--mantine-color-brand-7);
 }
 
 .flipRtl {

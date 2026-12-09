@@ -3,9 +3,115 @@
   border-bottom: 1px solid var(--app-border);
 }
 
+/* The navy frame: logo, the menu, who is signed in. */
 .navbar {
-  background: var(--app-surface);
-  border-inline-end: 1px solid var(--app-border);
+  background: var(--app-navy);
+  border-inline-end: 0;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Phones and tablets: the menu opens below the header, so the header and its close button stay in reach. */
+@media (max-width: 61.99em) {
+  .navbar {
+    top: var(--app-header-height);
+    height: calc(100dvh - var(--app-header-height));
+  }
+}
+
+.navTop {
+  height: var(--app-header-height);
+  display: flex;
+  align-items: center;
+  padding-inline: var(--mantine-spacing-md);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.navScroll {
+  flex: 1 1 auto;
+  padding: var(--mantine-spacing-sm);
+}
+
+.navSection {
+  color: rgba(255, 255, 255, 0.68);
+  letter-spacing: 0.02em;
+}
+
+.navBrand {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  min-width: 0;
+  color: #fff;
+  border-radius: var(--mantine-radius-sm);
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-gold-4);
+    outline-offset: 2px;
+  }
+}
+
+/* The mark sits on a white tile so the logo's colours read on navy. */
+.markTile {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: var(--mantine-radius-md);
+  background: #fff;
+  box-shadow: var(--mantine-shadow-xs);
+
+  .brand & {
+    width: 36px;
+    height: 36px;
+    box-shadow: none;
+    border: 1px solid var(--app-border);
+  }
+}
+
+.brandText {
+  min-width: 0;
+}
+
+.brandName {
+  line-height: 1.2;
+}
+
+.brandHint {
+  color: rgba(255, 255, 255, 0.72);
+  line-height: 1.3;
+}
+
+.count {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.countAttention {
+  background: var(--mantine-color-gold-4);
+  color: var(--app-navy);
+}
+
+.navUser {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  margin: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm);
+  border-radius: var(--mantine-radius-md);
+  background: rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
+}
+
+.navUserName {
+  color: #fff;
+}
+
+.navUserMail {
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .main {
@@ -76,10 +182,29 @@
 .link {
   border-radius: var(--mantine-radius-sm);
   font-weight: 500;
+  color: rgba(255, 255, 255, 0.82);
+  margin-bottom: 2px;
 
-  &[data-active] {
-    background: var(--app-nav-active-bg);
-    color: var(--mantine-color-brand-8);
+  @mixin hover {
+    background: rgba(255, 255, 255, 0.07);
+    color: #fff;
+  }
+
+  & [class*='description'] {
+    color: rgba(255, 255, 255, 0.72);
+  }
+
+  &[data-active],
+  &[data-active]:hover {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-gold-4);
+    outline-offset: -2px;
   }
 }
 

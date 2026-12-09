@@ -15,7 +15,6 @@ import {
   UnstyledButton,
   VisuallyHidden,
 } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
 import {
   IconArchive,
   IconChecklist,
@@ -30,7 +29,7 @@ import {
   IconUserShare,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import type { Counters } from '../api/types';
@@ -58,12 +57,14 @@ export function Layout() {
   const { branding, slug } = useBranding();
   const portalName = usePortalName();
   const { api, me, language, setLanguage, auth } = useSession();
-  const [opened, { toggle, close }] = useDisclosure(false);
+  // The phone menu stays open only on the page where it was opened, so moving to another page closes it.
+  const [menuOpenOn, setMenuOpenOn] = useState<string | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const [q, setQ] = useState('');
 
-  useEffect(close, [location.pathname, close]);
+  const opened = menuOpenOn === location.pathname;
+  const toggle = () => setMenuOpenOn(opened ? null : location.pathname);
 
   const counters = useQuery({
     queryKey: ['counters'],
@@ -118,10 +119,34 @@ export function Layout() {
     if (text) navigate(`/search?q=${encodeURIComponent(text)}`);
   };
 
+  // The logo and portal name: at the top of the navy menu on desktops, in the top bar on phones.
+  const brand = (where: 'header' | 'navbar') => (
+    <UnstyledButton component={Link} to="/" className={where === 'navbar' ? classes.navBrand : classes.brand}>
+      <span className={classes.markTile}>
+        {branding?.logoVersion && slug ? (
+          <img src={logoUrl(slug, branding.logoVersion)} height={28} alt="" className={classes.tenantLogo} />
+        ) : (
+          <img src="/brand-mark.png" width={28} height={28} alt="" className={classes.brandMark} />
+        )}
+      </span>
+      <span className={classes.brandText}>
+        <Text component="span" fw={700} size="md" lineClamp={1} display="block" className={classes.brandName}>
+          {portalName}
+        </Text>
+        {where === 'navbar' && (
+          <Text component="span" size="xs" display="block" className={classes.brandHint}>
+            {t('nav.portalHint')}
+          </Text>
+        )}
+      </span>
+    </UnstyledButton>
+  );
+
   const isActive = (to: string) => location.pathname === to || (to !== '/' && location.pathname.startsWith(`${to}/`));
 
   return (
     <AppShell
+      layout="alt"
       header={{ height: 'var(--app-header-height)' }}
       navbar={{
         width: 'var(--app-navbar-width)',
@@ -141,16 +166,7 @@ export function Layout() {
       <AppShell.Header>
         <Group h="100%" px="md" gap="sm" wrap="nowrap">
           <Burger opened={opened} onClick={toggle} hiddenFrom="md" size="sm" aria-label={opened ? t('nav.closeMenu') : t('nav.openMenu')} />
-          <UnstyledButton component={Link} to="/" className={classes.brand} aria-label={portalName}>
-            {branding?.logoVersion && slug ? (
-              <img src={logoUrl(slug, branding.logoVersion)} height={32} alt="" className={classes.tenantLogo} />
-            ) : (
-              <img src="/brand-mark.png" width={32} height={32} alt="" className={classes.brandMark} />
-            )}
-            <Text fw={600} size="md" visibleFrom="xs" lineClamp={1}>
-              {portalName}
-            </Text>
-          </UnstyledButton>
+          <Box hiddenFrom="md">{brand('header')}</Box>
           <Box component="form" role="search" onSubmit={onSearch} className={classes.search} visibleFrom="sm">
             <TextInput
               size="sm"
@@ -201,8 +217,11 @@ export function Layout() {
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="sm" aria-label={t('nav.main')}>
-        <ScrollArea type="never">
+      <AppShell.Navbar aria-label={t('nav.main')} onClick={(e) => (e.target as HTMLElement).closest('a') && setMenuOpenOn(null)}>
+        <Box className={classes.navTop} visibleFrom="md">
+          {brand('navbar')}
+        </Box>
+        <ScrollArea type="never" className={classes.navScroll}>
           <NavLink
             component={Link}
             to="/"
@@ -211,7 +230,7 @@ export function Layout() {
             active={location.pathname === '/'}
             className={classes.link}
           />
-          <Text size="xs" fw={600} c="var(--app-text-muted)" tt="uppercase" lts={0.5} px="sm" mt="md" mb={4} id="nav-my-tasks">
+          <Text size="xs" fw={600} className={classes.navSection} px="sm" mt="lg" mb={6} id="nav-my-tasks">
             {t('nav.myTasks')}
           </Text>
           <Box component="ul" aria-labelledby="nav-my-tasks" className={classes.list}>
@@ -228,7 +247,7 @@ export function Layout() {
                     className={classes.link}
                     rightSection={
                       count > 0 ? (
-                        <Badge size="sm" variant={n.attention ? 'filled' : 'light'} color={n.attention ? 'brand' : 'sand'} circle={count < 10}>
+                        <Badge size="sm" variant="filled" className={n.attention ? classes.countAttention : classes.count} circle={count < 10}>
                           {formatNumber(count, language)}
                         </Badge>
                       ) : undefined
@@ -259,6 +278,18 @@ export function Layout() {
             />
           )}
         </ScrollArea>
+        {/* Who is signed in, at the foot of the menu. */}
+        <Box className={classes.navUser}>
+          <Avatar size={36} radius="md" color="brand" variant="filled" name={me.displayName} aria-hidden />
+          <Box miw={0}>
+            <Text size="sm" fw={600} truncate className={classes.navUserName}>
+              {me.displayName}
+            </Text>
+            <Text size="xs" truncate className={classes.navUserMail}>
+              {me.email}
+            </Text>
+          </Box>
+        </Box>
       </AppShell.Navbar>
 
       <AppShell.Main id="main" tabIndex={-1}>

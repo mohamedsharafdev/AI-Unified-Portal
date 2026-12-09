@@ -1,4 +1,5 @@
 import { Badge, Card, Group, Stack, Text, Title, UnstyledButton } from '@mantine/core';
+import { IconApps, IconArrowNarrowRight } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -42,9 +43,12 @@ export function StudioHome() {
               <Card key={a.code} className={classes.panel} padding={0}>
                 <UnstyledButton component={Link} to={`/studio/apps/${a.code}`} className={classes.tileLink} p="lg">
                   <Stack gap="xs">
-                    <Text size="xs" fw={600} c="var(--mantine-color-brand-text)" tt="uppercase" lts={0.5}>
-                      {a.classes.map((c) => c.numberPrefix).join(' · ')}
-                    </Text>
+                    <Group justify="space-between" align="flex-start" wrap="nowrap" mb={4}>
+                      <span className={classes.appIcon} aria-hidden>
+                        <IconApps size={22} stroke={1.7} />
+                      </span>
+                      <IconArrowNarrowRight size={18} className={`${classes.flipRtl} ${classes.tileArrow}`} aria-hidden />
+                    </Group>
                     <Title order={2} size="h3">
                       {(i18n.language === 'ar' && a.nameAr) || a.name}
                     </Title>
@@ -53,6 +57,9 @@ export function StudioHome() {
                     </Text>
                     <Group gap="xs" mt="xs">
                       <Badge color="sand">{t('studio.app.servicesCount', { count: a.services })}</Badge>
+                      <Badge color="sand" variant="outline">
+                        {a.classes.map((c) => c.numberPrefix).join(' · ')}
+                      </Badge>
                       {a.openChanges > 0 && <Badge color="blue">{t('studio.app.openChanges', { count: a.openChanges })}</Badge>}
                     </Group>
                   </Stack>

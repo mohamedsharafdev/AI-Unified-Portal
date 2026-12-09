@@ -31,7 +31,8 @@
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "studio": "Studio",
-    "studioHint": "Design services"
+    "studioHint": "Design services",
+    "portalHint": "Requests and approvals"
   },
   "header": {
     "searchPlaceholder": "Search services and requests",
@@ -41,7 +42,7 @@
     "account": "Account menu"
   },
   "home": {
-    "greeting": "Hello, {{name}}",
+    "greeting": "Welcome back, {{name}}",
     "subtitle": "What do you need today?",
     "services": "Services",
     "recent": "Your latest requests",
@@ -53,7 +54,23 @@
     "searchServices": "Search services",
     "noMatch": "No service matches “{{q}}”",
     "noMatchHint": "Try another word, in English or Arabic.",
-    "otherServices": "Other services"
+    "otherServices": "Other services",
+    "dayPart": {
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "allClear": "Nothing waits for you right now. Start a request below whenever you need one.",
+    "review": "Review now",
+    "shortcuts": "Quick shortcuts",
+    "stats": "Your work at a glance",
+    "statWaiting": "Waiting for you",
+    "statOpen": "Open requests",
+    "statDraft": "Drafts",
+    "statCompleted": "Completed",
+    "servicesHint": "Every service you can request, by area. Search in English or Arabic.",
+    "recentHint": "Requests you sent that are still in progress.",
+    "startShortcut": "Start {{name}}"
   },
   "service": {
     "start": "Start request",

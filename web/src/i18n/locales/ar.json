@@ -31,7 +31,8 @@
     "openMenu": "افتح القائمة",
     "closeMenu": "أغلق القائمة",
     "studio": "الاستوديو",
-    "studioHint": "تصميم الخدمات"
+    "studioHint": "تصميم الخدمات",
+    "portalHint": "الطلبات والموافقات"
   },
   "header": {
     "searchPlaceholder": "ابحث في الخدمات والطلبات",
@@ -41,7 +42,7 @@
     "account": "قائمة الحساب"
   },
   "home": {
-    "greeting": "مرحبًا، {{name}}",
+    "greeting": "أهلًا بعودتك، {{name}}",
     "subtitle": "ماذا تحتاج اليوم؟",
     "services": "الخدمات",
     "recent": "أحدث طلباتك",
@@ -52,7 +53,23 @@
     "searchServices": "البحث في الخدمات",
     "noMatch": "لا توجد خدمة تطابق «{{q}}»",
     "noMatchHint": "جرّب كلمة أخرى بالعربية أو الإنجليزية.",
-    "otherServices": "خدمات أخرى"
+    "otherServices": "خدمات أخرى",
+    "dayPart": {
+      "morning": "صباح الخير",
+      "afternoon": "مساء الخير",
+      "evening": "مساء الخير"
+    },
+    "allClear": "لا شيء ينتظرك الآن. ابدأ طلبًا من الأسفل متى احتجت.",
+    "review": "راجع الآن",
+    "shortcuts": "اختصارات سريعة",
+    "stats": "عملك في لمحة",
+    "statWaiting": "بانتظارك",
+    "statOpen": "طلبات مفتوحة",
+    "statDraft": "مسودات",
+    "statCompleted": "مكتملة",
+    "servicesHint": "كل الخدمات التي يمكنك طلبها، حسب المجال. ابحث بالعربية أو الإنجليزية.",
+    "recentHint": "طلباتك المرسلة التي لا تزال قيد التنفيذ.",
+    "startShortcut": "ابدأ {{name}}"
   },
   "service": {
     "start": "ابدأ الطلب",

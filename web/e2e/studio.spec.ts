@@ -109,9 +109,9 @@ test('Studio: build, check, review and publish a new service; it appears on Home
   const layla = await signIn(browser, 'layla', 'ar');
   await expect(layla.getByRole('heading', { level: 3, name: /سير عمل الطلبات|Case Workflow/ })).toBeVisible();
   await layla.getByRole('searchbox', { name: 'البحث في الخدمات' }).fill('كروت');
-  await expect(layla.getByRole('link', { name: new RegExp(`بطاقات العمل ${stamp}`) })).toBeVisible();
+  await expect(layla.getByRole('link', { name: new RegExp(`^بطاقات العمل ${stamp}`) })).toBeVisible();
   await shot(layla, 's08-home-search-ar');
-  await layla.getByRole('link', { name: new RegExp(`بطاقات العمل ${stamp}`) }).click();
+  await layla.getByRole('link', { name: new RegExp(`^بطاقات العمل ${stamp}`) }).click();
   await expect(layla.getByLabel(/عدد العلب/)).toBeVisible();
 });
 

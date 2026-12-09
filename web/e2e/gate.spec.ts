@@ -96,7 +96,7 @@ test('Arabic: leave request is approved by the line manager and closes', async (
   const phone = info.project.name === 'phone';
   const vp = phone ? { viewport: { width: 412, height: 915 }, isMobile: true } : {};
   const layla = await signIn(browser, 'layla', 'ar', vp);
-  await expect(layla.getByRole('heading', { level: 1 })).toContainText('مرحبًا');
+  await expect(layla.getByRole('heading', { level: 1 })).toContainText('أهلًا');
   await expectAccessible(layla, 'home ar');
 
   await layla.getByRole('link', { name: /^طلب إجازة/ }).click();

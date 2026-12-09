@@ -20,7 +20,7 @@ export const BrandingContext = createContext<BrandingState>({ branding: null, sl
 
 export const useBranding = () => useContext(BrandingContext);
 
-export const accentOf = (b: Branding | null): Accent => (b && isAccent(b.accent) ? b.accent : 'teal');
+export const accentOf = (b: Branding | null): Accent => (b && isAccent(b.accent) ? b.accent : 'blue');
 
 export const logoUrl = (slug: string, version: string) => `/api/v1/public/logo?tenant=${encodeURIComponent(slug)}&v=${encodeURIComponent(version)}`;
 

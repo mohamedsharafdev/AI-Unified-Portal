@@ -26,7 +26,12 @@ test('Organisation settings change the portal for everyone, in both languages', 
   await omar.getByLabel('Portal name (English)').fill('Gulf Services');
   await omar.getByLabel('Portal name (Arabic)').fill('خدمات الخليج');
   await omar.getByRole('region', { name: 'Name and logo' }).getByRole('button', { name: 'Save' }).click();
-  await expect(omar.getByRole('banner').getByRole('link', { name: 'Gulf Services' })).toBeVisible();
+  await expect(
+    omar
+      .getByRole('link', { name: /^Gulf Services/ })
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
   const chooser = omar.waitForEvent('filechooser');
   await omar.getByRole('button', { name: 'Upload logo' }).click();
   await (await chooser).setFiles(LOGO);
@@ -58,7 +63,12 @@ test('Organisation settings change the portal for everyone, in both languages', 
 
   // Everyone else sees the new name, logo and colour, in Arabic too.
   const layla = await signIn(browser, 'layla', 'ar');
-  await expect(layla.getByRole('banner').getByRole('link', { name: 'خدمات الخليج' })).toBeVisible();
+  await expect(
+    layla
+      .getByRole('link', { name: /^خدمات الخليج/ })
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
   await expect(layla).toHaveTitle('خدمات الخليج');
   await shot(layla, `s02-home-branded-ar-${info.project.name}`);
   await go(omar, '/studio/settings');
@@ -78,10 +88,15 @@ test('Organisation settings change the portal for everyone, in both languages', 
   await omar.getByRole('button', { name: 'Remove National Day' }).click();
   await omar.getByLabel('Your own address').fill('');
   await omar.getByRole('region', { name: 'Web address' }).getByRole('button', { name: 'Save' }).click();
-  await omar.getByRole('radio', { name: 'Ink teal' }).click();
+  await omar.getByRole('radio', { name: 'Blue', exact: true }).click();
   await omar.getByRole('button', { name: 'Remove', exact: true }).first().click();
   await omar.getByLabel('Portal name (English)').fill('');
   await omar.getByLabel('Portal name (Arabic)').fill('');
   await omar.getByRole('region', { name: 'Name and logo' }).getByRole('button', { name: 'Save' }).click();
-  await expect(omar.getByRole('banner').getByRole('link', { name: 'Services Portal' })).toBeVisible();
+  await expect(
+    omar
+      .getByRole('link', { name: /^Services Portal/ })
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
 });

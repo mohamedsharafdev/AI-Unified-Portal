@@ -17,6 +17,18 @@
   overflow: hidden;
 }
 
+/* A small coloured tile with the service's picture. */
+.serviceIcon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-7);
+}
+
 .categoryName {
   padding: var(--mantine-spacing-sm) var(--mantine-spacing-md) 6px;
 }
@@ -42,8 +54,8 @@
   text-decoration: none;
   transition: background-color 120ms ease;
 
-  &:hover {
-    background: var(--app-nav-active-bg);
+  @mixin hover {
+    background: var(--app-canvas);
   }
 
   &:focus-visible {
@@ -65,7 +77,6 @@
   }
 }
 
-.service:hover .arrow,
 .search {
   flex: 1 1 16rem;
   max-width: 24rem;
@@ -76,29 +87,12 @@
   border-bottom: 1px solid var(--app-border);
 }
 
-/* Work waiting for the user: the one strip on Home that asks for attention. */
-.attention {
-  background: var(--app-nav-active-bg);
-  border-color: var(--mantine-color-brand-2);
+.service .arrow {
+  flex-shrink: 0;
+  color: var(--mantine-color-brand-7);
 }
 
-.attentionLink {
-  display: flex;
-  align-items: center;
-  gap: var(--mantine-spacing-sm);
-  width: 100%;
-  min-height: 48px;
-  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
-  color: var(--mantine-color-brand-text);
-  text-decoration: none;
-
-  &:focus-visible {
-    outline: 2px solid var(--mantine-primary-color-filled);
-    outline-offset: 2px;
-  }
-}
-
-.attentionLink:hover .arrow {
+.service:hover .arrow {
   transform: translateX(3px);
 
   [dir='rtl'] & {
@@ -106,7 +100,173 @@
   }
 }
 
-.service .arrow {
+.flip {
+  [dir='rtl'] & {
+    transform: scaleX(-1);
+  }
+}
+
+/* The welcome card: navy into blue, greeting on the start side, the rings at the far end. */
+.hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: var(--mantine-spacing-xl);
+  padding: var(--mantine-spacing-xl) var(--mantine-spacing-lg);
+  margin-bottom: var(--mantine-spacing-lg);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--app-hero-bg);
+  color: #fff;
+  box-shadow: var(--mantine-shadow-lg);
+  min-height: 15rem;
+  align-content: space-between;
+
+  [dir='rtl'] & {
+    background: var(--app-hero-bg-rtl);
+  }
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    padding: var(--mantine-spacing-xl) calc(var(--mantine-spacing-xl) + 4px);
+  }
+}
+
+.heroText,
+.shortcuts {
+  position: relative;
+  max-width: 40rem;
+}
+
+.heroEyebrow,
+.heroLabel {
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.72);
+  margin-bottom: 6px;
+}
+
+.heroTitle {
+  color: #fff;
+  font-size: rem(30);
+  line-height: 1.2;
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    font-size: rem(34);
+  }
+}
+
+.heroSubtitle {
+  color: rgba(255, 255, 255, 0.86);
+  margin-top: 6px;
+}
+
+.heroAction {
+  margin-top: var(--mantine-spacing-md);
+  background: var(--mantine-color-gold-4);
+  color: var(--app-navy);
+
+  @mixin hover {
+    background: var(--mantine-color-gold-3);
+  }
+}
+
+.shortcut {
+  color: var(--mantine-color-brand-8);
+  font-weight: 600;
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+.rings {
+  position: absolute;
+  inset-inline-end: -36px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 300px;
+  height: auto;
+  pointer-events: none;
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    width: 200px;
+    inset-inline-end: -60px;
+    top: 30%;
+    opacity: 0.55;
+  }
+}
+
+.rings circle {
+  fill: none;
+  stroke-width: 9;
+}
+
+.ringGold {
+  stroke: var(--mantine-color-gold-4);
+  stroke-opacity: 0.75;
+}
+
+.ringWhite {
+  stroke: #fff;
+  stroke-opacity: 0.35;
+}
+
+.ringTeal {
+  stroke: #5cc0c3;
+  stroke-opacity: 0.6;
+}
+
+/* Four figures under the card. */
+.stat {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    box-shadow 120ms ease,
+    border-color 120ms ease;
+
+  @mixin hover {
+    border-color: var(--app-border-strong);
+    box-shadow: var(--mantine-shadow-sm);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+  }
+}
+
+.statIcon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
-  color: var(--mantine-color-brand-7);
+  border-radius: 50%;
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-text);
+
+  &[data-tone='teal'] {
+    background: var(--mantine-color-teal-light);
+    color: var(--mantine-color-teal-text);
+  }
+
+  &[data-tone='yellow'] {
+    background: var(--mantine-color-yellow-light);
+    color: var(--mantine-color-yellow-text);
+  }
+
+  &[data-tone='green'] {
+    background: var(--mantine-color-green-light);
+    color: var(--mantine-color-green-text);
+  }
+}
+
+.statValue {
+  font-size: rem(24);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
