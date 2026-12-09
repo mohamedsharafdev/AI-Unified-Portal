@@ -134,7 +134,7 @@ function NameAndLogo({ s }: { s: Settings }) {
         <TextInput label={t('studio.settings.nameEn')} placeholder={t('app.name')} value={en} onChange={(e) => setEn(e.currentTarget.value)} maxLength={80} />
         <TextInput
           label={t('studio.settings.nameAr')}
-          placeholder="بوابة الخدمات"
+          placeholder="مسار"
           value={ar}
           onChange={(e) => setAr(e.currentTarget.value)}
           maxLength={80}

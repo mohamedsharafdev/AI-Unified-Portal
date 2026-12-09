@@ -325,3 +325,262 @@
     grid-template-columns: minmax(18rem, 0.7fr) minmax(26rem, 1.3fr);
   }
 }
+
+/* Summary tiles above the list. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
+  margin-bottom: var(--mantine-spacing-lg);
+
+  @media (max-width: 48em) {
+    grid-template-columns: repeat(3, minmax(9rem, 1fr));
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 4px;
+
+    & > * {
+      scroll-snap-align: start;
+    }
+  }
+}
+
+.tile {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.tileNumber {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+
+  &[data-bad] {
+    color: var(--app-danger);
+  }
+}
+
+.stack {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--app-border);
+
+  & i {
+    display: block;
+    background: var(--mantine-color-brand-6);
+  }
+
+  & i[data-type='approval'] {
+    background: var(--app-gold);
+  }
+
+  & i[data-type='case_fulfilment'] {
+    background: var(--app-navy);
+  }
+}
+
+/* Type filter chips: one per kind of item, counts beside. */
+.typeChip {
+  height: 32px;
+  border-radius: 16px;
+  border: 1px solid var(--app-border-strong);
+  padding-inline: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--app-text-muted);
+  background: var(--app-surface);
+
+  &:hover {
+    color: var(--mantine-color-text);
+  }
+
+  &[data-on] {
+    background: var(--app-navy);
+    border-color: var(--app-navy);
+    color: #fff;
+  }
+}
+
+.typeCount {
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 9px;
+  padding: 0 6px;
+  background: rgba(15, 42, 92, 0.07);
+
+  [data-on] & {
+    background: rgba(255, 255, 255, 0.18);
+  }
+}
+
+.typeDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mantine-color-brand-6);
+
+  &[data-type='approval'] {
+    background: var(--app-gold);
+  }
+
+  &[data-type='case_fulfilment'] {
+    background: var(--app-navy);
+  }
+
+  [data-on] & {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5);
+  }
+}
+
+.typeBadge {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  border-radius: 9px;
+  padding-inline: 7px;
+  font-size: 10.5px;
+  font-weight: 600;
+  margin-inline-end: 8px;
+  white-space: nowrap;
+  vertical-align: middle;
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-7);
+
+  &[data-type='approval'] {
+    background: var(--mantine-color-gold-0);
+    color: var(--mantine-color-gold-8);
+  }
+
+  &[data-type='case_fulfilment'] {
+    background: var(--app-navy);
+    color: #fff;
+  }
+}
+
+/* Bulk bar. */
+.bulk {
+  padding: 8px var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.tr[data-checked] {
+  background: var(--app-row-selected);
+}
+
+/* Quick ✓ / ✗: outlined circles that fill on hover. */
+.qYes,
+.qNo {
+  border-width: 1.5px;
+  background: var(--app-surface);
+  transition:
+    background-color var(--app-dur-1) var(--app-ease),
+    color var(--app-dur-1) var(--app-ease),
+    transform var(--app-dur-1) var(--app-ease);
+
+  &:active {
+    transform: scale(0.92);
+  }
+}
+
+.qYes {
+  color: var(--mantine-color-brand-6);
+  border-color: var(--mantine-color-brand-2);
+
+  &:hover {
+    background: var(--mantine-color-brand-6);
+    border-color: var(--mantine-color-brand-6);
+    color: #fff;
+  }
+}
+
+.qNo {
+  color: var(--app-danger);
+  border-color: #efc3c3;
+
+  &:hover {
+    background: var(--app-danger);
+    border-color: var(--app-danger);
+    color: #fff;
+  }
+}
+
+/* A row just decided, with Undo and a bar that runs out when it is sent. */
+.doneRow td {
+  padding: 0 !important;
+}
+
+.done {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px var(--mantine-spacing-md);
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-8);
+  animation: app-enter var(--app-dur-2) var(--app-ease) both;
+  overflow: hidden;
+
+  [data-decision='reject'] & {
+    background: rgba(194, 58, 58, 0.07);
+    color: var(--app-danger);
+  }
+}
+
+.doneIcon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--mantine-color-brand-6);
+  color: #fff;
+  flex-shrink: 0;
+
+  &[data-decision='reject'] {
+    background: var(--app-danger);
+  }
+}
+
+@keyframes undo-run {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.undoBar {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  background: currentColor;
+  opacity: 0.4;
+  transform-origin: inline-start;
+  animation: undo-run linear both;
+}
+
+.rowQuick {
+  padding: 0 var(--mantine-spacing-md) 10px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.keys kbd {
+  font: inherit;
+  font-size: 10.5px;
+  border: 1px solid var(--app-border-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-inline-end: 2px;
+}

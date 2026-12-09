@@ -3,5 +3,5 @@
  * (buttons, links, focus) keeps at least 4.5:1 contrast with white text and with the
  * white surface, so a tenant colour never breaks legibility. The web holds the shades.
  */
-export const ACCENTS = ['emerald', 'teal', 'blue', 'green', 'plum', 'indigo', 'slate'] as const;
+export const ACCENTS = ['masar', 'emerald', 'teal', 'blue', 'green', 'plum', 'indigo', 'slate'] as const;
 export type Accent = (typeof ACCENTS)[number];

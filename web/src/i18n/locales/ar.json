@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "بوابة الخدمات",
+    "name": "مسار",
     "skipToContent": "انتقل إلى المحتوى",
     "loading": "جارٍ التحميل…",
     "retry": "حاول مرة أخرى",
@@ -32,14 +32,23 @@
     "closeMenu": "أغلق القائمة",
     "studio": "الاستوديو",
     "studioHint": "تصميم الخدمات",
-    "portalHint": "الطلبات والموافقات"
+    "portalHint": "الطلبات والموافقات",
+    "services": "الخدمات",
+    "reports": "التقارير",
+    "settings": "الإعدادات",
+    "admin": "الإدارة",
+    "waitingCount": "{{n}} بانتظارك"
   },
   "header": {
-    "searchPlaceholder": "ابحث في الخدمات والطلبات",
+    "searchPlaceholder": "ابحث عن طلب أو خدمة أو شخص",
     "search": "بحث",
     "language": "English",
     "languageLabel": "التبديل إلى الإنجليزية",
-    "account": "قائمة الحساب"
+    "account": "قائمة الحساب",
+    "light": "فاتح",
+    "dark": "داكن",
+    "appearance": "المظهر",
+    "languageTitle": "اللغة"
   },
   "home": {
     "greeting": "أهلًا بعودتك، {{name}}",
@@ -1073,6 +1082,7 @@
       "colourTitle": "لون الجهة",
       "colourHint": "يُستخدم للأزرار والروابط وعنصر القائمة المحدد. كل الخيارات تحافظ على وضوح النص.",
       "accent": {
+        "masar": "أزرق مسار",
         "emerald": "زمردي",
         "teal": "أزرق مخضر",
         "blue": "أزرق",
@@ -1243,7 +1253,8 @@
       "priority": "الأولوية",
       "received": "وصل",
       "state": "الحالة",
-      "created": "أُرسل"
+      "created": "أُرسل",
+      "quick": "إجراء سريع"
     },
     "priority": {
       "1": "حرجة",
@@ -1253,7 +1264,60 @@
       "5": "للتخطيط"
     },
     "waitingLong": "ينتظر {{age}}",
-    "shown": "{{n}} معروضة"
+    "shown": "{{n}} معروضة",
+    "type": {
+      "all": "كل الأنواع",
+      "approval": "قرارات",
+      "case_fulfilment": "مهام تنفيذ",
+      "workflow_case": "طلبات",
+      "other": "أخرى"
+    },
+    "typeOne": {
+      "approval": "قرار",
+      "case_fulfilment": "مهمة",
+      "workflow_case": "طلب",
+      "other": "عنصر"
+    },
+    "tile": {
+      "waiting": "بانتظارك",
+      "long": "تنتظر أكثر من {{days}} أيام",
+      "longHint": "ابدأ بها أولًا.",
+      "longNone": "لا شيء ينتظر طويلًا.",
+      "mine": "طلباتي المفتوحة",
+      "mineHint": "ما زالت جارية، راجع \"طلباتي\"."
+    },
+    "bulk": {
+      "select": "تحديد",
+      "selectAll": "تحديد كل القرارات",
+      "selectOne": "تحديد {{number}}",
+      "selected": "تم تحديد {{n}}",
+      "hint": "حدّد قرارات لاعتمادها أو رفضها معًا",
+      "approve": "اعتماد المحدد",
+      "reject": "رفض المحدد"
+    },
+    "quick": {
+      "approve": "اعتماد",
+      "approveOne": "اعتماد {{number}}",
+      "rejectOne": "رفض {{number}}",
+      "rejectTitle": "رفض {{number}}؟",
+      "reason": "السبب (سيراه مقدم الطلب)",
+      "confirmReject": "رفض",
+      "done": "تم التنفيذ",
+      "undo": "تراجع",
+      "did": {
+        "approve": "تم اعتماد {{number}}، {{title}}",
+        "reject": "تم رفض {{number}}، {{title}}",
+        "done": "تم تنفيذ {{number}}"
+      },
+      "needsPage": "{{number}} يحتاج منك بيانات إضافية. افتحه لإكمال القرار.",
+      "failed": "تعذّر اتخاذ القرار على {{number}}. حاول مرة أخرى."
+    },
+    "keys": {
+      "move": "تنقل",
+      "approve": "اعتماد",
+      "reject": "رفض",
+      "open": "فتح"
+    }
   },
   "newRequest": {
     "title": "طلب جديد",
@@ -1291,5 +1355,22 @@
     "mine_many": "أرسلتها {{count}} مرة",
     "mine_other": "أرسلتها {{count}} مرة",
     "button": "طلب جديد"
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "titleUnread": "الإشعارات، {{n}} جديد",
+    "markAll": "تعليم الكل كمقروء",
+    "all": "الكل",
+    "needsAction": "تحتاج إجراء",
+    "today": "اليوم",
+    "earlier": "سابقًا",
+    "empty": "لا جديد لديك.",
+    "decide": "{{who}} ينتظر قرارك على",
+    "assigned": "مُسند إليك:",
+    "finished": "انتهى طلبك:",
+    "openInbox": "فتح الوارد"
+  },
+  "back": {
+    "label": "العودة إلى {{to}}"
   }
 }

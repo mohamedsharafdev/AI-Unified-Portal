@@ -19,6 +19,98 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Masar "path lines": thin blue curves and one gold line, fixed behind every screen. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: var(--app-lines);
+  -webkit-mask: url('/path-lines.svg') center / cover no-repeat;
+  mask: url('/path-lines.svg') center / cover no-repeat;
+  opacity: 0.09;
+}
+
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url('/path-line-gold.svg') center / cover no-repeat;
+  opacity: 0.55;
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+/* Cards: solid white tiles with a lighter top edge, so they read as raised. */
+.mantine-Card-root,
+.mantine-Paper-root[data-with-border] {
+  border-color: var(--app-card-border);
+}
+
+:root[data-mantine-color-scheme='light'] .mantine-Card-root {
+  border-top-color: #f3f5f9;
+}
+
+/* Motion: every screen arrives the same way (short rise and fade). */
+@keyframes app-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes app-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.app-enter {
+  animation: app-enter var(--app-dur-3) var(--app-ease) both;
+}
+
+/* Interactive things respond in one rhythm. */
+.mantine-Button-root,
+.mantine-ActionIcon-root,
+.mantine-NavLink-root,
+.mantine-UnstyledButton-root {
+  transition:
+    background-color var(--app-dur-1) var(--app-ease),
+    color var(--app-dur-1) var(--app-ease),
+    box-shadow var(--app-dur-2) var(--app-ease),
+    transform var(--app-dur-1) var(--app-ease);
+}
+
+.mantine-Button-root:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.mantine-Button-root[data-variant='filled'] {
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.15) inset,
+    0 2px 4px rgba(37, 87, 178, 0.25);
+}
+
+.mantine-Menu-dropdown,
+.mantine-Popover-dropdown {
+  animation: app-pop var(--app-dur-2) var(--app-ease) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

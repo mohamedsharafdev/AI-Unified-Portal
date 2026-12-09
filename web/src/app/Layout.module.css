@@ -1,153 +1,62 @@
-.header {
-  background: var(--app-surface);
-  border-bottom: 1px solid var(--app-border);
-}
-
-/* The navy frame: logo, the menu, who is signed in. */
-.navbar {
-  background: var(--app-navy);
-  border-inline-end: 0;
-  color: #fff;
-  display: flex;
-  flex-direction: column;
-}
-
-/* Phones and tablets: the menu opens below the header, so the header and its close button stay in reach. */
-@media (max-width: 61.99em) {
-  .navbar {
-    top: var(--app-header-height);
-    height: calc(100dvh - var(--app-header-height));
-  }
-}
-
-.navTop {
-  height: var(--app-header-height);
-  display: flex;
-  align-items: center;
-  padding-inline: var(--mantine-spacing-md);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  flex-shrink: 0;
-}
-
-.navScroll {
-  flex: 1 1 auto;
-  padding: var(--mantine-spacing-sm);
-}
-
-.navSection {
-  color: rgba(255, 255, 255, 0.68);
-  letter-spacing: 0.02em;
-}
-
-.navBrand {
-  display: flex;
-  align-items: center;
-  gap: var(--mantine-spacing-sm);
-  min-width: 0;
-  color: #fff;
-  border-radius: var(--mantine-radius-sm);
-
-  &:focus-visible {
-    outline: 2px solid var(--mantine-color-gold-4);
-    outline-offset: 2px;
-  }
-}
-
-/* The mark sits on a white tile so the logo's colours read on navy. */
-.markTile {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: var(--mantine-radius-md);
-  background: #fff;
-  box-shadow: var(--mantine-shadow-xs);
-
-  .brand & {
-    width: 36px;
-    height: 36px;
-    box-shadow: none;
-    border: 1px solid var(--app-border);
-  }
-}
-
-.brandText {
-  min-width: 0;
-}
-
-.brandName {
-  line-height: 1.2;
-}
-
-.brandHint {
-  color: rgba(255, 255, 255, 0.72);
-  line-height: 1.3;
-}
-
-.count {
-  background: rgba(255, 255, 255, 0.14);
-  color: #fff;
-}
-
-.countAttention {
-  background: var(--mantine-color-gold-4);
-  color: var(--app-navy);
-}
-
-.navUser {
-  display: flex;
-  align-items: center;
-  gap: var(--mantine-spacing-sm);
-  margin: var(--mantine-spacing-sm);
-  padding: var(--mantine-spacing-sm);
-  border-radius: var(--mantine-radius-md);
-  background: rgba(255, 255, 255, 0.06);
-  flex-shrink: 0;
-}
-
-.navUserName {
-  color: #fff;
-}
-
-.navUserMail {
-  color: rgba(255, 255, 255, 0.72);
-}
-
-.main {
-  background: var(--app-canvas);
+/* Masar frame: a sticky, lightly frosted top bar over the canvas; no side menu. */
+.shell {
   min-height: 100dvh;
-
-  &:focus {
-    outline: none;
-  }
 }
 
-.content {
-  max-width: var(--app-content-max);
-  margin-inline: auto;
-  padding: var(--mantine-spacing-md);
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: var(--app-header-height);
+  background: var(--app-topbar);
+  backdrop-filter: saturate(1.4) blur(14px);
+  box-shadow:
+    0 1px 0 var(--app-border),
+    0 4px 12px -6px rgba(15, 42, 92, 0.12);
+}
 
-  @media (min-width: $mantine-breakpoint-sm) {
-    padding: var(--mantine-spacing-lg);
-  }
+.bar {
+  height: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline: var(--mantine-spacing-md);
 
   @media (min-width: $mantine-breakpoint-lg) {
-    padding: var(--mantine-spacing-xl);
+    padding-inline: 28px;
   }
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: var(--mantine-spacing-sm);
-  border-radius: var(--mantine-radius-sm);
-  color: var(--mantine-color-text);
+  gap: 10px;
+  min-width: 0;
   flex-shrink: 0;
+  border-radius: var(--mantine-radius-sm);
+  margin-inline-end: var(--mantine-spacing-md);
+  color: var(--mantine-color-text);
 }
 
-/* Product mark: a quarter-round tile in the brand colour, mirrored in RTL. */
-/* Company mark (Union Coop rings); the product name beside it carries the accessible name. */
+.brandText {
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.brandName {
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--mantine-color-text);
+}
+
+.brandHint {
+  font-size: 11.5px;
+  color: var(--app-text-muted);
+}
+
+/* Company mark; the product name beside it carries the accessible name. */
 .brandMark {
   display: block;
   width: 32px;
@@ -163,48 +72,195 @@
   object-fit: contain;
 }
 
+.links {
+  display: flex;
+  align-self: stretch;
+  gap: 2px;
+}
+
+.link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 14px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--app-text-muted);
+  text-decoration: none;
+  transition: color var(--app-dur-1) var(--app-ease);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline: 12px;
+    bottom: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--mantine-color-brand-6);
+    transform: scaleX(0);
+    transition: transform var(--app-dur-2) var(--app-ease);
+  }
+
+  &:hover {
+    color: var(--mantine-color-text);
+  }
+
+  &[data-active] {
+    color: var(--mantine-color-text);
+  }
+
+  &[data-active]::after {
+    transform: scaleX(1);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: -6px;
+    border-radius: 10px;
+  }
+}
+
+/* Waiting count: gold, the one colour that says "for you". */
+.count {
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 6px;
+  border-radius: 10px;
+  background: var(--app-gold);
+  color: #2b2100;
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .search {
   flex: 1 1 auto;
-  max-width: 28rem;
-  margin-inline-start: var(--mantine-spacing-lg);
+  max-width: 22rem;
+  margin-inline-start: auto;
+
+  & input {
+    background: var(--mantine-color-body);
+  }
+}
+
+.right {
+  flex-shrink: 0;
+}
+
+.newBtn {
+  height: 38px;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.15) inset,
+    0 6px 16px -4px rgba(37, 87, 178, 0.45) !important;
+}
+
+.sep {
+  width: 1px;
+  height: 24px;
+  background: var(--app-border);
+  margin-inline: 4px;
+
+  @media (max-width: 61.99em) {
+    display: none;
+  }
+}
+
+.tools {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: rgba(15, 42, 92, 0.04);
+}
+
+.tool {
+  color: var(--app-text-muted);
+
+  &:hover,
+  &[data-active] {
+    background: var(--mantine-color-brand-light);
+    color: var(--mantine-color-brand-7);
+  }
 }
 
 .account {
   border-radius: 999px;
+  margin-inline-start: 4px;
+
+  & > div {
+    box-shadow: 0 0 0 3px rgba(37, 87, 178, 0.18);
+  }
 }
 
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.main {
+  position: relative;
+
+  &:focus {
+    outline: none;
+  }
 }
 
-.link {
-  border-radius: var(--mantine-radius-sm);
+.content {
+  max-width: 1600px;
+  margin-inline: auto;
+  padding: var(--mantine-spacing-md);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    padding: var(--mantine-spacing-lg);
+  }
+
+  @media (min-width: $mantine-breakpoint-lg) {
+    padding: 28px 40px 40px;
+  }
+}
+
+/* Phone menu: a drawer under the top bar, so the bar and its close button stay in reach. */
+.drawerInner {
+  top: var(--app-header-height);
+  height: calc(100dvh - var(--app-header-height));
+}
+
+.drawerOverlay {
+  top: var(--app-header-height);
+}
+
+.drawer {
+  height: 100%;
+}
+
+.drawerNav {
+  display: flex;
+  flex-direction: column;
+  padding-block: var(--mantine-spacing-sm);
+}
+
+.drawerLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding-inline: var(--mantine-spacing-md);
+  border-radius: 10px;
+  margin-inline: var(--mantine-spacing-xs);
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.82);
-  margin-bottom: 2px;
+  color: var(--mantine-color-text);
+  text-decoration: none;
 
-  @mixin hover {
-    background: rgba(255, 255, 255, 0.07);
-    color: #fff;
+  &:hover {
+    background: var(--app-row-hover);
   }
 
-  & [class*='description'] {
-    color: rgba(255, 255, 255, 0.72);
-  }
-
-  &[data-active],
-  &[data-active]:hover {
-    background: rgba(255, 255, 255, 0.14);
-    color: #fff;
+  &[data-active] {
+    background: var(--mantine-color-brand-light);
+    color: var(--mantine-color-brand-7);
     font-weight: 600;
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
   }
 
-  &:focus-visible {
-    outline: 2px solid var(--mantine-color-gold-4);
-    outline-offset: -2px;
+  & .count {
+    margin-inline-start: auto;
   }
 }
 

@@ -16,13 +16,13 @@ import { type Accent, ACCENTS } from './accents';
  */
 
 // Royal emerald: primary actions, links, focus ring (an organisation may pick another accent).
-const brand: MantineColorsTuple = ACCENTS.emerald;
+const brand: MantineColorsTuple = ACCENTS.masar;
 
 // Cool neutral for surfaces and text, matched to the brand and its deep frame ("sand" keeps its name for the components that use it).
 const sand: MantineColorsTuple = ['#f4f6fa', '#eef1f6', '#e3e8ef', '#cdd5e0', '#a4afbf', '#7b8799', '#56627a', '#3f4a5c', '#273244', '#111a2b'];
 
 // The logo's gold ring: counts and highlights on the deep frame only, never text on white.
-const gold: MantineColorsTuple = ['#fff8e1', '#ffefb3', '#fde485', '#f8d755', '#f2c824', '#e0b314', '#c39a0c', '#9c7a07', '#765b04', '#4f3c02'];
+const gold: MantineColorsTuple = ['#fdf6d6', '#fbeeb0', '#f7e083', '#f2d052', '#e0b400', '#c9a100', '#a88500', '#7a6200', '#5e4b00', '#3f3200'];
 
 /** The frame (navigation, welcome card): the brand's darkest shade, deepened towards black. */
 function frameOf(darkest: string): string {
@@ -33,8 +33,8 @@ function frameOf(darkest: string): string {
 
 export const theme = createTheme({
   primaryColor: 'brand',
-  primaryShade: { light: 7, dark: 4 },
-  colors: { brand, sand, gold },
+  primaryShade: { light: 6, dark: 4 },
+  colors: { brand, sand, gold, dark: ['#e6ecf7', '#c3cde0', '#9fb0cf', '#7a8db3', '#2f4570', '#24365a', '#1b2e52', '#12213d', '#0d1a34', '#0a1630'] },
   white: '#ffffff',
   black: sand[9],
   fontFamily: "'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif",
@@ -60,17 +60,18 @@ export const theme = createTheme({
   spacing: { xs: rem(4), sm: rem(8), md: rem(16), lg: rem(24), xl: rem(32) },
   radius: { xs: rem(4), sm: rem(8), md: rem(12), lg: rem(18), xl: rem(24) },
   defaultRadius: 'sm',
+  // Layered, "raised" shadows (Masar): cards sit on the canvas like solid tiles, menus float above.
   shadows: {
-    xs: '0 1px 2px rgba(17, 26, 43, 0.04), 0 1px 3px rgba(17, 26, 43, 0.04)',
-    sm: '0 1px 2px rgba(17, 26, 43, 0.04), 0 4px 12px rgba(17, 26, 43, 0.06)',
-    md: '0 8px 24px rgba(17, 26, 43, 0.10)',
-    lg: '0 16px 40px rgba(11, 42, 79, 0.18)',
+    xs: '0 1px 1px rgba(15, 42, 92, 0.04), 0 2px 4px rgba(15, 42, 92, 0.05)',
+    sm: '0 1px 1px rgba(15, 42, 92, 0.04), 0 2px 4px rgba(15, 42, 92, 0.05), 0 8px 16px -4px rgba(15, 42, 92, 0.10), 0 20px 32px -12px rgba(15, 42, 92, 0.12)',
+    md: '0 4px 8px rgba(15, 42, 92, 0.08), 0 24px 48px -8px rgba(15, 42, 92, 0.25)',
+    lg: '0 4px 8px rgba(15, 42, 92, 0.08), 0 28px 56px -12px rgba(15, 42, 92, 0.35)',
   },
   focusRing: 'auto',
   cursorType: 'pointer',
   components: {
     Button: { defaultProps: { radius: 'sm' } },
-    Card: { defaultProps: { radius: 'md', withBorder: true, padding: 'lg', shadow: 'xs' } },
+    Card: { defaultProps: { radius: 'md', withBorder: true, padding: 'lg', shadow: 'sm' } },
     Paper: { defaultProps: { radius: 'md' } },
     TextInput: { defaultProps: { size: 'md' } },
     Textarea: { defaultProps: { size: 'md', autosize: true, minRows: 3 } },
@@ -99,15 +100,29 @@ export const cssVariablesResolver: CSSVariablesResolver = (t) => ({
   variables: {
     '--app-header-height': rem(60),
     '--app-navbar-width': rem(264),
+    // Motion: one easing curve and three durations for the whole portal (reduced motion turns them off).
+    '--app-ease': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+    '--app-dur-1': '120ms',
+    '--app-dur-2': '200ms',
+    '--app-dur-3': '280ms',
+    '--app-gold': t.colors.gold![4]!,
+    '--app-gold-ink': t.colors.gold![7]!,
+    '--app-danger': '#c23a3a',
     '--app-content-max': rem(1200),
-    '--app-navy': frameOf(t.colors.brand![9]!),
+    // The frame (navy): Masar's darkest blue as it is; other accents deepen theirs towards black.
+    '--app-navy': t.colors.brand![9]! === '#0f2a5c' ? '#0f2a5c' : frameOf(t.colors.brand![9]!),
     // The welcome card: the frame into the brand colour, with a soft light at the far end (mirrors in RTL via the component).
     '--app-hero-bg': `radial-gradient(90% 120% at 100% 0%, ${t.colors.brand![4]!}66 0%, transparent 60%), linear-gradient(115deg, ${frameOf(t.colors.brand![9]!)} 0%, ${t.colors.brand![8]!} 62%, ${t.colors.brand![6]!} 100%)`,
     '--app-hero-bg-rtl': `radial-gradient(90% 120% at 0% 0%, ${t.colors.brand![4]!}66 0%, transparent 60%), linear-gradient(245deg, ${frameOf(t.colors.brand![9]!)} 0%, ${t.colors.brand![8]!} 62%, ${t.colors.brand![6]!} 100%)`,
   },
   light: {
     '--app-surface': t.white,
-    '--app-canvas': t.colors.sand![0]!,
+    '--app-canvas': '#eef1f6',
+    '--app-topbar': 'rgba(255, 255, 255, 0.82)',
+    '--app-row-hover': '#f6f8fd',
+    '--app-row-selected': '#eef3fc',
+    '--app-card-border': '#e6eaf1',
+    '--app-lines': '#2557b2',
     '--app-border': t.colors.sand![2]!,
     '--app-border-strong': t.colors.sand![3]!,
     '--app-text-muted': t.colors.sand![6]!,
@@ -127,12 +142,25 @@ export const cssVariablesResolver: CSSVariablesResolver = (t) => ({
       ]),
     ),
   },
+  // Dark: deep navy surfaces (not grey), the same blue and gold, softer lines.
   dark: {
-    '--app-surface': t.colors.dark![7]!,
-    '--app-canvas': t.colors.dark![8]!,
-    '--app-border': t.colors.dark![4]!,
-    '--app-text-muted': t.colors.dark![2]!,
-    '--app-nav-active-bg': t.colors.dark![5]!,
+    '--app-surface': '#12213d',
+    '--app-canvas': '#0a1630',
+    '--app-topbar': 'rgba(13, 26, 52, 0.85)',
+    '--app-border': '#24365a',
+    '--app-border-strong': '#2f4570',
+    '--app-card-border': '#1f3155',
+    '--app-text-muted': '#9fb0cf',
+    '--app-nav-active-bg': '#1b2e52',
+    '--app-row-hover': '#16284a',
+    '--app-row-selected': '#1a3160',
+    '--app-lines': '#7599d8',
+    '--mantine-color-body': '#0a1630',
+    '--mantine-color-text': '#e6ecf7',
+    '--mantine-color-dimmed': '#9fb0cf',
+    '--mantine-color-default': '#12213d',
+    '--mantine-color-default-hover': '#1b2e52',
+    '--mantine-color-default-border': '#2f4570',
   },
 });
 
@@ -156,5 +184,5 @@ export const OUTCOME_COLOR: Record<string, string> = {
 
 /** The theme with the organisation's brand colour (one of the validated accents). */
 export function themeFor(accent: Accent) {
-  return accent === 'emerald' ? theme : mergeThemeOverrides(theme, { colors: { brand: ACCENTS[accent] } });
+  return accent === 'masar' ? theme : mergeThemeOverrides(theme, { colors: { brand: ACCENTS[accent] } });
 }

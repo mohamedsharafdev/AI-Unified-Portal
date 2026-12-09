@@ -96,7 +96,7 @@ test('Organisation settings change the portal for everyone, in both languages', 
   await omar.getByRole('region', { name: 'Name and logo' }).getByRole('button', { name: 'Save' }).click();
   await expect(
     omar
-      .getByRole('link', { name: /^Services Portal/ })
+      .getByRole('link', { name: /^Masar/ })
       .filter({ visible: true })
       .first(),
   ).toBeVisible();

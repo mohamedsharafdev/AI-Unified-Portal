@@ -7,6 +7,8 @@ import type { MantineColorsTuple } from '@mantine/core';
  * focus rings stay legible. Red, orange and yellow are left out: they mean errors and warnings.
  */
 export const ACCENTS = {
+  // Masar blue (the default since the Masar identity, 9 Dec 2026): navy frame, blue actions, gold highlights.
+  masar: ['#eaf0fa', '#d3def3', '#a6bde6', '#7599d8', '#4d7acb', '#3466c0', '#2557b2', '#1b4797', '#163b7c', '#0f2a5c'],
   // Royal emerald: the default since the 9 Dec 2026 refresh (with the logo's gold for highlights).
   emerald: ['#e7f6f0', '#c9eadd', '#93d4ba', '#5cbd97', '#2fa57a', '#168c64', '#0b7553', '#075e44', '#054a36', '#033327'],
   teal: ['#e8f4f4', '#cfe5e6', '#a0cbcd', '#6eb0b3', '#47999d', '#2e8a8f', '#1f7a80', '#14656b', '#0d545a', '#06434a'],

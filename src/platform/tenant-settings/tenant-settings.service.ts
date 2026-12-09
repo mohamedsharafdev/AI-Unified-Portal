@@ -68,7 +68,7 @@ export class TenantSettingsService {
     await this.requireAdmin();
     const { tenantId } = currentDbContext();
     const { rows } = await currentTx().query(
-      `SELECT t.slug, s.portal_name, s.portal_name_ar, coalesce(s.accent, 'emerald') AS accent, s.custom_domain, s.domain_token,
+      `SELECT t.slug, s.portal_name, s.portal_name_ar, coalesce(s.accent, 'masar') AS accent, s.custom_domain, s.domain_token,
               s.domain_verified_at, coalesce(s.version, 0) AS version,
               (SELECT to_char(l.updated_at AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS') FROM app.tenant_logo l WHERE l.tenant_id = t.id) AS logo_version
          FROM app.tenant t LEFT JOIN app.tenant_settings s ON s.tenant_id = t.id WHERE t.id = $1`,

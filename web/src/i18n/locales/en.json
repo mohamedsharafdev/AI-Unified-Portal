@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "Services Portal",
+    "name": "Masar",
     "skipToContent": "Skip to content",
     "loading": "Loading…",
     "retry": "Try again",
@@ -32,14 +32,23 @@
     "closeMenu": "Close menu",
     "studio": "Studio",
     "studioHint": "Design services",
-    "portalHint": "Requests and approvals"
+    "portalHint": "Requests and approvals",
+    "services": "Services",
+    "reports": "Reports",
+    "settings": "Settings",
+    "admin": "Administration",
+    "waitingCount": "{{n}} waiting for you"
   },
   "header": {
-    "searchPlaceholder": "Search services and requests",
+    "searchPlaceholder": "Find a request, service or person",
     "search": "Search",
     "language": "العربية",
     "languageLabel": "Switch to Arabic",
-    "account": "Account menu"
+    "account": "Account menu",
+    "light": "Light",
+    "dark": "Dark",
+    "appearance": "Appearance",
+    "languageTitle": "Language"
   },
   "home": {
     "greeting": "Welcome back, {{name}}",
@@ -1087,6 +1096,7 @@
       "colourTitle": "Brand colour",
       "colourHint": "Used for buttons, links and the selected menu item. Each choice keeps text readable.",
       "accent": {
+        "masar": "Masar blue",
         "emerald": "Emerald",
         "teal": "Ink teal",
         "blue": "Blue",
@@ -1258,7 +1268,8 @@
       "priority": "Priority",
       "received": "Received",
       "state": "State",
-      "created": "Sent"
+      "created": "Sent",
+      "quick": "Quick action"
     },
     "priority": {
       "1": "Critical",
@@ -1268,7 +1279,60 @@
       "5": "Planning"
     },
     "waitingLong": "Waiting {{age}}",
-    "shown": "{{n}} shown"
+    "shown": "{{n}} shown",
+    "type": {
+      "all": "All types",
+      "approval": "Decisions",
+      "case_fulfilment": "Fulfilment tasks",
+      "workflow_case": "Requests",
+      "other": "Other"
+    },
+    "typeOne": {
+      "approval": "Decision",
+      "case_fulfilment": "Task",
+      "workflow_case": "Request",
+      "other": "Item"
+    },
+    "tile": {
+      "waiting": "Waiting for you",
+      "long": "Waiting more than {{days}} days",
+      "longHint": "Look at these first.",
+      "longNone": "Nothing is waiting long.",
+      "mine": "My open requests",
+      "mineHint": "Still running, see \"My requests\"."
+    },
+    "bulk": {
+      "select": "Select",
+      "selectAll": "Select all decisions",
+      "selectOne": "Select {{number}}",
+      "selected": "{{n}} selected",
+      "hint": "Select decisions to approve or reject together",
+      "approve": "Approve selected",
+      "reject": "Reject selected"
+    },
+    "quick": {
+      "approve": "Approve",
+      "approveOne": "Approve {{number}}",
+      "rejectOne": "Reject {{number}}",
+      "rejectTitle": "Reject {{number}}?",
+      "reason": "Reason (the requester will see it)",
+      "confirmReject": "Reject",
+      "done": "Mark done",
+      "undo": "Undo",
+      "did": {
+        "approve": "Approved {{number}}, {{title}}",
+        "reject": "Rejected {{number}}, {{title}}",
+        "done": "Marked {{number}} done"
+      },
+      "needsPage": "{{number}} needs more from you. Open it to finish the decision.",
+      "failed": "{{number}} could not be decided. Try again."
+    },
+    "keys": {
+      "move": "move",
+      "approve": "approve",
+      "reject": "reject",
+      "open": "open"
+    }
   },
   "newRequest": {
     "title": "New request",
@@ -1290,5 +1354,22 @@
     "mine_one": "You sent it once",
     "mine_other": "You sent it {{count}} times",
     "button": "New request"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "titleUnread": "Notifications, {{n}} new",
+    "markAll": "Mark all as read",
+    "all": "All",
+    "needsAction": "Needs action",
+    "today": "Today",
+    "earlier": "Earlier",
+    "empty": "You are all caught up.",
+    "decide": "{{who}} needs your decision on",
+    "assigned": "Assigned to you:",
+    "finished": "Your request finished:",
+    "openInbox": "Open the inbox"
+  },
+  "back": {
+    "label": "Back to {{to}}"
   }
 }

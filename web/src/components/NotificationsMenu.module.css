@@ -1,0 +1,106 @@
+.bell {
+  color: var(--app-text-muted);
+
+  &[data-open],
+  &:hover {
+    background: var(--mantine-color-brand-light);
+    color: var(--mantine-color-brand-7);
+  }
+}
+
+.panel {
+  overflow: hidden;
+
+  @media (max-width: 30em) {
+    width: calc(100vw - 16px) !important;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 10px;
+}
+
+.group {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--app-text-muted);
+  padding: 10px 16px 4px;
+}
+
+.item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 16px;
+  align-items: start;
+  text-align: start;
+  transition: background-color var(--app-dur-1) var(--app-ease);
+
+  &:hover {
+    background: var(--app-row-hover);
+  }
+
+  &[data-unread] {
+    background: var(--app-row-selected);
+  }
+
+  &[data-unread]::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: 6px;
+    top: 22px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--mantine-color-brand-6);
+  }
+}
+
+.icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-7);
+
+  &[data-kind='decide'] {
+    background: var(--mantine-color-gold-0);
+    color: var(--mantine-color-gold-7);
+  }
+
+  &[data-kind='assigned'] {
+    background: #e8ecf3;
+    color: var(--app-navy);
+  }
+}
+
+.body {
+  min-width: 0;
+}
+
+.ref {
+  font-weight: 600;
+  color: var(--mantine-color-brand-7);
+}
+
+.time {
+  white-space: nowrap;
+}
+
+.foot {
+  display: flex;
+  justify-content: center;
+  padding: 8px;
+  border-top: 1px solid var(--app-border);
+}
+
+.emptyIcon {
+  color: var(--app-text-muted);
+}
