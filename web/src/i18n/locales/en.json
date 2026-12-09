@@ -700,7 +700,9 @@
       "studioRoles": "Studio roles",
       "studioRolesHint": "Who may design, publish, administer or audit in the Studio.",
       "audit": "Studio audit",
-      "auditHint": "Everything done in the Studio, who did it and when."
+      "auditHint": "Everything done in the Studio, who did it and when.",
+      "notifications": "Notifications",
+      "notificationsHint": "Emails and Teams messages the portal sends, in English and Arabic."
     },
     "people": {
       "title": "People",
@@ -865,6 +867,80 @@
       "revokeTitle": "Revoke role",
       "revokeMessage": "Members of {{name}} lose {{role}}.",
       "revoked": "Role revoked"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "subtitle": "What the portal tells people, when, and how: by email or in Teams, in English and Arabic.",
+      "new": "New notification",
+      "templates": "Messages",
+      "log": "Sent messages",
+      "empty": "No notifications yet",
+      "allTypes": "All request types",
+      "off": "Off",
+      "on": "On",
+      "channel": {
+        "email": "Email",
+        "teams": "Teams",
+        "sms": "SMS"
+      },
+      "to": {
+        "requester": "Requester",
+        "approvers": "Approvers",
+        "assignee": "Assignee",
+        "group": "Group",
+        "user": "Person"
+      },
+      "event": {
+        "task.created.v1": "A request is created",
+        "task.state_changed.v1": "A request changes state",
+        "task.assigned.v1": "A request is assigned",
+        "approval.started.v1": "A request is submitted for approval",
+        "approval.step_opened.v1": "An approval step opens",
+        "approval.reassigned.v1": "An approval is reassigned",
+        "approval.escalated.v1": "An approval is escalated",
+        "approval.returned.v1": "A request is returned for changes",
+        "approval.completed.v1": "Approval is decided",
+        "sla.warning.v1": "A deadline is near",
+        "sla.breached.v1": "A deadline is missed"
+      },
+      "all": "All",
+      "status": {
+        "queued": "Waiting",
+        "sent": "Sent",
+        "failed": "Retrying",
+        "dead": "Failed",
+        "skipped": "Not sent"
+      },
+      "statusLabel": "Status",
+      "logEmpty": "Nothing sent yet",
+      "when": "When",
+      "toWhom": "To",
+      "message": "Message",
+      "untitled": "Untitled notification",
+      "whenTitle": "When and to whom",
+      "name": "Name (English)",
+      "nameAr": "Name (Arabic)",
+      "eventLabel": "Send when",
+      "requestType": "For",
+      "condition": "Only if (optional)",
+      "conditionHelp": "For example outcome == 'rejected'. You can use: {{fields}}",
+      "conditionHelpNone": "For example priority <= 2",
+      "recipients": "Send to",
+      "group": "Group",
+      "addGroup": "Add a group",
+      "channelLabel": "Channel",
+      "textTitle": "Text",
+      "language": "Language",
+      "subject": "Subject",
+      "body": "Message",
+      "bodyHelpEmail": "HTML is allowed. Values in double curly brackets are filled in for each person.",
+      "bodyHelpText": "Plain text. Values in double curly brackets are filled in for each person.",
+      "insert": "Insert a value",
+      "preview": "Preview",
+      "previewOf": "Preview ({{lang}})",
+      "save": "Save",
+      "saved": "Notification saved",
+      "arabicMissing": "No Arabic text yet: Arabic readers will get the English text."
     }
   },
   "cw": {

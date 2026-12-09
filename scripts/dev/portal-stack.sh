@@ -46,7 +46,9 @@ export NODE_ENV=development PORT=3000 DATABASE_SSL_MODE=disable PRINCIPAL_CACHE_
   DATABASE_URL_RW="postgres://app_rw:dev-rw@${db_host}/${db}" \
   DATABASE_URL_WORKER="postgres://app_worker:dev-worker@${db_host}/${db}" \
   NODE_EXTRA_CA_CERTS="$root/web/.tmp/idp-cert.pem" \
-  DIRECTORY_CLIENT_ID=portal-directory DIRECTORY_CLIENT_SECRET=dev-directory-secret
+  DIRECTORY_CLIENT_ID=portal-directory DIRECTORY_CLIENT_SECRET=dev-directory-secret \
+  TEAMS_WEBHOOK_URL=https://localhost:8443/teams/messages PORTAL_BASE_URL="http://localhost:5173" \
+  SMTP_URL="${SMTP_URL:-smtp://localhost:1025}" SMTP_FROM="Services Portal <portal@demo.example>"
 MIGRATOR_URL="$migrator_url" node scripts/dev/seed-demo.mjs
 
 start() { # name, then the command

@@ -54,6 +54,8 @@ const schema = z.object({
   DIRECTORY_CLIENT_SECRET: z.string().optional(),
   /** Minutes between scheduled directory syncs per tenant; 0 = only "Sync now" in the Studio. */
   DIRECTORY_SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(60),
+  /** Teams notification bot endpoint (POST {recipient, title, text}); unset = Teams channel off (messages skipped, visibly). */
+  TEAMS_WEBHOOK_URL: z.string().url().optional(),
   NOTIFICATION_POLL_INTERVAL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
 });
 

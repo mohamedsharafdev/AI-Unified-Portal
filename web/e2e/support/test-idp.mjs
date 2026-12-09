@@ -12,6 +12,9 @@
  * GET /v1.0/groups?$expand=members, in Graph's shapes. People marked
  * "portal": false in the users file exist only here until an admin adds them.
  *
+ * And it stands in for the Teams notification bot: POST /teams/messages
+ * stores what Teams would show; GET /teams lists it (newest first).
+ *
  * Never deploy this. It serves HTTPS with a self-signed certificate because
  * tenant_idp only accepts https issuers.
  *
@@ -46,6 +49,7 @@ const jwk = { ...(await exportJWK(publicKey)), kid: 'test-1', alg: 'RS256', use:
 // Directory groups (id -> name); by default next to the users file.
 const groupNames = JSON.parse(readFileSync(args.groups ?? path.join(path.dirname(args.users), 'directory-groups.json'), 'utf8'));
 const directoryTokens = new Set();
+const teamsMessages = []; // { at, recipient, title, text }
 const codes = new Map(); // code -> { user, clientId, redirectUri, challenge, nonce, scope, exp }
 const refreshTokens = new Map(); // token -> { user, clientId, scope }
 
@@ -209,6 +213,29 @@ const server = createServer({ cert: readFileSync(args.cert), key: readFileSync(a
           members: users.filter((u) => (u.groups ?? []).includes(id)).map((u) => ({ '@odata.type': '#microsoft.graph.user', id: u.oid })),
         })),
       });
+    }
+    if (url.pathname === '/teams/messages' && req.method === 'POST') {
+      let raw = '';
+      for await (const chunk of req) raw += chunk;
+      const m = JSON.parse(raw);
+      teamsMessages.unshift({ at: new Date().toISOString(), recipient: String(m.recipient ?? ''), title: m.title ?? null, text: String(m.text ?? '') });
+      teamsMessages.length = Math.min(teamsMessages.length, 500);
+      return json(res, 200, { ok: true });
+    }
+    if (url.pathname === '/teams/messages' && req.method === 'GET') return json(res, 200, teamsMessages);
+    if (url.pathname === '/teams') {
+      const nameOf = (oid) => users.find((u) => u.oid === oid)?.name ?? oid;
+      const items = teamsMessages
+        .map((m) => `<li><b>${esc(nameOf(m.recipient))}</b> <small>${esc(m.at)}</small><p dir="auto">${esc(m.text)}</p></li>`)
+        .join('');
+      return send(
+        res,
+        200,
+        `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Teams messages (test)</title>
+<style>body{font:15px system-ui;margin:24px;background:#f3f1ec}ul{list-style:none;padding:0}li{background:#fff;padding:12px;border-radius:8px;margin:8px 0}small{color:#6b6659}</style>
+<h1>Teams messages (test stand-in)</h1><p>What the portal sent to Microsoft Teams, newest first. Reload to update.</p><ul>${items || '<li>No messages yet</li>'}</ul></html>`,
+        { 'Content-Type': 'text/html; charset=utf-8' },
+      );
     }
     if (url.pathname === '/logout') {
       const to = url.searchParams.get('post_logout_redirect_uri');

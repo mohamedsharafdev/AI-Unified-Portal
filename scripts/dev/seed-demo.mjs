@@ -23,6 +23,7 @@ import configMod from '../../dist/platform/shared/config/config.js';
 import dbMod from '../../dist/platform/shared/database/database.service.js';
 import studioMod from '../../dist/platform/studio/studio.service.js';
 import typeSettingsMod from '../../dist/platform/catalog/type-settings.js';
+import notificationAdminMod from '../../dist/platform/notification/notification-admin.service.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 // Everyone in the mock directory except people marked portal: false (they are added in the Studio).
@@ -241,6 +242,11 @@ for (const file of ['job-change-request.json', 'fish-quotation.json']) {
   await asStudio(huda, 'designer', () => studio.submit(change.id));
   await asStudio(sara, 'publisher', () => studio.publish(change.id, 'Loaded from Git'));
 }
+
+// Default Case Workflow notifications (EN/AR), edited afterwards in the Studio.
+const notifications = new notificationAdminMod.NotificationAdminService();
+const defaults = JSON.parse(readFileSync(path.join(root, 'definitions/case-workflow/notifications.json'), 'utf8'));
+for (const tpl of defaults.templates) await asStudio(omar, 'admin', () => notifications.create(tpl));
 
 await db.onApplicationShutdown();
 console.log(`demo tenant ready: open the portal with ?tenant=demo (IdP ${IDP_ISSUER})`);

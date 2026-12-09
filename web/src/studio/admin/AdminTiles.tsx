@@ -1,5 +1,5 @@
 import { Card, Group, Stack, Text, ThemeIcon, Title, UnstyledButton } from '@mantine/core';
-import { IconHistory, IconHierarchy2, IconShieldLock, IconUsers, IconUsersGroup } from '@tabler/icons-react';
+import { IconBell, IconHistory, IconHierarchy2, IconShieldLock, IconUsers, IconUsersGroup } from '@tabler/icons-react';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -18,6 +18,7 @@ export const ADMIN_AREAS: AdminArea[] = [
   { key: 'people', to: '/studio/people', icon: IconUsers },
   { key: 'departments', to: '/studio/departments', icon: IconHierarchy2 },
   { key: 'groups', to: '/studio/groups', icon: IconUsersGroup },
+  { key: 'notifications', to: '/studio/notifications', icon: IconBell, adminOnly: true },
   { key: 'studioRoles', to: '/studio/roles', icon: IconShieldLock },
   { key: 'audit', to: '/studio/audit', icon: IconHistory },
 ];

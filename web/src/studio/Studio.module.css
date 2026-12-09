@@ -227,3 +227,10 @@
   gap: var(--mantine-spacing-sm);
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
 }
+
+.previewFrame {
+  width: 100%;
+  min-height: 12rem;
+  border: 0;
+  background: var(--app-surface);
+}

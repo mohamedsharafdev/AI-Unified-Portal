@@ -693,7 +693,9 @@
       "studioRoles": "أدوار الاستوديو",
       "studioRolesHint": "من يصمم أو ينشر أو يدير أو يدقق في الاستوديو.",
       "audit": "سجل الاستوديو",
-      "auditHint": "كل ما تم في الاستوديو، ومن قام به ومتى."
+      "auditHint": "كل ما تم في الاستوديو، ومن قام به ومتى.",
+      "notifications": "الإشعارات",
+      "notificationsHint": "رسائل البريد ورسائل Teams التي ترسلها البوابة، بالعربية والإنجليزية."
     },
     "people": {
       "title": "الموظفون",
@@ -852,6 +854,80 @@
       "revokeTitle": "سحب الدور",
       "revokeMessage": "سيفقد أعضاء {{name}} الدور {{role}}.",
       "revoked": "تم سحب الدور"
+    },
+    "notifications": {
+      "title": "الإشعارات",
+      "subtitle": "ما تبلغ به البوابة الموظفين ومتى وكيف: بالبريد أو في Teams، بالعربية والإنجليزية.",
+      "new": "إشعار جديد",
+      "templates": "الرسائل",
+      "log": "الرسائل المرسلة",
+      "empty": "لا توجد إشعارات بعد",
+      "allTypes": "كل أنواع الطلبات",
+      "off": "متوقف",
+      "on": "مفعّل",
+      "channel": {
+        "email": "البريد",
+        "teams": "Teams",
+        "sms": "رسالة نصية"
+      },
+      "to": {
+        "requester": "مقدم الطلب",
+        "approvers": "المعتمدون",
+        "assignee": "المكلّف",
+        "group": "مجموعة",
+        "user": "موظف"
+      },
+      "event": {
+        "task.created.v1": "إنشاء طلب",
+        "task.state_changed.v1": "تغيّر حالة الطلب",
+        "task.assigned.v1": "إسناد طلب",
+        "approval.started.v1": "إرسال الطلب للاعتماد",
+        "approval.step_opened.v1": "بدء خطوة اعتماد",
+        "approval.reassigned.v1": "إعادة إسناد اعتماد",
+        "approval.escalated.v1": "تصعيد اعتماد",
+        "approval.returned.v1": "إعادة الطلب للتعديل",
+        "approval.completed.v1": "البت في الاعتماد",
+        "sla.warning.v1": "اقتراب الموعد النهائي",
+        "sla.breached.v1": "تجاوز الموعد النهائي"
+      },
+      "all": "الكل",
+      "status": {
+        "queued": "بالانتظار",
+        "sent": "أُرسلت",
+        "failed": "إعادة المحاولة",
+        "dead": "فشلت",
+        "skipped": "لم تُرسل"
+      },
+      "statusLabel": "الحالة",
+      "logEmpty": "لم يُرسل شيء بعد",
+      "when": "الوقت",
+      "toWhom": "إلى",
+      "message": "الرسالة",
+      "untitled": "إشعار بدون اسم",
+      "whenTitle": "متى ولمن",
+      "name": "الاسم (بالإنجليزية)",
+      "nameAr": "الاسم (بالعربية)",
+      "eventLabel": "يُرسل عند",
+      "requestType": "لنوع الطلب",
+      "condition": "بشرط (اختياري)",
+      "conditionHelp": "مثال: outcome == 'rejected'. يمكنك استخدام: {{fields}}",
+      "conditionHelpNone": "مثال: priority <= 2",
+      "recipients": "يُرسل إلى",
+      "group": "مجموعة",
+      "addGroup": "إضافة مجموعة",
+      "channelLabel": "القناة",
+      "textTitle": "النص",
+      "language": "اللغة",
+      "subject": "الموضوع",
+      "body": "الرسالة",
+      "bodyHelpEmail": "يمكن استخدام HTML. القيم بين الأقواس المزدوجة تُملأ لكل موظف.",
+      "bodyHelpText": "نص عادي. القيم بين الأقواس المزدوجة تُملأ لكل موظف.",
+      "insert": "إدراج قيمة",
+      "preview": "معاينة",
+      "previewOf": "معاينة ({{lang}})",
+      "save": "حفظ",
+      "saved": "تم حفظ الإشعار",
+      "arabicMissing": "لا يوجد نص عربي بعد: سيصل النص الإنجليزي لقراء العربية."
     }
   },
   "cw": {
