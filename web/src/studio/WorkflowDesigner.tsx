@@ -51,7 +51,7 @@ function useConditionFields(ctx: EditorContext): string[] | null {
   return schema ? schema.fields.map((f) => f.key) : null;
 }
 
-const blankStage = (n: number): StageSpec => ({ key: `stage_${n}`, name: `Stage ${n}`, approvers: [{ type: 'manager_of_requester' }] });
+const blankStage = (n: number): StageSpec => ({ key: `stage_${n}`, name: `Stage ${n}`, nameAr: `المرحلة ${n}`, approvers: [{ type: 'manager_of_requester' }] });
 
 /**
  * Workflow Designer: the approval stages as a flow (start, stages in order, end;

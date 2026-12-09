@@ -542,7 +542,9 @@ const BLANK_FORM = (t: (k: string) => string) => ({
     },
   ],
 });
-const BLANK_FLOW = { stages: [{ key: 'manager', name: 'Line manager', approvers: [{ type: 'manager_of_requester' }], slaMinutes: 480 }] };
+const BLANK_FLOW = {
+  stages: [{ key: 'manager', name: 'Line manager', nameAr: 'المدير المباشر', approvers: [{ type: 'manager_of_requester' }], slaMinutes: 480 }],
+};
 
 /** Adds a new or existing definition to the change; a new service also gets a starter form and workflow. */
 function AddItemModal({

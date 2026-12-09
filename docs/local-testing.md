@@ -33,6 +33,14 @@ This runs the whole portal on your computer: the database, a test sign-in page, 
 | Omar Haddad | Line manager and IT reviewer: approves leave, access and equipment requests. |
 | Sara Khalil | Finance: approves equipment above 5,000 AED. |
 | Yousef Rahman | IT service desk: second approval for system access. |
+| Huda Saleh, Khalid Nasser | Huda designs services in the Studio; Khalid is a staff member outside the test group. |
+| Faisal Al Harbi | Head of Sales: the department head approver. |
+| Mariam Al Qahtani | HR director. |
+| Noura Al Shehri | Sales. In the directory (mock AD) only, until you add her from the Studio. |
+
+**Where notifications arrive:** emails go to Mailpit at http://localhost:8025. Teams messages go to the stand-in page at https://localhost:8443/teams.
+
+**Full end-to-end test (Arabic and English):** follow [testing/end-to-end-test.md](testing/end-to-end-test.md). It adds an employee from AD, builds a service with a department head step, and walks a request through approval and rejection while you watch the notifications.
 
 A good first test: sign in as Layla, request a laptop costing 7,500 AED, then sign out and sign in as Omar, then Sara, to approve it. Sign in as Layla again and find it under **Completed**. Switch to Arabic with the button at the top.
 
