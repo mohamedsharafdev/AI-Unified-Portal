@@ -7,6 +7,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PACKAGE_FORMAT } from '../../src/platform/studio/public-api';
 
 const root = path.resolve(__dirname, '../..');
 const file = path.join(root, 'contracts/v1.json');
@@ -28,7 +29,7 @@ function routes(): string[] {
       const c = /@Controller\((?:'([^']*)')?\)/.exec(line);
       if (c) base = c[1] ?? '';
       const m = /@(Get|Post|Put|Patch|Delete)\((?:'([^']*)')?\)/.exec(line);
-      if (m) out.add(`${m[1].toUpperCase()} /api/v1/${[base, m[2] ?? ''].filter(Boolean).join('/')}`);
+      if (m) out.add(`${m[1]!.toUpperCase()} /api/v1/${[base, m[2] ?? ''].filter(Boolean).join('/')}`);
     }
   }
   return [...out].sort();
@@ -41,7 +42,7 @@ function events(): string[] {
   ];
   const out = new Set<string>();
   for (const f of files) {
-    for (const m of readFileSync(f, 'utf8').matchAll(/'([a-z_]+\.[a-z_]+\.v\d+)'/g)) out.add(m[1]);
+    for (const m of readFileSync(f, 'utf8').matchAll(/'([a-z_]+\.[a-z_]+\.v\d+)'/g)) out.add(m[1]!);
   }
   return [...out].sort();
 }
@@ -58,7 +59,6 @@ async function publicApis(): Promise<Record<string, string[]>> {
 
 describe('shared contracts v1', () => {
   it('keeps every v1 route, event, public export and the package format', async () => {
-    const { PACKAGE_FORMAT } = await import('../../src/platform/studio/public-api');
     const current = { routes: routes(), events: events(), publicApis: await publicApis(), studioPackage: { format: PACKAGE_FORMAT, formatVersion: 1 } };
     if (process.env.UPDATE_CONTRACTS) writeFileSync(file, JSON.stringify(current, null, 2) + '\n');
     const declared = JSON.parse(readFileSync(file, 'utf8')) as typeof current;
