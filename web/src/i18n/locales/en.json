@@ -155,7 +155,9 @@
     "cancelled": "Request cancelled",
     "noApproval": "This service has no approval step.",
     "children": "Linked requests",
-    "empty": "Not answered"
+    "empty": "Not answered",
+    "showApproval": "Show approval",
+    "hideApproval": "Hide approval"
   },
   "approval": {
     "yourDecision": "Your decision",
@@ -253,7 +255,11 @@
       "clean": "Ready",
       "infected": "Blocked: virus found",
       "scan_error": "Could not be checked"
-    }
+    },
+    "viewFailed": "The file could not be opened. Try again, or download it.",
+    "viewing": "File: {{name}}",
+    "closeViewer": "Close file",
+    "loading": "Opening file"
   },
   "case": {
     "returnedTitle": "Returned to you for changes",
@@ -1130,6 +1136,31 @@
       "delegateHelp": "A person field on the form. Leave empty to use the requester's manager.",
       "manager": "The requester's manager",
       "note": "If the requester has already handed over approvals for those days, theirs is kept."
+    }
+  },
+  "inbox": {
+    "title": "Inbox",
+    "hint": "Everything waiting for you, from every service: decisions to make and work assigned to you.",
+    "listLabel": "Waiting for you",
+    "filterLabel": "Show",
+    "filter": {
+      "all": "All",
+      "approval": "To decide",
+      "task": "Assigned to me"
+    },
+    "searchPlaceholder": "Number, title or name",
+    "searchLabel": "Filter the inbox",
+    "empty": "Nothing is waiting for you.",
+    "noMatch": "Nothing here matches. Clear the filter to see everything.",
+    "previewLabel": "Request preview",
+    "openFull": "Open the full page",
+    "closePreview": "Close the preview",
+    "decideAt": "Your decision at {{stage}}",
+    "assigned": "Assigned to you or your group",
+    "onBehalfOf": "For {{name}}",
+    "kind": {
+      "approval": "Decision",
+      "task": "Assigned work"
     }
   }
 }

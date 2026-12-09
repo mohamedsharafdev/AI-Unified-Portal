@@ -1,0 +1,150 @@
+.panel {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+}
+
+/* List alone; with a request open (wide screens only) the pane takes the inline-end side,
+   so it sits on the right in English and on the left in Arabic. */
+.layout {
+  display: grid;
+  gap: var(--mantine-spacing-lg);
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: 75em) {
+    &[data-pane] {
+      grid-template-columns: minmax(0, 1fr) minmax(26rem, 1.05fr);
+      align-items: start;
+    }
+  }
+}
+
+.listColumn {
+  min-width: 0;
+}
+
+.search {
+  flex: 1 1 14rem;
+  max-width: 22rem;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item + .item {
+  border-top: 1px solid var(--app-border);
+}
+
+.row {
+  display: flex;
+  gap: var(--mantine-spacing-md);
+  align-items: flex-start;
+  width: 100%;
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
+  border-inline-start: 3px solid transparent;
+  color: inherit;
+  text-decoration: none;
+
+  @mixin hover {
+    background: var(--app-canvas);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: -2px;
+  }
+
+  &[aria-current] {
+    background: var(--mantine-primary-color-light);
+    border-inline-start-color: var(--mantine-primary-color-filled);
+  }
+}
+
+.kind {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  margin-top: 2px;
+
+  &[data-kind='approval'] {
+    background: var(--mantine-primary-color-light);
+    color: var(--mantine-primary-color-filled);
+  }
+
+  &[data-kind='task'] {
+    background: var(--mantine-color-blue-light);
+    color: var(--mantine-color-blue-filled);
+  }
+}
+
+.main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.titleLine {
+  display: flex;
+  gap: var(--mantine-spacing-sm);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.age {
+  flex-shrink: 0;
+  color: var(--app-text-muted);
+  white-space: nowrap;
+
+  &[data-long] {
+    color: var(--mantine-color-yellow-9);
+    font-weight: 600;
+  }
+}
+
+.metaLine,
+.askLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--mantine-spacing-sm);
+  align-items: center;
+}
+
+.number {
+  color: var(--mantine-color-text);
+}
+
+/* The preview stays in view while the list scrolls, with its own scroll for long requests. */
+.pane {
+  @media (min-width: 75em) {
+    position: sticky;
+    top: calc(var(--app-header-height) + var(--mantine-spacing-md));
+    max-height: calc(100dvh - var(--app-header-height) - 2 * var(--mantine-spacing-md));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  background: var(--app-canvas);
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  padding: var(--mantine-spacing-lg);
+}
+
+/* A file open in the preview: the pane takes most of the width so the file can be read. */
+@media (min-width: 75em) {
+  .layout[data-pane]:has([data-viewing]) {
+    grid-template-columns: minmax(18rem, 0.7fr) minmax(26rem, 1.3fr);
+  }
+}

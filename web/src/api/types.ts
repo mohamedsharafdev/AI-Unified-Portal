@@ -195,6 +195,8 @@ export interface InboxItem {
   stageNameAr?: string | null;
   openedAt: string;
   onBehalfOf: string | null;
+  requestedBy: string;
+  priority: number;
 }
 
 export interface ApprovalStage {

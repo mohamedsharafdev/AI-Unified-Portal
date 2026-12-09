@@ -8,6 +8,7 @@ import { formatNumber } from '../../app/format';
 import { useSession } from '../../app/session';
 import { errorMessage } from '../../components/QueryState';
 import classes from './AttachmentField.module.css';
+import { canView, useDownload, useViewAttachment } from './AttachmentViewer';
 
 interface FilesTarget {
   taskId: string | null;
@@ -134,11 +135,10 @@ export function AttachmentField({
 
 function FileRows({ files, onRemove, lng }: { files: AttachmentView[]; onRemove?: (id: string) => void; lng: string }) {
   const { t } = useTranslation();
-  const { api } = useSession();
-  const open = async (id: string) => {
-    const { url } = await api.get<{ url: string }>(`/attachments/${id}/link`);
-    window.location.assign(url);
-  };
+  const download = useDownload();
+  // On a request page a picture, PDF or text file opens in the page's viewer; anything else downloads.
+  const view = useViewAttachment();
+  const open = (f: AttachmentView) => (view && canView(f) ? view(f) : void download(f.id));
   return (
     <ul className={classes.list}>
       {files.map((f) => (
@@ -146,7 +146,7 @@ function FileRows({ files, onRemove, lng }: { files: AttachmentView[]; onRemove?
           <IconPaperclip size={16} aria-hidden className={classes.icon} />
           <div className={classes.name}>
             {f.status === 'clean' ? (
-              <Anchor component="button" type="button" onClick={() => void open(f.id)} size="sm">
+              <Anchor component="button" type="button" onClick={() => open(f)} size="sm">
                 <bdi>{f.fileName}</bdi>
               </Anchor>
             ) : (
@@ -164,7 +164,7 @@ function FileRows({ files, onRemove, lng }: { files: AttachmentView[]; onRemove?
             </Badge>
           )}
           {f.status === 'clean' && !onRemove && (
-            <ActionIcon variant="subtle" color="sand.7" onClick={() => void open(f.id)} aria-label={t('files.download', { name: f.fileName })}>
+            <ActionIcon variant="subtle" color="sand.7" onClick={() => void download(f.id)} aria-label={t('files.download', { name: f.fileName })}>
               <IconDownload size={16} />
             </ActionIcon>
           )}

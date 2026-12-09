@@ -1,0 +1,45 @@
+.viewer {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  overflow: hidden;
+}
+
+.bar {
+  padding-block: var(--mantine-spacing-xs);
+  padding-inline: var(--mantine-spacing-md) var(--mantine-spacing-xs);
+  border-bottom: 1px solid var(--app-border);
+}
+
+/* The file gets the room the approval area had: tall enough to read a page, never taller than the screen. */
+.body {
+  display: flex;
+  height: min(70vh, 52rem);
+  min-height: 18rem;
+  background: var(--app-canvas);
+
+  &[data-kind='image'] {
+    height: auto;
+    max-height: min(70vh, 52rem);
+    padding: var(--mantine-spacing-md);
+  }
+}
+
+.image {
+  display: block;
+  margin: auto;
+  max-width: 100%;
+  max-height: calc(min(70vh, 52rem) - 2 * var(--mantine-spacing-md));
+  object-fit: contain;
+}
+
+.frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: var(--app-surface);
+}
+
+.viewer:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}

@@ -113,6 +113,9 @@ export interface InboxItem {
   stageNameAr: string | null;
   openedAt: string;
   onBehalfOf: string | null;
+  /** Who made the request. */
+  requestedBy: string;
+  priority: number;
 }
 
 /**
@@ -604,9 +607,11 @@ export class ApprovalService {
       stage_name_ar: string | null;
       opened_at: Date;
       user_id: string;
+      opened_by: string;
+      priority: number;
     }>(
       `WITH me AS (SELECT $2::uuid AS user_id UNION ALL SELECT unnest(app.delegators_of($1, $2, now())))
-       SELECT DISTINCT ON (a.opened_at, a.step_id) a.step_id, a.task_id, t.number, t.short_description, t.sys_class_name,
+       SELECT DISTINCT ON (a.opened_at, a.step_id) a.step_id, a.task_id, t.number, t.short_description, t.sys_class_name, t.opened_by, t.priority,
               s.stage_key, a.opened_at, a.user_id,
               (SELECT st ->> 'name' FROM jsonb_array_elements(i.approval_snapshot -> 'stages') st
                 WHERE st ->> 'key' = s.stage_key LIMIT 1) AS stage_name,
@@ -635,6 +640,8 @@ export class ApprovalService {
       stageNameAr: r.stage_name_ar,
       openedAt: r.opened_at.toISOString(),
       onBehalfOf: r.user_id === userId ? null : r.user_id,
+      requestedBy: r.opened_by,
+      priority: r.priority,
     }));
   }
 

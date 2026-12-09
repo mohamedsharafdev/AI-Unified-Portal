@@ -19,7 +19,16 @@ async function pick(page: Page, label: string | RegExp, option: string | RegExp)
 }
 
 async function openFromInbox(page: Page, number: string) {
-  await openMenuItem(page, /Inbox|الوارد/);
+  // The worker hands the request on a moment after a decision or resubmission: reopen the Inbox until it is there.
+  await expect
+    .poll(
+      async () => {
+        await openMenuItem(page, /Inbox|الوارد/);
+        return page.getByRole('link', { name: number }).count();
+      },
+      { timeout: 30_000 },
+    )
+    .toBeGreaterThan(0);
   await page.getByRole('link', { name: number }).click();
   await expect(page.getByRole('heading', { level: 2, name: /Your decision|قرارك/ })).toBeVisible();
 }
@@ -67,6 +76,14 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   const omar = await signIn(browser, 'omar', 'en');
   await openFromInbox(omar, number);
   await expect(omar.getByText('Your input at this stage')).toBeVisible();
+  // Opening the file shows it in place of the approval area; closing brings the approval back.
+  await omar.getByRole('button', { name: 'appraisal.pdf', exact: true }).click();
+  await expect(omar.getByRole('region', { name: 'File: appraisal.pdf' })).toBeVisible();
+  await expect(omar.getByRole('heading', { name: 'Approval', exact: true })).toHaveCount(0);
+  await omar.getByRole('button', { name: 'Show approval' }).click();
+  await expect(omar.getByRole('heading', { name: 'Approval', exact: true })).toBeVisible();
+  await omar.getByRole('button', { name: 'Close file' }).click();
+  await expect(omar.getByRole('region', { name: 'File: appraisal.pdf' })).toHaveCount(0);
   await decide(omar, /^Approve$/);
   await expect(omar.getByText(/Manager recommendation is required/)).toBeVisible();
   await pick(omar, /Manager recommendation/, 'Strongly support');
