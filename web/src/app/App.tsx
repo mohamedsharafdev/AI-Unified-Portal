@@ -6,7 +6,6 @@ import { Center, Loader } from '@mantine/core';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { ApiError } from '../api/client';
 import { HomePage } from '../features/home/HomePage';
-import { InboxPage } from '../features/inbox/InboxPage';
 import { NewRequestPage } from '../features/home/NewRequestPage';
 import { TaskListPage } from '../features/lists/TaskListPage';
 import { dirOf, initialLanguage } from '../i18n/i18n';
@@ -29,6 +28,8 @@ const DraftPage = lazy(() =>
     default: m.DraftPage,
   })),
 );
+// The inbox carries the request view (preview pane), so it loads on first visit to it, not with the portal.
+const InboxPage = lazy(() => import('../features/inbox/InboxPage').then((m) => ({ default: m.InboxPage })));
 const RequestPage = lazy(() =>
   import('../features/request/RequestPage').then((m) => ({
     default: m.RequestPage,
@@ -96,7 +97,7 @@ const routes = () =>
             { path: '/services/:code', element: page(<ServicePage />) },
             { path: '/drafts/:id', element: page(<DraftPage />) },
             { path: '/requests/:id', element: page(<RequestPage />) },
-            { path: '/tasks/inbox', element: <InboxPage /> },
+            { path: '/tasks/inbox', element: page(<InboxPage />) },
             {
               path: '/tasks/todo',
               element: <TaskListPage key="todo" kind="todo" />,
