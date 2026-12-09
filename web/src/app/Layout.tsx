@@ -14,6 +14,7 @@ import {
   TextInput,
   UnstyledButton,
   VisuallyHidden,
+  Tooltip,
 } from '@mantine/core';
 import {
   IconArchive,
@@ -27,6 +28,7 @@ import {
   IconRosetteDiscountCheck,
   IconSearch,
   IconUserShare,
+  IconPlus,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useState } from 'react';
@@ -180,6 +182,11 @@ export function Layout() {
             />
           </Box>
           <Group gap="xs" ms="auto" wrap="nowrap">
+            <Tooltip label={t('newRequest.button')}>
+              <ActionIcon component={Link} to="/services" variant="filled" radius="xl" size="lg" aria-label={t('newRequest.button')}>
+                <IconPlus size={20} />
+              </ActionIcon>
+            </Tooltip>
             <ActionIcon component={Link} to="/search" variant="subtle" color="sand.7" size="lg" hiddenFrom="sm" aria-label={t('header.search')}>
               <IconSearch size={20} />
             </ActionIcon>

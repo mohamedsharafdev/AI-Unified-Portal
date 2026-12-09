@@ -69,6 +69,14 @@ export interface CatalogItem {
   keywords?: string[];
 }
 
+/** A service with how much it is used (see CatalogService.popular). */
+export interface PopularService extends CatalogItem {
+  recent: number;
+  previous: number;
+  medianHours: number | null;
+  mine: number;
+}
+
 export interface PublishedService extends CatalogItem {
   formVersionId: string;
   form: FormSchema;
@@ -76,6 +84,8 @@ export interface PublishedService extends CatalogItem {
   defaultPriority: number;
   /** The reference prefix of this service's requests, or null for the request type's own. */
   numberPrefix: string | null;
+  /** The service's id (requests record it, for usage figures). */
+  serviceId: string;
   /** Per-type settings of the service version (validated by the type's registered validator). */
   typeSettings: Record<string, unknown>;
 }
@@ -233,6 +243,33 @@ export class CatalogService {
     return rows.map(item);
   }
 
+  /**
+   * The most requested services the user may request, tenant-wide: requests sent in the last
+   * `days`, the same span before (for the trend), the usual time to close, and how often the
+   * user sent it. Counts only; a service nobody used in the two spans is left out.
+   */
+  async popular(locale: string, limit = 5, days = 30): Promise<PopularService[]> {
+    const { rows } = await currentTx().query<ServiceRow & { recent: string; previous: string; median_hours: string | null; mine: string }>(
+      `SELECT x.*, p.recent, p.previous, p.median_hours,
+              (SELECT count(*) FROM app.task t
+                WHERE t.tenant_id = (SELECT app.ctx_tenant()) AND t.service_id = x.service_id
+                  AND t.opened_by = (SELECT app.ctx_user()) AND t.number IS NOT NULL AND t.deleted_at IS NULL) AS mine
+         FROM (${LATEST_VISIBLE}) x
+         JOIN app.service_popularity($2) p ON p.service_id = x.service_id
+        WHERE p.recent + p.previous > 0
+        ORDER BY p.recent DESC, p.previous DESC, x.display_name
+        LIMIT $3`,
+      [locale, days, Math.min(Math.max(limit, 1), 20)],
+    );
+    return rows.map((r) => ({
+      ...item(r),
+      recent: Number(r.recent),
+      previous: Number(r.previous),
+      medianHours: r.median_hours === null ? null : Number(r.median_hours),
+      mine: Number(r.mine),
+    }));
+  }
+
   /** One visible service with its form, resolved for display (defaults, visibility). */
   /**
    * A visible service with its form: the definition (the portal runs its show/hide and
@@ -257,6 +294,7 @@ export class CatalogService {
       approvalDefinitionVersionId: r.approval_definition_version_id,
       defaultPriority: r.default_priority,
       numberPrefix: r.number_prefix ?? null,
+      serviceId: r.service_id,
       typeSettings: r.type_settings ?? {},
     };
   }
@@ -267,7 +305,7 @@ export class CatalogService {
    */
   async getVersion(serviceVersionId: string, locale = 'en'): Promise<PublishedService & { status: string }> {
     const { rows } = await currentTx().query<ServiceRow>(
-      `SELECT s.code, s.sys_class_name, sv.id AS service_version_id, sv.version_no,
+      `SELECT s.id AS service_id, s.code, s.sys_class_name, sv.id AS service_version_id, sv.version_no,
               CASE WHEN $2 = 'ar' AND sv.category_ar IS NOT NULL THEN sv.category_ar ELSE sv.category END AS category,
               CASE WHEN $2 = 'ar' AND sv.description_ar IS NOT NULL THEN sv.description_ar ELSE sv.description END AS description,
               CASE WHEN $2 = 'ar' AND sv.name_ar IS NOT NULL THEN sv.name_ar ELSE sv.name END AS display_name,
@@ -289,6 +327,7 @@ export class CatalogService {
       approvalDefinitionVersionId: r.approval_definition_version_id,
       defaultPriority: r.default_priority,
       numberPrefix: r.number_prefix ?? null,
+      serviceId: r.service_id,
       typeSettings: r.type_settings ?? {},
       status: r.status ?? 'published',
     };
@@ -610,7 +649,7 @@ function formAdmin(r: FormVersionAdminRow): FormVersionAdmin {
 
 /** $1 = locale. Arabic name when asked for and present, English otherwise. */
 const LATEST_VISIBLE = `
-  SELECT s.code, s.sys_class_name, sv.id AS service_version_id, sv.version_no,
+  SELECT s.id AS service_id, s.code, s.sys_class_name, sv.id AS service_version_id, sv.version_no,
          CASE WHEN $1 = 'ar' AND sv.category_ar IS NOT NULL THEN sv.category_ar ELSE sv.category END AS category,
          CASE WHEN $1 = 'ar' AND sv.description_ar IS NOT NULL THEN sv.description_ar ELSE sv.description END AS description,
          CASE WHEN $1 = 'ar' AND sv.name_ar IS NOT NULL THEN sv.name_ar ELSE sv.name END AS display_name,
@@ -628,6 +667,7 @@ const LATEST_VISIBLE = `
    WHERE s.tenant_id = (SELECT app.ctx_tenant()) AND ${VISIBLE_SERVICE_SQL}`;
 
 interface ServiceRow {
+  service_id: string;
   code: string;
   sys_class_name: string;
   service_version_id: string;

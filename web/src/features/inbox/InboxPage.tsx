@@ -288,7 +288,7 @@ export function InboxPage() {
 
 function Count({ n, hot }: { n: string; hot?: boolean }) {
   return (
-    <Badge size="sm" circle={n.length < 3} variant={hot ? 'filled' : 'light'} color={hot ? 'brand' : 'sand'} className={classes.count}>
+    <Badge size="sm" circle={n.length < 2} variant={hot ? 'filled' : 'light'} color={hot ? 'brand' : 'sand'} className={classes.count}>
       {n}
     </Badge>
   );
@@ -366,7 +366,7 @@ function InboxTable({
                   <>
                     <Table.Td data-col="requester">
                       <Group gap={8} wrap="nowrap">
-                        <Avatar name={nameOf(i.requestedBy)} color="initials" size={26} />
+                        <Avatar name={nameOf(i.requestedBy)} color="initials" size={26} aria-hidden />
                         <Text span size="sm" className={classes.ellipsis}>
                           <bdi>{nameOf(i.requestedBy)}</bdi>
                         </Text>

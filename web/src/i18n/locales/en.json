@@ -1269,5 +1269,26 @@
     },
     "waitingLong": "Waiting {{age}}",
     "shown": "{{n}} shown"
+  },
+  "newRequest": {
+    "title": "New request",
+    "hint": "Pick a service to start. The ones your organisation uses most come first.",
+    "popular": "Most requested",
+    "popularHint": "The five services requested most across the organisation in the last 30 days.",
+    "all": "All services",
+    "rank": "Number {{n}}",
+    "requests_one": "request in 30 days",
+    "requests_other": "requests in 30 days",
+    "up": "Up {{n}}% on the 30 days before",
+    "down": "Down {{n}}% on the 30 days before",
+    "usually": "Usually done in {{time}}",
+    "lessThanHour": "under an hour",
+    "hours_one": "{{count}} hour",
+    "hours_other": "{{count}} hours",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "mine_one": "You sent it once",
+    "mine_other": "You sent it {{count}} times",
+    "button": "New request"
   }
 }

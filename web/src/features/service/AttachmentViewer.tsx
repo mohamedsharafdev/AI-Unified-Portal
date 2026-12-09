@@ -138,7 +138,7 @@ export function AttachmentViewer({
       <div className={classes.body} data-kind={kind}>
         <QueryState isLoading={false} error={blob.error} retry={() => void blob.refetch()}>
           {!src ? (
-            <Loader size="sm" m="auto" aria-label={t('files.loading')} />
+            <Loader size="sm" m="auto" role="status" aria-label={t('files.loading')} />
           ) : kind === 'image' ? (
             <img src={src} alt={file.fileName} className={classes.image} />
           ) : (

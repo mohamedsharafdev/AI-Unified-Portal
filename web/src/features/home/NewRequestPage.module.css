@@ -1,0 +1,141 @@
+.popular {
+  margin-bottom: var(--mantine-spacing-xl);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  & > li {
+    display: flex;
+  }
+}
+
+/* A most-requested service: the whole card starts the request. */
+.card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+
+  @mixin hover {
+    border-color: var(--mantine-color-brand-3);
+    box-shadow: var(--mantine-shadow-sm);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+  }
+}
+
+/* The leader gets the frame colour: first place reads at a glance. */
+.list > li:first-child .card {
+  background: var(--app-hero-bg);
+  border-color: transparent;
+  color: #fff;
+
+  [dir='rtl'] & {
+    background: var(--app-hero-bg-rtl);
+  }
+
+  & .name,
+  & .value {
+    color: #fff;
+  }
+
+  & [style*='--app-text-muted'],
+  & .facts {
+    color: rgba(255, 255, 255, 0.78) !important;
+  }
+
+  & .icon {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+  }
+
+  & .rank {
+    background: var(--mantine-color-gold-4);
+    color: var(--app-navy);
+  }
+
+  & .trend {
+    color: var(--mantine-color-gold-3);
+  }
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: var(--mantine-spacing-md);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-text);
+}
+
+.rank {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--mantine-color-sand-1);
+  color: var(--mantine-color-sand-8);
+  font-weight: 700;
+  font-size: var(--mantine-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  line-height: 1.3;
+}
+
+.figure {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.value {
+  font-size: rem(30);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--mantine-spacing-xs);
+  font-size: var(--mantine-font-size-xs);
+  color: var(--app-text-muted);
+}
+
+.trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--mantine-color-sand-7);
+
+  &[data-up] {
+    color: var(--mantine-color-green-8);
+  }
+}

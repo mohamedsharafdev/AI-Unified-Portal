@@ -26,6 +26,8 @@ export async function signIn(
   await page.getByRole('button', { name: new RegExp(USERS[who]) }).click();
   await page.waitForURL((u) => !u.pathname.startsWith('/auth') && u.host === new URL(page.url()).host && !u.href.includes('8443'));
   await expect(page.locator('h1')).toBeVisible();
+  // The saved language preference arrives with the profile a moment after the first screen.
+  await page.waitForLoadState('networkidle');
   const current = await page.locator('html').getAttribute('lang');
   if (current !== lang) {
     await page.getByRole('button', { name: lang === 'ar' ? /Switch to Arabic/ : /التبديل إلى الإنجليزية/ }).click();
@@ -57,7 +59,13 @@ export async function expectAccessible(page: Page, label: string): Promise<void>
 /** Menu item in the navigation; on phones the menu opens first. */
 export async function openMenuItem(page: Page, name: string | RegExp): Promise<void> {
   const burger = page.getByRole('button', { name: /Open menu|افتح القائمة/ });
-  if (await burger.isVisible()) await burger.click();
+  if (await burger.isVisible()) {
+    // A click while the previous page is still being replaced can be undone by the page change: retry until open.
+    await expect(async () => {
+      if (await burger.isVisible()) await burger.click();
+      await expect(page.getByRole('button', { name: /Close menu|أغلق القائمة/ })).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+  }
   await page.getByRole('navigation').getByRole('link', { name }).click();
   await page.waitForLoadState('networkidle');
 }

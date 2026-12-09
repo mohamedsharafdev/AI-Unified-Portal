@@ -15,6 +15,11 @@ export class CatalogController {
     return this.catalog.listVisible(localeOf(lang), category);
   }
 
+  @Get('services/popular')
+  popular(@Headers('accept-language') lang?: string) {
+    return this.catalog.popular(localeOf(lang));
+  }
+
   @Get('services/:code')
   async get(@Param('code') code: string, @Headers('accept-language') lang?: string) {
     return this.catalog.getVisible(code, localeOf(lang), await this.catalog.prefillFor(currentDbContext().userId));

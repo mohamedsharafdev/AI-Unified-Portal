@@ -257,3 +257,15 @@ export interface SearchResult {
 }
 
 export type Decision = 'approve' | 'reject' | 'return' | 'reassign';
+
+/** A service with how much it is used across the organisation (counts only). */
+export interface PopularService extends CatalogItem {
+  /** Requests sent in the last 30 days. */
+  recent: number;
+  /** Requests sent in the 30 days before that. */
+  previous: number;
+  /** Usual hours from sending to closing (median, last 90 days), or null when none closed yet. */
+  medianHours: number | null;
+  /** How often the current user sent it. */
+  mine: number;
+}

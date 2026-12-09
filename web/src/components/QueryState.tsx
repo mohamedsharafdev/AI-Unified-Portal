@@ -22,7 +22,7 @@ export function QueryState({
   if (isLoading) {
     return (
       <Center py="xl">
-        <Loader size="sm" aria-label={t('app.loading')} />
+        <Loader size="sm" role="status" aria-label={t('app.loading')} />
       </Center>
     );
   }

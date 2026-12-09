@@ -7,6 +7,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router';
 import { ApiError } from '../api/client';
 import { HomePage } from '../features/home/HomePage';
 import { InboxPage } from '../features/inbox/InboxPage';
+import { NewRequestPage } from '../features/home/NewRequestPage';
 import { TaskListPage } from '../features/lists/TaskListPage';
 import { dirOf, initialLanguage } from '../i18n/i18n';
 import { cssVariablesResolver, themeFor } from '../theme/theme';
@@ -91,6 +92,7 @@ const routes = () =>
           errorElement: <RouteError />,
           children: [
             { path: '/', element: <HomePage /> },
+            { path: '/services', element: <NewRequestPage /> },
             { path: '/services/:code', element: page(<ServicePage />) },
             { path: '/drafts/:id', element: page(<DraftPage />) },
             { path: '/requests/:id', element: page(<RequestPage />) },
