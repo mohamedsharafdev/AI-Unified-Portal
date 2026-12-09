@@ -1,3 +1,4 @@
+import { DelegationService } from '../../src/platform/delegation/public-api';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -77,7 +78,7 @@ describe('Phase 3 gate: a new service with no code change', () => {
     };
     app = await createTestApp([idp, idp2], [AppModule]);
     pump = new EventPump();
-    new WorkflowCaseLifecycle(pump.registry, app.get(ApprovalService), app.get(CatalogService)).onModuleInit();
+    new WorkflowCaseLifecycle(pump.registry, app.get(ApprovalService), app.get(CatalogService), new DelegationService()).onModuleInit();
   });
   afterAll(async () => {
     await app?.close();

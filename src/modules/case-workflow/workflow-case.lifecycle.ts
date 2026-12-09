@@ -2,9 +2,10 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { ApprovalService } from '../../platform/approval/public-api';
 import { CatalogService } from '../../platform/catalog/public-api';
+import { DelegationService } from '../../platform/delegation/public-api';
 import type { DomainEvent } from '../../platform/shared/events/domain-event';
 import { SubscriptionRegistry } from '../../platform/shared/events/subscription-registry';
-import { fulfilmentFor, parseCaseSettings } from './case-workflow.settings';
+import { absenceFor, fulfilmentFor, parseCaseSettings } from './case-workflow.settings';
 import { CASE_FULFILMENT, CASE_STATES, type CaseState, WORKFLOW_CASE } from './constants';
 
 export const CASE_LIFECYCLE_CONSUMER = 'case_workflow.lifecycle';
@@ -32,6 +33,7 @@ export class WorkflowCaseLifecycle implements OnModuleInit {
     private readonly registry: SubscriptionRegistry,
     private readonly approvals: ApprovalService,
     private readonly catalog: CatalogService,
+    private readonly delegations: DelegationService,
   ) {}
 
   onModuleInit(): void {
@@ -154,7 +156,10 @@ export class WorkflowCaseLifecycle implements OnModuleInit {
     }
   }
 
-  /** Approved: create the service's fulfilment tasks whose condition holds, or close when there are none. */
+  /**
+   * Approved: for an absence service, delegate the requester's approvals for its dates;
+   * then create the service's fulfilment tasks whose condition holds, or close when there are none.
+   */
   private async fulfil(tx: PoolClient, tenantId: string, taskId: string): Promise<void> {
     const { rows } = await tx.query<{ service_version_id: string; form_data: Record<string, unknown>; company_id: string; opened_by: string; priority: number }>(
       `SELECT c.service_version_id, c.form_data, t.company_id, t.opened_by, t.priority
@@ -165,7 +170,19 @@ export class WorkflowCaseLifecycle implements OnModuleInit {
     const c = rows[0];
     if (!c) return;
     const svc = await this.catalog.getVersion(c.service_version_id);
-    const items = fulfilmentFor(parseCaseSettings(svc.typeSettings), c.form_data);
+    const settings = parseCaseSettings(svc.typeSettings);
+    const absence = absenceFor(settings, c.form_data);
+    if (absence) {
+      await this.delegations.createForAbsence(tx, tenantId, {
+        taskId,
+        requesterId: c.opened_by,
+        delegateId: absence.delegateId,
+        from: absence.from,
+        to: absence.to,
+        reason: svc.name,
+      });
+    }
+    const items = fulfilmentFor(settings, c.form_data);
     if (items.length === 0) return this.setState(tx, tenantId, taskId, 'closed');
     for (const f of items) {
       const exists = await tx.query(`SELECT 1 FROM app.case_fulfilment WHERE tenant_id = $1 AND case_id = $2 AND item_key = $3`, [tenantId, taskId, f.key]);

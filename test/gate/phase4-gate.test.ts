@@ -1,3 +1,4 @@
+import { DelegationService } from '../../src/platform/delegation/public-api';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -129,7 +130,7 @@ describe('Phase 4 gate: Case Workflow, complete', () => {
     app = await createTestApp([A.idp, B.idp], [AppModule]);
     for (const w of [A, B]) await finishWorld(w);
     pump = new EventPump();
-    new WorkflowCaseLifecycle(pump.registry, app.get(ApprovalService), app.get(CatalogService)).onModuleInit();
+    new WorkflowCaseLifecycle(pump.registry, app.get(ApprovalService), app.get(CatalogService), new DelegationService()).onModuleInit();
     new ApprovalConsumer(pump.registry, app.get(ApprovalService)).onModuleInit();
     new SlaConsumer(pump.registry, app.get(SlaService)).onModuleInit();
     scanner = new SlaScannerService(database(), loadConfig());

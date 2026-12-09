@@ -1,3 +1,4 @@
+import { DelegationService } from '../../src/platform/delegation/public-api';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { WorkflowCaseHandler } from '../../src/modules/case-workflow/workflow-case.handler';
 import { WorkflowCaseLifecycle } from '../../src/modules/case-workflow/workflow-case.lifecycle';
@@ -38,7 +39,7 @@ describe('Case Workflow: workflow_case', () => {
     t = await createTenant('cw');
     u = await addUsers(t, ['admin2', 'manager', 'director']);
     pump = new EventPump();
-    new WorkflowCaseLifecycle(pump.registry, approvals, catalog).onModuleInit();
+    new WorkflowCaseLifecycle(pump.registry, approvals, catalog, new DelegationService()).onModuleInit();
     const spec = {
       stages: [
         { key: 'manager', name: 'Manager', approvers: [{ type: 'user', userId: u.manager }] },

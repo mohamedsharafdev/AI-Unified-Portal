@@ -1,6 +1,7 @@
 import { Injectable, Module, type OnModuleInit } from '@nestjs/common';
 import { AttachmentModule } from '../../platform/attachment/public-api';
 import { DecisionGuardRegistry } from '../../platform/approval/public-api';
+import { DelegationService } from '../../platform/delegation/public-api';
 import { CatalogCoreModule, TypeSettingsRegistry } from '../../platform/catalog/public-api';
 import { RendererModule } from '../../platform/renderer/public-api';
 import { SlaModule } from '../../platform/sla/public-api';
@@ -49,6 +50,6 @@ export class CaseWorkflowModule {}
 /** Case Workflow in the worker: the task types plus the event-driven lifecycle. */
 @Module({
   imports: [RendererModule, CatalogCoreModule],
-  providers: [{ provide: WorkflowCaseHandler, useValue: new WorkflowCaseHandler() }, CaseFulfilmentHandler, CaseWorkflowRegistrar, WorkflowCaseLifecycle],
+  providers: [{ provide: WorkflowCaseHandler, useValue: new WorkflowCaseHandler() }, CaseFulfilmentHandler, CaseWorkflowRegistrar, DelegationService, WorkflowCaseLifecycle],
 })
 export class CaseWorkflowWorkerModule {}

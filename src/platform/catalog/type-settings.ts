@@ -14,6 +14,8 @@ export interface TypeSettingsIssue {
 export interface TypeSettingsValidator {
   readonly sysClassName: string;
   validate(settings: unknown): { settings?: Record<string, unknown>; issues: TypeSettingsIssue[] };
+  /** Settings that name form fields: issues when a field is missing or of the wrong type. */
+  checkAgainstForm?(settings: Record<string, unknown>, fields: { key: string; type: string }[]): TypeSettingsIssue[];
   /** For the Studio test run: what the type will do once a request with these answers is approved. */
   describeOutcome?(settings: Record<string, unknown>, formData: Record<string, unknown>): { key: string; title: { en: string; ar?: string } }[];
 }
@@ -29,6 +31,10 @@ export class TypeSettingsRegistry {
 
   describeOutcome(sysClassName: string, settings: Record<string, unknown>, formData: Record<string, unknown>): { key: string; title: { en: string; ar?: string } }[] {
     return this.validators.get(sysClassName)?.describeOutcome?.(settings, formData) ?? [];
+  }
+
+  checkAgainstForm(sysClassName: string, settings: Record<string, unknown>, fields: { key: string; type: string }[]): TypeSettingsIssue[] {
+    return this.validators.get(sysClassName)?.checkAgainstForm?.(settings, fields) ?? [];
   }
 
   validate(sysClassName: string, settings: unknown): { settings?: Record<string, unknown>; issues: TypeSettingsIssue[] } {

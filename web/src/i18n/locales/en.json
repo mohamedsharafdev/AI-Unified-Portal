@@ -945,7 +945,7 @@
   },
   "cw": {
     "fulfilment": {
-      "title_section": "Follow-up tasks after approval",
+      "title_section": "After approval",
       "help": "When the request is approved, these tasks open for the teams below. The request closes when all are done.",
       "key": "Task key",
       "title": "Task title",
@@ -954,6 +954,18 @@
       "condition": "Only when",
       "conditionHelp": "A condition on the answers; empty means always.",
       "add": "Add follow-up task"
+    },
+    "absence": {
+      "enable": "Leave request: hand over approvals while away",
+      "help": "When the request is approved, the requester's approvals go to a stand-in for the leave days.",
+      "needDates": "Add a first-day and a last-day date field to the form to use this.",
+      "from": "First day of leave",
+      "to": "Last day of leave",
+      "sameField": "Choose a different field from the first day.",
+      "delegate": "Stand-in",
+      "delegateHelp": "A person field on the form. Leave empty to use the requester's manager.",
+      "manager": "The requester's manager",
+      "note": "If the requester has already handed over approvals for those days, theirs is kept."
     }
   }
 }

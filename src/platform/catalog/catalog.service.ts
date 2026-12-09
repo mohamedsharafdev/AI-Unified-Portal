@@ -334,6 +334,8 @@ export class CatalogService {
       issues.push(...check.issues.map((i) => ({ path: `form.${i.path}`, message: i.message })));
       return issues;
     }
+    const formIssues = this.typeSettings.checkAgainstForm(v.sysClassName, v.typeSettings, check.schema.fields);
+    issues.push(...formIssues.map((i) => ({ path: `service.typeSettings${i.path ? `.${i.path}` : ''}`, message: i.message })));
     const stageRefs = accessStageKeys(check.schema);
     if (v.approvalDefinitionVersionId) {
       const flow = await this.approvals.getDefinitionVersion(v.approvalDefinitionVersionId);
