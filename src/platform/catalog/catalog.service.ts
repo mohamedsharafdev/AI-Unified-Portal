@@ -18,6 +18,13 @@ const keyword = z.string().trim().min(1).max(60);
 export const serviceKeywords = z.object({ en: z.array(keyword).max(30).default([]), ar: z.array(keyword).max(30).default([]) }).strict();
 export type ServiceKeywords = z.infer<typeof serviceKeywords>;
 
+/** Two to five capital letters, like the request types' own prefixes (REQ). Shared prefixes share one counter. */
+export const numberPrefix = z
+  .string()
+  .trim()
+  .transform((v) => v.toUpperCase())
+  .pipe(z.string().regex(/^[A-Z]{2,5}$/, 'Use 2 to 5 letters, A to Z'));
+
 export const serviceVersionInput = z.object({
   code,
   sysClassName: z.string().regex(/^[a-z][a-z0-9_]{1,62}$/),
@@ -32,6 +39,8 @@ export const serviceVersionInput = z.object({
   formVersionId: z.uuid(),
   approvalDefinitionVersionId: z.uuid().optional(),
   defaultPriority: z.number().int().min(1).max(5).default(4),
+  /** Reference prefix for this service's requests (LV gives LV0000001); none uses the request type's own. */
+  numberPrefix: numberPrefix.nullish(),
   typeSettings: z.record(z.string(), z.unknown()).default({}),
 });
 
@@ -65,6 +74,8 @@ export interface PublishedService extends CatalogItem {
   form: FormSchema;
   approvalDefinitionVersionId: string | null;
   defaultPriority: number;
+  /** The reference prefix of this service's requests, or null for the request type's own. */
+  numberPrefix: string | null;
   /** Per-type settings of the service version (validated by the type's registered validator). */
   typeSettings: Record<string, unknown>;
 }
@@ -153,12 +164,12 @@ export class CatalogService {
       const v = await tx.query<{ id: string; version_no: number }>(
         `INSERT INTO app.service_version (tenant_id, service_id, version_no, name, name_ar, description, category,
                                           form_version_id, approval_definition_version_id, default_priority, type_settings, created_by,
-                                          description_ar, category_ar, keywords)
-         SELECT $1, $2, coalesce(max(version_no), 0) + 1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+                                          description_ar, category_ar, keywords, number_prefix)
+         SELECT $1, $2, coalesce(max(version_no), 0) + 1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15
            FROM app.service_version WHERE tenant_id = $1 AND service_id = $2
          RETURNING id, version_no`,
         [tenantId, svc.id, a.name, a.nameAr ?? null, a.description, a.category, a.formVersionId, a.approvalDefinitionVersionId ?? null, a.defaultPriority, JSON.stringify(ts.settings), userId,
-         a.descriptionAr || null, a.categoryAr ?? null, JSON.stringify(a.keywords)],
+         a.descriptionAr || null, a.categoryAr ?? null, JSON.stringify(a.keywords), a.numberPrefix ?? null],
       );
       return { serviceId: svc.id, versionId: v.rows[0]!.id, versionNo: v.rows[0]!.version_no };
     });
@@ -245,6 +256,7 @@ export class CatalogService {
       form: check.schema,
       approvalDefinitionVersionId: r.approval_definition_version_id,
       defaultPriority: r.default_priority,
+      numberPrefix: r.number_prefix ?? null,
       typeSettings: r.type_settings ?? {},
     };
   }
@@ -259,7 +271,7 @@ export class CatalogService {
               CASE WHEN $2 = 'ar' AND sv.category_ar IS NOT NULL THEN sv.category_ar ELSE sv.category END AS category,
               CASE WHEN $2 = 'ar' AND sv.description_ar IS NOT NULL THEN sv.description_ar ELSE sv.description END AS description,
               CASE WHEN $2 = 'ar' AND sv.name_ar IS NOT NULL THEN sv.name_ar ELSE sv.name END AS display_name,
-              sv.form_version_id, sv.approval_definition_version_id, sv.default_priority, sv.type_settings, sv.status, fv.schema
+              sv.form_version_id, sv.approval_definition_version_id, sv.default_priority, sv.number_prefix, sv.type_settings, sv.status, fv.schema
          FROM app.service_version sv
          JOIN app.service s ON s.tenant_id = sv.tenant_id AND s.id = sv.service_id
          JOIN app.form_version fv ON fv.tenant_id = sv.tenant_id AND fv.id = sv.form_version_id
@@ -276,6 +288,7 @@ export class CatalogService {
       form: check.schema,
       approvalDefinitionVersionId: r.approval_definition_version_id,
       defaultPriority: r.default_priority,
+      numberPrefix: r.number_prefix ?? null,
       typeSettings: r.type_settings ?? {},
       status: r.status ?? 'published',
     };
@@ -412,10 +425,10 @@ export class CatalogService {
       currentTx().query(
         `UPDATE app.service_version SET name = $3, name_ar = $4, description = $5, category = $6, form_version_id = $7,
                 approval_definition_version_id = $8, default_priority = $9, type_settings = $10,
-                description_ar = $11, category_ar = $12, keywords = $13
+                description_ar = $11, category_ar = $12, keywords = $13, number_prefix = $14
           WHERE tenant_id = $1 AND id = $2 AND status = 'draft'`,
         [tenantId, versionId, a.name, a.nameAr ?? null, a.description, a.category, a.formVersionId, a.approvalDefinitionVersionId ?? null, a.defaultPriority, JSON.stringify(ts.settings),
-         a.descriptionAr || null, a.categoryAr ?? null, JSON.stringify(a.keywords)],
+         a.descriptionAr || null, a.categoryAr ?? null, JSON.stringify(a.keywords), a.numberPrefix ?? null],
       ),
     );
   }
@@ -460,9 +473,9 @@ export class CatalogService {
       tx.query<{ id: string; version_no: number }>(
         `INSERT INTO app.service_version (tenant_id, service_id, version_no, name, name_ar, description, category,
                                           form_version_id, approval_definition_version_id, default_priority, type_settings, created_by,
-                                          description_ar, category_ar, keywords)
+                                          description_ar, category_ar, keywords, number_prefix)
          SELECT tenant_id, service_id, $3, name, name_ar, description, category, form_version_id, approval_definition_version_id,
-                default_priority, type_settings, created_by, description_ar, category_ar, keywords
+                default_priority, type_settings, created_by, description_ar, category_ar, keywords, number_prefix
            FROM app.service_version WHERE tenant_id = $1 AND id = $2
          RETURNING id, version_no`,
         [tenantId, prev.id, rows[0]!.version_no + 1],
@@ -503,6 +516,7 @@ export interface ServiceVersionAdmin {
   formVersionId: string;
   approvalDefinitionVersionId: string | null;
   defaultPriority: number;
+  numberPrefix: string | null;
   typeSettings: Record<string, unknown>;
   createdBy: string;
   publishedBy: string | null;
@@ -544,6 +558,7 @@ interface ServiceVersionAdminRow {
   form_version_id: string;
   approval_definition_version_id: string | null;
   default_priority: number;
+  number_prefix: string | null;
   type_settings: Record<string, unknown>;
   created_by: string;
   published_by: string | null;
@@ -568,7 +583,7 @@ interface FormVersionAdminRow {
 
 const SERVICE_ADMIN_SQL = `
   SELECT sv.id, sv.service_id, s.code, s.sys_class_name, s.active, sv.version_no, sv.status, sv.name, sv.name_ar, sv.description,
-         sv.description_ar, sv.category, sv.category_ar, sv.keywords, sv.form_version_id, sv.approval_definition_version_id, sv.default_priority, sv.type_settings,
+         sv.description_ar, sv.category, sv.category_ar, sv.keywords, sv.form_version_id, sv.approval_definition_version_id, sv.default_priority, sv.number_prefix, sv.type_settings,
          sv.created_by, sv.published_by, sv.created_at, sv.published_at
     FROM app.service_version sv JOIN app.service s ON s.tenant_id = sv.tenant_id AND s.id = sv.service_id`;
 
@@ -581,7 +596,7 @@ function serviceAdmin(r: ServiceVersionAdminRow): ServiceVersionAdmin {
     id: r.id, serviceId: r.service_id, code: r.code, sysClassName: r.sys_class_name, active: r.active, versionNo: r.version_no, status: r.status,
     name: r.name, nameAr: r.name_ar, description: r.description, descriptionAr: r.description_ar, category: r.category, categoryAr: r.category_ar,
     keywords: { en: r.keywords?.en ?? [], ar: r.keywords?.ar ?? [] }, formVersionId: r.form_version_id,
-    approvalDefinitionVersionId: r.approval_definition_version_id, defaultPriority: r.default_priority, typeSettings: r.type_settings,
+    approvalDefinitionVersionId: r.approval_definition_version_id, defaultPriority: r.default_priority, numberPrefix: r.number_prefix, typeSettings: r.type_settings,
     createdBy: r.created_by, publishedBy: r.published_by, createdAt: r.created_at.toISOString(), publishedAt: r.published_at?.toISOString() ?? null,
   };
 }
@@ -599,7 +614,7 @@ const LATEST_VISIBLE = `
          CASE WHEN $1 = 'ar' AND sv.category_ar IS NOT NULL THEN sv.category_ar ELSE sv.category END AS category,
          CASE WHEN $1 = 'ar' AND sv.description_ar IS NOT NULL THEN sv.description_ar ELSE sv.description END AS description,
          CASE WHEN $1 = 'ar' AND sv.name_ar IS NOT NULL THEN sv.name_ar ELSE sv.name END AS display_name,
-         sv.name, sv.name_ar, sv.keywords, sv.form_version_id, sv.approval_definition_version_id, sv.default_priority, sv.type_settings, fv.schema,
+         sv.name, sv.name_ar, sv.keywords, sv.form_version_id, sv.approval_definition_version_id, sv.default_priority, sv.number_prefix, sv.type_settings, fv.schema,
          m.app_code AS module_code, CASE WHEN $1 = 'ar' AND m.name_ar IS NOT NULL THEN m.name_ar ELSE m.name END AS module_name
     FROM app.service s
     LEFT JOIN LATERAL (
@@ -623,6 +638,7 @@ interface ServiceRow {
   form_version_id: string;
   approval_definition_version_id: string | null;
   default_priority: number;
+  number_prefix?: string | null;
   type_settings?: Record<string, unknown>;
   schema: unknown;
   status?: string;

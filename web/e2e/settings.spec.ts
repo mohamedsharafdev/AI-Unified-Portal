@@ -89,7 +89,7 @@ test('Organisation settings change the portal for everyone, in both languages', 
   await omar.getByRole('button', { name: 'Remove National Day' }).click();
   await omar.getByLabel('Your own address').fill('');
   await omar.getByRole('region', { name: 'Web address' }).getByRole('button', { name: 'Save' }).click();
-  await omar.getByRole('radio', { name: 'Blue', exact: true }).click();
+  await omar.getByRole('radio', { name: 'Emerald', exact: true }).click();
   await omar.getByRole('button', { name: 'Remove', exact: true }).first().click();
   await omar.getByLabel('Portal name (English)').fill('');
   await omar.getByLabel('Portal name (Arabic)').fill('');

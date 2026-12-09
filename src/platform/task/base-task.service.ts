@@ -107,9 +107,9 @@ export class BaseTaskService {
 
     const taskId = await guard(async () => {
       const { rows } = await tx.query<{ id: string }>(
-        `INSERT INTO app.task (tenant_id, company_id, sys_class_name, opened_by, state, priority, short_description)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-        [tenantId, companyId, svc.sysClassName, userId, a.submit ? 'open' : 'draft', svc.defaultPriority, a.shortDescription ?? svc.name.slice(0, 160)],
+        `INSERT INTO app.task (tenant_id, company_id, sys_class_name, opened_by, state, priority, short_description, number_prefix)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+        [tenantId, companyId, svc.sysClassName, userId, a.submit ? 'open' : 'draft', svc.defaultPriority, a.shortDescription ?? svc.name.slice(0, 160), svc.numberPrefix],
       );
       return rows[0]!.id;
     });

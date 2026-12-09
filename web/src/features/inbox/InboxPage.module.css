@@ -12,7 +12,7 @@
 
   @media (min-width: 75em) {
     &[data-pane] {
-      grid-template-columns: minmax(0, 1fr) minmax(26rem, 1.05fr);
+      grid-template-columns: minmax(0, 1.1fr) minmax(26rem, 1fr);
       align-items: start;
     }
   }
@@ -25,6 +25,178 @@
 .search {
   flex: 1 1 14rem;
   max-width: 22rem;
+}
+
+/* The two halves: what waits for me, what I sent. */
+.tabs {
+  padding-inline: var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--app-border);
+
+  &::before {
+    display: none;
+  }
+}
+
+.tab {
+  font-weight: 600;
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-sm);
+  margin-inline-end: var(--mantine-spacing-md);
+  color: var(--app-text-muted);
+
+  &[data-active] {
+    color: var(--mantine-color-text);
+    border-color: var(--mantine-primary-color-filled);
+  }
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbar {
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  background: var(--app-canvas);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.footer {
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border-top: 1px solid var(--app-border);
+}
+
+/* The table: columns drop away as the preview pane narrows it. */
+.tableWrap {
+  container-type: inline-size;
+  overflow-x: auto;
+}
+
+.table {
+  --table-hover-color: var(--app-canvas);
+
+  & thead th {
+    background: var(--app-surface);
+    color: var(--app-text-muted);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  @container (max-width: 60rem) {
+    & [data-col='priority'] {
+      display: none;
+    }
+  }
+
+  @container (max-width: 52rem) {
+    & [data-col='requester'] {
+      display: none;
+    }
+  }
+
+  @container (max-width: 40rem) {
+    & [data-col='ask'],
+    & [data-col='state'] {
+      display: none;
+    }
+  }
+}
+
+.tr {
+  cursor: pointer;
+
+  & td:first-child {
+    border-inline-start: 3px solid transparent;
+  }
+
+  &[data-selected] {
+    background: var(--mantine-primary-color-light);
+
+    & td:first-child {
+      border-inline-start-color: var(--mantine-primary-color-filled);
+    }
+  }
+}
+
+.numberCell {
+  white-space: nowrap;
+}
+
+.numberLink {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  color: var(--mantine-color-anchor);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
+.subjectCell {
+  max-width: 22rem;
+}
+
+.ellipsis {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.ageCell {
+  white-space: nowrap;
+}
+
+.kindDot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mantine-primary-color-filled);
+
+  &[data-kind='task'] {
+    background: var(--mantine-color-blue-6);
+  }
+}
+
+.priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--mantine-font-size-sm);
+  white-space: nowrap;
+}
+
+.priorityDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--mantine-color-sand-4);
+
+  [data-p='1'] > & {
+    background: var(--mantine-color-red-7);
+  }
+
+  [data-p='2'] > & {
+    background: var(--mantine-color-orange-6);
+  }
+
+  [data-p='3'] > & {
+    background: var(--mantine-color-yellow-5);
+  }
+
+  [data-p='4'] > & {
+    background: var(--mantine-color-green-6);
+  }
 }
 
 .list {
@@ -79,6 +251,11 @@
   &[data-kind='task'] {
     background: var(--mantine-color-blue-light);
     color: var(--mantine-color-blue-filled);
+  }
+
+  &[data-kind='mine'] {
+    background: var(--mantine-color-sand-1);
+    color: var(--mantine-color-sand-7);
   }
 }
 

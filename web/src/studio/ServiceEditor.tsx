@@ -33,6 +33,7 @@ export function serviceBody(v: ServiceContent, payload: ChangeItem['payload']) {
     formVersionId: v.formVersionId,
     ...(v.approvalDefinitionVersionId ? { approvalDefinitionVersionId: v.approvalDefinitionVersionId } : {}),
     defaultPriority: v.defaultPriority,
+    ...(v.numberPrefix ? { numberPrefix: v.numberPrefix } : {}),
     typeSettings: v.typeSettings ?? {},
     payload: { audience: payload.audience ?? [{ kind: 'everyone' }], active: payload.active ?? true },
   };
@@ -215,6 +216,28 @@ export function ServiceEditor({
                     value={String(v.defaultPriority)}
                     onChange={(p) => p && set({ defaultPriority: Number(p) })}
                     allowDeselect={false}
+                  />
+                  <TextInput
+                    label={t('studio.service.numberPrefix')}
+                    description={
+                      v.numberPrefix ? t('studio.service.numberPrefixExample', { example: `${v.numberPrefix}0000001` }) : t('studio.service.numberPrefixHelp')
+                    }
+                    placeholder="LV"
+                    value={v.numberPrefix ?? ''}
+                    onChange={(e) =>
+                      set({
+                        numberPrefix:
+                          e.currentTarget.value
+                            .toUpperCase()
+                            .replace(/[^A-Z]/g, '')
+                            .slice(0, 5) || null,
+                      })
+                    }
+                    error={v.numberPrefix && v.numberPrefix.length < 2 ? t('studio.service.numberPrefixShort') : undefined}
+                    maxLength={5}
+                    dir="ltr"
+                    ff="monospace"
+                    autoComplete="off"
                   />
                 </SimpleGrid>
               </Stack>

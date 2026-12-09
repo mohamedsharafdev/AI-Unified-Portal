@@ -63,6 +63,7 @@ export function ServiceAdminPage() {
         formVersionId: latest.formVersionId,
         approvalDefinitionVersionId: latest.approvalDefinitionVersionId ?? undefined,
         defaultPriority: latest.defaultPriority,
+        ...(latest.numberPrefix ? { numberPrefix: latest.numberPrefix } : {}),
         typeSettings: latest.typeSettings,
         payload: { audience: d.audience, active: latest.active },
       });

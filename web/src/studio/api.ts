@@ -49,6 +49,7 @@ export interface ServiceVersion {
   formVersionId: string;
   approvalDefinitionVersionId: string | null;
   defaultPriority: number;
+  numberPrefix?: string | null;
   typeSettings: Record<string, unknown>;
   createdBy: string;
   publishedBy: string | null;
@@ -149,6 +150,8 @@ export interface ServiceContent {
   formVersionId: string;
   approvalDefinitionVersionId: string | null;
   defaultPriority: number;
+  /** Reference prefix of the service's requests (LV gives LV0000001); empty for the standard one. */
+  numberPrefix?: string | null;
   typeSettings: Record<string, unknown>;
   sysClassName: string;
 }

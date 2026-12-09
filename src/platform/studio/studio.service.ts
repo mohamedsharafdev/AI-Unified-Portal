@@ -66,6 +66,7 @@ const packageSchema = z
           form: code,
           workflow: code.nullable().optional(),
           defaultPriority: z.number().int().min(1).max(5).default(4),
+          numberPrefix: z.string().nullable().optional(),
           typeSettings: z.record(z.string(), z.unknown()).default({}),
           audience: z.array(z.unknown()).default([]),
           active: z.boolean().default(true),
@@ -603,6 +604,7 @@ export class StudioService {
         form: f?.code ?? '',
         workflow,
         defaultPriority: s.defaultPriority,
+        ...(s.numberPrefix ? { numberPrefix: s.numberPrefix } : {}),
         typeSettings: s.typeSettings,
         audience: await this.catalog.getAudience(s.code),
         active: s.active,
@@ -674,6 +676,7 @@ export class StudioService {
         formVersionId,
         ...(approvalDefinitionVersionId ? { approvalDefinitionVersionId } : {}),
         defaultPriority: s.defaultPriority,
+        ...(s.numberPrefix ? { numberPrefix: s.numberPrefix } : {}),
         typeSettings: s.typeSettings,
         payload: { audience: s.audience, active: s.active },
       });
@@ -812,7 +815,7 @@ export class StudioService {
     const content = (s: ServiceVersionAdmin | undefined | null) =>
       s && {
         name: s.name, nameAr: s.nameAr, description: s.description, descriptionAr: s.descriptionAr, category: s.category, categoryAr: s.categoryAr, keywords: s.keywords,
-        formVersionId: s.formVersionId, approvalDefinitionVersionId: s.approvalDefinitionVersionId, defaultPriority: s.defaultPriority, typeSettings: s.typeSettings };
+        formVersionId: s.formVersionId, approvalDefinitionVersionId: s.approvalDefinitionVersionId, defaultPriority: s.defaultPriority, numberPrefix: s.numberPrefix, typeSettings: s.typeSettings };
     return base(i, v?.versionNo ?? 0, v?.status ?? 'missing', { ...content(v), sysClassName: v?.sysClassName }, content(pub) ?? undefined, pub?.versionNo ?? null);
 
     function base(row: ItemRow, versionNo: number, status: string, after: Record<string, unknown>, before: unknown, publishedVersionNo: number | null): ChangeItemView {

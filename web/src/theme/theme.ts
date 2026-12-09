@@ -4,9 +4,10 @@ import { type Accent, ACCENTS } from './accents';
 /**
  * Design system tokens (refreshed 9 Dec 2026 to the Union Coop look).
  *
- * Character: confident and welcoming, legible in Arabic and English. A deep navy
- * frame (navigation, welcome card), Union blue for actions and focus, white cards on a
- * cool light-grey canvas, colour otherwise only for meaning (state, SLA, errors).
+ * Character: strong and assured, legible in Arabic and English. A deep frame
+ * (navigation, welcome card) made from the brand colour, royal emerald for actions and
+ * focus, the logo's gold for highlights on the frame, white cards on a cool light-grey
+ * canvas, colour otherwise only for meaning (state, SLA, errors).
  * Every token lives here; components never hard-code colours, sizes or spacing.
  *
  * Type: IBM Plex Sans and IBM Plex Sans Arabic, designed as one family, so both
@@ -14,17 +15,21 @@ import { type Accent, ACCENTS } from './accents';
  * Spacing: 4 px grid. Radius: soft, not round.
  */
 
-// Union blue: primary actions, links, focus ring (an organisation may pick another accent).
-const brand: MantineColorsTuple = ACCENTS.blue;
+// Royal emerald: primary actions, links, focus ring (an organisation may pick another accent).
+const brand: MantineColorsTuple = ACCENTS.emerald;
 
-// Cool neutral for surfaces and text, matched to the blue and the navy ("sand" keeps its name for the components that use it).
+// Cool neutral for surfaces and text, matched to the brand and its deep frame ("sand" keeps its name for the components that use it).
 const sand: MantineColorsTuple = ['#f4f6fa', '#eef1f6', '#e3e8ef', '#cdd5e0', '#a4afbf', '#7b8799', '#56627a', '#3f4a5c', '#273244', '#111a2b'];
 
-// The logo's gold ring: counts and highlights on the navy frame only, never text on white.
+// The logo's gold ring: counts and highlights on the deep frame only, never text on white.
 const gold: MantineColorsTuple = ['#fff8e1', '#ffefb3', '#fde485', '#f8d755', '#f2c824', '#e0b314', '#c39a0c', '#9c7a07', '#765b04', '#4f3c02'];
 
-/** Deep navy of the navigation and the welcome card. */
-export const NAVY = '#0b2a4f';
+/** The frame (navigation, welcome card): the brand's darkest shade, deepened towards black. */
+function frameOf(darkest: string): string {
+  const n = parseInt(darkest.slice(1), 16);
+  const f = (v: number) => Math.round(v * 0.62).toString(16).padStart(2, '0');
+  return `#${f(n >> 16)}${f((n >> 8) & 255)}${f(n & 255)}`;
+}
 
 export const theme = createTheme({
   primaryColor: 'brand',
@@ -95,10 +100,10 @@ export const cssVariablesResolver: CSSVariablesResolver = (t) => ({
     '--app-header-height': rem(60),
     '--app-navbar-width': rem(264),
     '--app-content-max': rem(1200),
-    '--app-navy': NAVY,
-    // The welcome card: navy into the brand blue, with a soft light at the far end (mirrors in RTL via the component).
-    '--app-hero-bg': `radial-gradient(90% 120% at 100% 0%, ${t.colors.brand![4]!}66 0%, transparent 60%), linear-gradient(115deg, ${NAVY} 0%, ${t.colors.brand![8]!} 62%, ${t.colors.brand![6]!} 100%)`,
-    '--app-hero-bg-rtl': `radial-gradient(90% 120% at 0% 0%, ${t.colors.brand![4]!}66 0%, transparent 60%), linear-gradient(245deg, ${NAVY} 0%, ${t.colors.brand![8]!} 62%, ${t.colors.brand![6]!} 100%)`,
+    '--app-navy': frameOf(t.colors.brand![9]!),
+    // The welcome card: the frame into the brand colour, with a soft light at the far end (mirrors in RTL via the component).
+    '--app-hero-bg': `radial-gradient(90% 120% at 100% 0%, ${t.colors.brand![4]!}66 0%, transparent 60%), linear-gradient(115deg, ${frameOf(t.colors.brand![9]!)} 0%, ${t.colors.brand![8]!} 62%, ${t.colors.brand![6]!} 100%)`,
+    '--app-hero-bg-rtl': `radial-gradient(90% 120% at 0% 0%, ${t.colors.brand![4]!}66 0%, transparent 60%), linear-gradient(245deg, ${frameOf(t.colors.brand![9]!)} 0%, ${t.colors.brand![8]!} 62%, ${t.colors.brand![6]!} 100%)`,
   },
   light: {
     '--app-surface': t.white,
@@ -151,5 +156,5 @@ export const OUTCOME_COLOR: Record<string, string> = {
 
 /** The theme with the organisation's brand colour (one of the validated accents). */
 export function themeFor(accent: Accent) {
-  return accent === 'blue' ? theme : mergeThemeOverrides(theme, { colors: { brand: ACCENTS[accent] } });
+  return accent === 'emerald' ? theme : mergeThemeOverrides(theme, { colors: { brand: ACCENTS[accent] } });
 }

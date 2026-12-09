@@ -416,7 +416,11 @@
       "keywordsHelpAr": "Arabic words and synonyms people use.",
       "continueEdit": "Continue editing ({{ref}})",
       "pickForm": "Choose a form: the one it used belongs to another change.",
-      "pickFlow": "Choose a flow: the one it used belongs to another change."
+      "pickFlow": "Choose a flow: the one it used belongs to another change.",
+      "numberPrefix": "Reference prefix",
+      "numberPrefixHelp": "2 to 5 letters for this service's request numbers, such as LV for leave. Leave empty for the standard REQ numbers.",
+      "numberPrefixExample": "Requests will be numbered like {{example}}",
+      "numberPrefixShort": "Use at least 2 letters."
     },
     "audience": {
       "who": "Who",
@@ -1083,6 +1087,7 @@
       "colourTitle": "Brand colour",
       "colourHint": "Used for buttons, links and the selected menu item. Each choice keeps text readable.",
       "accent": {
+        "emerald": "Emerald",
         "teal": "Ink teal",
         "blue": "Blue",
         "green": "Green",
@@ -1237,6 +1242,32 @@
     "kind": {
       "approval": "Decision",
       "task": "Assigned work"
-    }
+    },
+    "tabs": {
+      "label": "Which requests",
+      "waiting": "Waiting for me",
+      "mine": "My requests"
+    },
+    "mineHint": "Requests you sent that are still running.",
+    "mineEmpty": "You have no open requests. Start one from Home.",
+    "col": {
+      "number": "Number",
+      "subject": "Subject",
+      "requester": "Requested by",
+      "ask": "What is needed",
+      "priority": "Priority",
+      "received": "Received",
+      "state": "State",
+      "created": "Sent"
+    },
+    "priority": {
+      "1": "Critical",
+      "2": "High",
+      "3": "Moderate",
+      "4": "Normal",
+      "5": "Planning"
+    },
+    "waitingLong": "Waiting {{age}}",
+    "shown": "{{n}} shown"
   }
 }

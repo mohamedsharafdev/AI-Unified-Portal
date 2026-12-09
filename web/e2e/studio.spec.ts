@@ -46,6 +46,9 @@ test('Studio: build, check, review and publish a new service; it appears on Home
   const kw = huda.getByRole('combobox', { name: 'Search words and synonyms (Arabic)' });
   await kw.fill('كروت');
   await kw.press('Enter');
+  // Its own reference prefix: requests are numbered BC0000001, BC0000002, …
+  await huda.getByLabel('Reference prefix').fill('bc');
+  await expect(huda.getByText('Requests will be numbered like BC0000001')).toBeVisible();
   await shot(huda, 's02-service-details');
   await expectAccessible(huda, 'service details step');
   await huda.getByRole('button', { name: 'Next: Who can request' }).click();
@@ -113,6 +116,10 @@ test('Studio: build, check, review and publish a new service; it appears on Home
   await shot(layla, 's08-home-search-ar');
   await layla.getByRole('link', { name: new RegExp(`^بطاقات العمل ${stamp}`) }).click();
   await expect(layla.getByLabel(/عدد العلب/)).toBeVisible();
+  await layla.getByLabel(/عدد العلب/).fill('2');
+  await layla.getByLabel(/^التفاصيل/).fill('بطاقات باسمي ومسماي الجديد.');
+  await layla.getByRole('button', { name: 'إرسال الطلب' }).click();
+  await expect(layla.getByText(/تم إرسال الطلب BC\d{7}/)).toBeVisible();
 });
 
 test('Studio in Arabic on a phone: designers, flow and roles screens read right to left', async ({ browser }, info) => {
