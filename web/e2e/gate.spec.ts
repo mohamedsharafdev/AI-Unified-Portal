@@ -77,7 +77,8 @@ test('English: IT equipment request goes through IT and Finance to closure', asy
 
   await expect(layla.getByText(/Request REQ\d+ submitted/)).toBeVisible();
   const number = await requestNumber(layla);
-  await expect(layla.getByText('Open', { exact: true }).first()).toBeVisible();
+  // A Case Workflow request shows its own state while approvers decide (Phase 4).
+  await expect(layla.locator('main').getByText('Awaiting approval', { exact: true })).toBeVisible();
   await expect(layla.getByText('Finance approval')).toBeVisible(); // added because the cost is above 5,000
   await expectAccessible(layla, 'request page');
 

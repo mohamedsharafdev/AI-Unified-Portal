@@ -102,7 +102,8 @@ export function RequestPage() {
                 <Text span ff="monospace" fw={600} c="var(--mantine-color-text)">
                   {d.number}
                 </Text>
-                <StateBadge state={d.state} outcome={outcome} detail={cv?.caseState} />
+                {/* A Case Workflow request waits for its own state, so the badge never flips from Open to Awaiting approval. */}
+                {(!isCase || cv) && <StateBadge state={d.state} outcome={outcome} detail={cv?.caseState} />}
               </Group>
             }
             title={<bdi>{d.shortDescription}</bdi>}
