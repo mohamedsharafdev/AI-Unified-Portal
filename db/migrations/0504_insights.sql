@@ -14,6 +14,19 @@ GRANT EXECUTE ON FUNCTION app.ctx_is_insights_reader() TO app_rw, app_ro;
 
 CREATE INDEX IF NOT EXISTS approval_decision_actor_idx ON app.approval_decision (tenant_id, actor_id, decided_at DESC);
 
+-- Dashboard and report figures (measured on 1.2M tasks: docs/db/explain-baselines.md).
+-- Open requests: counted from a small partial index (index-only scan).
+CREATE INDEX IF NOT EXISTS task_open_root_idx ON app.task (tenant_id)
+  WHERE closed_at IS NULL AND deleted_at IS NULL AND parent_id IS NULL AND state <> 'draft';
+-- Requests submitted in a period.
+CREATE INDEX IF NOT EXISTS task_created_root_idx ON app.task (tenant_id, created_at) WHERE parent_id IS NULL AND deleted_at IS NULL;
+-- Requests closed in a period.
+CREATE INDEX IF NOT EXISTS task_closed_root_idx ON app.task (tenant_id, closed_at) WHERE closed_at IS NOT NULL AND parent_id IS NULL AND deleted_at IS NULL;
+-- Overdue requests: running request-level timers by due time.
+CREATE INDEX IF NOT EXISTS task_sla_overdue_idx ON app.task_sla (tenant_id, due_at) WHERE state = 'running' AND scope = 'task';
+-- Case Workflow report: requests of a period.
+CREATE INDEX IF NOT EXISTS workflow_case_created_idx ON app.workflow_case (tenant_id, created_at);
+
 -- A person's activity in the current tenant, newest first: the changes they made
 -- (from the audit trail, without the changed values) and their approval decisions.
 -- Only a few identifying keys of each row are returned. Readers only.
@@ -53,11 +66,12 @@ GRANT EXECUTE ON FUNCTION app.user_activity(uuid, timestamptz, integer) TO app_r
 
 -- For reports (function calls keep each table read by its owning area):
 -- whether a task's request-level SLA is breached (open and past due, or closed late),
+-- No SET clause, so the planner can inline it into a report query (every name is schema-qualified).
 CREATE OR REPLACE FUNCTION app.task_is_late(p_tenant uuid, p_task uuid) RETURNS boolean
-LANGUAGE sql STABLE SET search_path = pg_catalog, app AS $$
+LANGUAGE sql STABLE AS $$
   SELECT EXISTS (SELECT 1 FROM app.task_sla s
                   WHERE s.tenant_id = p_tenant AND s.task_id = p_task AND s.scope = 'task' AND s.state <> 'cancelled'
-                    AND (s.breached_at IS NOT NULL OR (s.state = 'running' AND s.due_at < now())));
+                    AND (s.breached_at IS NOT NULL OR (s.state = 'running' AND s.due_at < pg_catalog.now())));
 $$;
 -- and a service's code and names from its latest published version (else its latest version).
 CREATE OR REPLACE FUNCTION app.service_label(p_service uuid) RETURNS TABLE (code text, name text, name_ar text)
@@ -75,5 +89,10 @@ GRANT EXECUTE ON FUNCTION app.task_is_late(uuid, uuid), app.service_label(uuid) 
 DROP FUNCTION IF EXISTS app.service_label(uuid);
 DROP FUNCTION IF EXISTS app.task_is_late(uuid, uuid);
 DROP FUNCTION IF EXISTS app.user_activity(uuid, timestamptz, integer);
+DROP INDEX IF EXISTS app.workflow_case_created_idx;
+DROP INDEX IF EXISTS app.task_sla_overdue_idx;
+DROP INDEX IF EXISTS app.task_closed_root_idx;
+DROP INDEX IF EXISTS app.task_created_root_idx;
+DROP INDEX IF EXISTS app.task_open_root_idx;
 DROP INDEX IF EXISTS app.approval_decision_actor_idx;
 DROP FUNCTION IF EXISTS app.ctx_is_insights_reader();

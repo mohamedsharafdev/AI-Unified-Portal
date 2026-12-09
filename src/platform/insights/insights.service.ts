@@ -31,8 +31,8 @@ export class InsightsService {
       const counts = (
           await tx.query<{ open: string; opened_7d: string; closed_7d: string; people: string; disabled: string }>(
             `SELECT (SELECT count(*) FROM app.task WHERE tenant_id = $1 AND parent_id IS NULL AND state <> 'draft' AND closed_at IS NULL AND deleted_at IS NULL) AS open,
-                    (SELECT count(*) FROM app.task WHERE tenant_id = $1 AND parent_id IS NULL AND state <> 'draft' AND created_at > now() - interval '7 days') AS opened_7d,
-                    (SELECT count(*) FROM app.task WHERE tenant_id = $1 AND parent_id IS NULL AND closed_at > now() - interval '7 days') AS closed_7d,
+                    (SELECT count(*) FROM app.task WHERE tenant_id = $1 AND parent_id IS NULL AND deleted_at IS NULL AND state <> 'draft' AND created_at > now() - interval '7 days') AS opened_7d,
+                    (SELECT count(*) FROM app.task WHERE tenant_id = $1 AND parent_id IS NULL AND deleted_at IS NULL AND closed_at > now() - interval '7 days') AS closed_7d,
                     (SELECT count(*) FROM app.app_user WHERE tenant_id = $1 AND active AND NOT is_system) AS people,
                     (SELECT count(*) FROM app.app_user WHERE tenant_id = $1 AND NOT active AND NOT is_system) AS disabled`,
             [tenantId],
