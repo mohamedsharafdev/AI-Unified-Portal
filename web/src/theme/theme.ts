@@ -34,7 +34,8 @@ function frameOf(darkest: string): string {
 export const theme = createTheme({
   primaryColor: 'brand',
   primaryShade: { light: 6, dark: 4 },
-  colors: { brand, sand, gold, dark: ['#e6ecf7', '#c3cde0', '#9fb0cf', '#7a8db3', '#2f4570', '#24365a', '#1b2e52', '#12213d', '#0d1a34', '#0a1630'] },
+  // Five colours only (navy, blue, gold, red, greys): Mantine's other hues map onto them, so no screen can drift.
+  colors: { brand, sand, gold, green: brand, teal: brand, blue: brand, cyan: brand, indigo: brand, violet: brand, grape: brand, yellow: gold, orange: gold, lime: gold, dark: ['#e6ecf7', '#c3cde0', '#9fb0cf', '#7a8db3', '#2f4570', '#24365a', '#1b2e52', '#12213d', '#0d1a34', '#0a1630'] },
   white: '#ffffff',
   black: sand[9],
   fontFamily: "'IBM Plex Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif",
@@ -88,11 +89,11 @@ export const theme = createTheme({
 const READABLE_TEXT = (t: Parameters<CSSVariablesResolver>[0]): Record<string, string> => ({
   brand: t.colors.brand![8]!,
   sand: t.colors.sand![7]!,
-  green: '#1e6b2f',
+  green: t.colors.brand![8]!,
   red: t.colors.red![9]!,
-  blue: t.colors.blue![9]!,
-  teal: '#066a4c',
-  yellow: '#7a5300',
+  blue: t.colors.brand![8]!,
+  teal: t.colors.brand![8]!,
+  yellow: t.colors.gold![7]!,
 });
 
 /** Semantic tokens: what a colour means, so screens never pick colours. */

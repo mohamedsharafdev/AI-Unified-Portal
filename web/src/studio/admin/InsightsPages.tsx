@@ -1,7 +1,7 @@
 import { Badge, Button, Card, Group, SegmentedControl, Stack, Table, Text, ThemeIcon, Title } from '@mantine/core';
-import { IconAlertTriangle, IconCircleCheck, IconClockExclamation, IconPlugConnectedX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCircleCheck, IconClockExclamation, IconDownload, IconPlugConnectedX } from '@tabler/icons-react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { formatDateTime, formatNumber } from '../../app/format';
@@ -13,6 +13,7 @@ import { QueryState } from '../../components/QueryState';
 import type { StudioApp } from '../api';
 import classes from '../Studio.module.css';
 import { Muted } from './AdminShared';
+import { ReportExport } from './ReportExport';
 
 interface Bilingual {
   en: string;
@@ -292,6 +293,7 @@ export function ReportPage() {
   const appRow = apps.data?.find((a) => a.code === app);
   const appName = appRow ? (lng === 'ar' && appRow.nameAr ? appRow.nameAr : appRow.name) : app;
   const r = q.data;
+  const [exporting, setExporting] = useState(false);
   const cell = (v: number | null | undefined, unit: string) =>
     v === null || v === undefined
       ? '–'
@@ -306,7 +308,13 @@ export function ReportPage() {
         back={{ to: "/studio/dashboard", label: t('studio.insights.title') }}
         title={r ? `${appName} · ${text(r.title, lng)}` : appName}
         subtitle={t('studio.insights.reportSubtitle')}
+        actions={
+          <Button leftSection={<IconDownload size={18} />} onClick={() => setExporting(true)} disabled={!r}>
+            {t('studio.export.button')}
+          </Button>
+        }
       />
+      {r && <ReportExport opened={exporting} onClose={() => setExporting(false)} app={app} appName={appName} days={days} report={r} />}
       <Stack gap="md">
         <SegmentedControl
           value={days}

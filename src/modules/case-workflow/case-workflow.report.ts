@@ -1,4 +1,4 @@
-import type { ReportProvider } from '../../platform/insights/public-api';
+import type { ReportFormField, ReportProvider, ReportRequest } from '../../platform/insights/public-api';
 
 const COLUMNS: ReportProvider['columns'] = [
   { key: 'submitted', label: { en: 'Submitted', ar: 'المقدمة' }, unit: 'count' },
@@ -93,5 +93,71 @@ export const caseWorkflowReport: ReportProvider = {
         avgHours: closed ? Math.round((hours / closed) * 10) / 10 : null,
       },
     };
+  },
+  async requests(tx, tenantId, since, limit) {
+    const { rows } = await tx.query<{
+      number: string;
+      code: string;
+      name: string;
+      name_ar: string | null;
+      requester: string;
+      department: string | null;
+      created_at: Date;
+      case_state: string;
+      outcome: string | null;
+      current_stage: string | null;
+      closed_at: Date | null;
+      late: boolean;
+      form_data: Record<string, unknown>;
+      form_version_id: string;
+    }>(
+      `SELECT t.number, v.code, v.name, v.name_ar, u.display_name AS requester, nullif(u.profile->>'department', '') AS department,
+              t.created_at, c.case_state, c.outcome, c.current_stage, t.closed_at,
+              app.task_is_late(c.tenant_id, c.id) AS late, c.form_data, c.form_version_id
+         FROM app.workflow_case c
+         JOIN app.task t ON t.tenant_id = c.tenant_id AND t.id = c.id
+         JOIN app.app_user u ON u.tenant_id = t.tenant_id AND u.id = t.opened_by
+         CROSS JOIN LATERAL app.service_label(c.service_id) v
+        WHERE c.tenant_id = $1 AND c.created_at >= $2 AND c.case_state <> 'draft' AND t.deleted_at IS NULL
+        ORDER BY t.created_at DESC
+        LIMIT $3`,
+      [tenantId, since, limit + 1],
+    );
+    const truncated = rows.length > limit;
+    const list = rows.slice(0, limit);
+    // The fields of every form version used, merged by key (the newest label wins).
+    const versions = [...new Set(list.map((r) => r.form_version_id))];
+    const fields = new Map<string, ReportFormField>();
+    if (versions.length) {
+      const { rows: forms } = await tx.query<{ id: string; schema: { fields?: { key: string; type: string; label: { en: string; ar?: string }; options?: { value: string; label: { en: string; ar?: string } }[]; config?: { options?: { value: string; label: { en: string; ar?: string } }[] } }[] } }>(
+        `SELECT id, schema FROM app.form_version WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY version_no`,
+        [tenantId, versions],
+      );
+      const serviceOf = new Map(list.map((r) => [r.form_version_id, r.code]));
+      for (const f of forms) {
+        for (const x of f.schema.fields ?? []) {
+          if (x.type === 'attachment' || x.type === 'section' || x.type === 'info') continue;
+          const was = fields.get(x.key);
+          const svc = serviceOf.get(f.id)!;
+          fields.set(x.key, { key: x.key, label: x.label, type: x.type, services: [...new Set([...(was?.services ?? []), svc])], ...((x.options ?? x.config?.options) ? { options: x.options ?? x.config?.options } : {}) });
+        }
+      }
+    }
+    const out: ReportRequest[] = list.map((r) => ({
+      number: r.number,
+      service: r.code,
+      serviceName: { en: r.name, ar: r.name_ar ?? undefined },
+      requester: r.requester,
+      department: r.department,
+      submittedAt: r.created_at.toISOString(),
+      state: r.case_state,
+      outcome: r.outcome,
+      stage: r.current_stage,
+      closedAt: r.closed_at?.toISOString() ?? null,
+      hoursToClose: r.closed_at ? Math.round(((r.closed_at.getTime() - r.created_at.getTime()) / 3_600_000) * 10) / 10 : null,
+      overdue: !r.closed_at && r.late,
+      values: Object.fromEntries(Object.entries(r.form_data).filter(([k]) => fields.has(k))),
+    }));
+    return { fields: [...fields.values()], rows: out, truncated };
   },
 };

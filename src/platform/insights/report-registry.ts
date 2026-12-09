@@ -19,6 +19,34 @@ export interface ReportRow {
   values: Record<string, number | null>;
 }
 
+/** A column of the request list that comes from the services' own forms. */
+export interface ReportFormField {
+  key: string;
+  label: Bilingual;
+  type: string;
+  /** The service whose form has the field (fields of the same key in several services are merged). */
+  services: string[];
+  /** For choice fields: the labels of the stored values. */
+  options?: { value: string; label: Bilingual }[];
+}
+
+/** One request in the exportable list: the common columns, and the form's answers. */
+export interface ReportRequest {
+  number: string;
+  service: string;
+  serviceName: Bilingual;
+  requester: string;
+  department: string | null;
+  submittedAt: string;
+  state: string;
+  outcome: string | null;
+  stage: string | null;
+  closedAt: string | null;
+  hoursToClose: number | null;
+  overdue: boolean;
+  values: Record<string, unknown>;
+}
+
 /**
  * A module's report for the Studio: one table, a row per service (or whatever the
  * module groups by), plus a totals row. Runs tenant-wide inside a read-only worker
@@ -29,6 +57,8 @@ export interface ReportProvider {
   title: Bilingual;
   columns: ReportColumn[];
   run(tx: PoolClient, tenantId: string, since: Date): Promise<{ rows: ReportRow[]; totals: Record<string, number | null> }>;
+  /** Optional: the requests behind the report, one row each with their form answers (for Excel and Word export). */
+  requests?(tx: PoolClient, tenantId: string, since: Date, limit: number): Promise<{ fields: ReportFormField[]; rows: ReportRequest[]; truncated: boolean }>;
 }
 
 /** Where modules register their reports (one per app). */

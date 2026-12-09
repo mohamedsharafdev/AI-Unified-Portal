@@ -209,7 +209,7 @@
 }
 
 .ringTeal {
-  stroke: #5cc0c3;
+  stroke: #7599d8;
   stroke-opacity: 0.6;
 }
 
@@ -224,12 +224,12 @@
   color: inherit;
   text-decoration: none;
   transition:
-    box-shadow 120ms ease,
-    border-color 120ms ease;
+    box-shadow var(--app-dur-2) var(--app-ease),
+    transform var(--app-dur-2) var(--app-ease);
 
   @mixin hover {
-    border-color: var(--app-border-strong);
-    box-shadow: var(--mantine-shadow-sm);
+    transform: translateY(-2px);
+    box-shadow: var(--mantine-shadow-md);
   }
 
   &:focus-visible {
@@ -248,19 +248,25 @@
   background: var(--mantine-color-brand-light);
   color: var(--mantine-color-brand-text);
 
+  /* Five colours only: navy, blue, gold (and greys); red is kept for errors. */
   &[data-tone='teal'] {
-    background: var(--mantine-color-teal-light);
-    color: var(--mantine-color-teal-text);
+    background: rgba(15, 42, 92, 0.08);
+    color: var(--app-navy);
   }
 
   &[data-tone='yellow'] {
-    background: var(--mantine-color-yellow-light);
-    color: var(--mantine-color-yellow-text);
+    background: var(--mantine-color-gold-0);
+    color: var(--mantine-color-gold-7);
   }
 
   &[data-tone='green'] {
-    background: var(--mantine-color-green-light);
-    color: var(--mantine-color-green-text);
+    background: var(--mantine-color-brand-light);
+    color: var(--mantine-color-brand-7);
+  }
+
+  :global([data-mantine-color-scheme='dark']) &[data-tone='teal'] {
+    background: rgba(117, 153, 216, 0.15);
+    color: #c3cde0;
   }
 }
 

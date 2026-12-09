@@ -60,6 +60,18 @@ export class InsightsService {
     return { appCode, title: provider.title, days: span, since: since.toISOString(), columns: provider.columns, ...result };
   }
 
+  /** The requests behind a module report, with their form answers (Excel and Word export). */
+  async requests(appCode: string, days: number) {
+    await this.requireReader();
+    const provider = this.reports.get(appCode);
+    if (!provider?.requests) throw notFound('Report');
+    const span = [7, 30, 90, 365].includes(days) ? days : 30;
+    const since = new Date(Date.now() - span * 86_400_000);
+    const { tenantId } = currentDbContext();
+    const result = await this.db.readTenantWide(tenantId, (tx) => provider.requests!(tx, tenantId, since, 5000));
+    return { appCode, days: span, since: since.toISOString(), ...result };
+  }
+
   /** What a person did: changes they made and their approval decisions, newest first (keyset by time). */
   async activity(userId: string, before?: string, limit = 50) {
     await this.requireReader();
