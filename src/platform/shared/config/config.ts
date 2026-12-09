@@ -45,6 +45,15 @@ const schema = z.object({
   ATTACHMENT_LINK_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
   /** Which environment this deployment is (shown in the Studio and stamped on exported packages). */
   APP_ENVIRONMENT: z.enum(['dev', 'test', 'prod']).default('dev'),
+  /**
+   * The portal's (multi-tenant) app registration used to read each tenant's directory with
+   * Microsoft Graph (application permissions User.Read.All, GroupMember.Read.All). Unset =
+   * directory sync off; people then come from sign-in only.
+   */
+  DIRECTORY_CLIENT_ID: z.string().optional(),
+  DIRECTORY_CLIENT_SECRET: z.string().optional(),
+  /** Minutes between scheduled directory syncs per tenant; 0 = only "Sync now" in the Studio. */
+  DIRECTORY_SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(60),
   NOTIFICATION_POLL_INTERVAL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
 });
 

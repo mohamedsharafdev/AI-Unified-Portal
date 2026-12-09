@@ -5,6 +5,7 @@ import { AttachmentModule } from './platform/attachment/public-api';
 import { CatalogModule } from './platform/catalog/public-api';
 import { DelegationModule } from './platform/delegation/public-api';
 import { NotificationModule } from './platform/notification/public-api';
+import { PeopleModule } from './platform/people/public-api';
 import { ProfileModule } from './platform/profile/public-api';
 import { RendererModule } from './platform/renderer/public-api';
 import { SearchModule } from './platform/search/public-api';
@@ -28,6 +29,7 @@ import { BaseTaskModule } from './platform/task/public-api';
     SearchModule,
     ProfileModule,
     StudioModule,
+    PeopleModule,
     CaseWorkflowModule,
   ],
 })

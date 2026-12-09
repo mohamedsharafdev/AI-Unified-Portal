@@ -3,42 +3,143 @@
     "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e01",
     "name": "Layla Al Mansoori",
     "email": "layla.almansoori@demo.example",
-    "groups": ["entra-staff"],
-    "claims": { "employeeid": "E-1001", "department": "Sales", "office_location": "Jeddah", "jobtitle": "Sales lead" }
+    "manager": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e02",
+    "groups": [
+      "entra-staff"
+    ],
+    "claims": {
+      "employeeid": "E-1001",
+      "department": "Sales",
+      "office_location": "Jeddah",
+      "jobtitle": "Sales lead"
+    }
   },
   {
     "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e02",
     "name": "Omar Haddad",
     "email": "omar.haddad@demo.example",
-    "groups": ["entra-staff", "entra-it-approvers"],
-    "claims": { "employeeid": "E-0420", "department": "Sales", "office_location": "Jeddah", "jobtitle": "Regional sales manager" }
+    "manager": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e07",
+    "groups": [
+      "entra-staff",
+      "entra-it-approvers"
+    ],
+    "claims": {
+      "employeeid": "E-0420",
+      "department": "Sales",
+      "office_location": "Jeddah",
+      "jobtitle": "Regional sales manager"
+    }
   },
   {
     "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e03",
     "name": "Sara Khalil",
     "email": "sara.khalil@demo.example",
-    "groups": ["entra-staff", "entra-finance", "entra-exec"],
-    "claims": { "employeeid": "E-0102", "department": "Finance", "office_location": "Riyadh", "jobtitle": "Finance director" }
+    "groups": [
+      "entra-staff",
+      "entra-finance",
+      "entra-exec"
+    ],
+    "claims": {
+      "employeeid": "E-0102",
+      "department": "Finance",
+      "office_location": "Riyadh",
+      "jobtitle": "Finance director"
+    }
   },
   {
     "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e04",
     "name": "Yousef Rahman",
     "email": "yousef.rahman@demo.example",
-    "groups": ["entra-staff", "entra-it-desk", "entra-hr-ops"],
-    "claims": { "employeeid": "E-0733", "department": "Shared services", "office_location": "Riyadh", "jobtitle": "Service desk lead" }
+    "groups": [
+      "entra-staff",
+      "entra-it-desk",
+      "entra-hr-ops"
+    ],
+    "claims": {
+      "employeeid": "E-0733",
+      "department": "Shared services",
+      "office_location": "Riyadh",
+      "jobtitle": "Service desk lead"
+    }
   },
   {
     "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e05",
     "name": "Huda Saleh",
     "email": "huda.saleh@demo.example",
-    "groups": ["entra-staff", "entra-hr-bp"],
-    "claims": { "employeeid": "E-0215", "department": "Human resources", "office_location": "Riyadh", "jobtitle": "HR business partner" }
+    "manager": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e08",
+    "groups": [
+      "entra-staff",
+      "entra-hr-bp"
+    ],
+    "claims": {
+      "employeeid": "E-0215",
+      "department": "Human resources",
+      "office_location": "Riyadh",
+      "jobtitle": "HR business partner"
+    }
   },
   {
     "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e06",
     "name": "Khalid Nasser",
     "email": "khalid.nasser@demo.example",
-    "groups": ["entra-staff", "entra-procurement", "entra-logistics"],
-    "claims": { "employeeid": "E-0558", "department": "Procurement", "office_location": "Jeddah", "jobtitle": "Category buyer" }
+    "manager": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e02",
+    "groups": [
+      "entra-staff",
+      "entra-procurement",
+      "entra-logistics"
+    ],
+    "claims": {
+      "employeeid": "E-0558",
+      "department": "Procurement",
+      "office_location": "Jeddah",
+      "jobtitle": "Category buyer"
+    }
+  },
+  {
+    "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e07",
+    "name": "Faisal Al Harbi",
+    "email": "faisal.alharbi@demo.example",
+    "groups": [
+      "entra-staff",
+      "entra-exec"
+    ],
+    "claims": {
+      "employeeid": "E-0050",
+      "department": "Sales",
+      "office_location": "Jeddah",
+      "jobtitle": "Head of sales"
+    }
+  },
+  {
+    "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e08",
+    "name": "Mariam Al Qahtani",
+    "email": "mariam.alqahtani@demo.example",
+    "groups": [
+      "entra-staff",
+      "entra-exec",
+      "entra-hr-bp"
+    ],
+    "claims": {
+      "employeeid": "E-0060",
+      "department": "Human resources",
+      "office_location": "Riyadh",
+      "jobtitle": "HR director"
+    }
+  },
+  {
+    "oid": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e09",
+    "name": "Noura Al Shehri",
+    "email": "noura.alshehri@demo.example",
+    "manager": "6f1c9a52-0b7e-4d2a-9f3e-0a1b2c3d4e02",
+    "portal": false,
+    "groups": [
+      "entra-staff"
+    ],
+    "claims": {
+      "employeeid": "E-1207",
+      "department": "Sales",
+      "office_location": "Jeddah",
+      "jobtitle": "Sales executive"
+    }
   }
 ]

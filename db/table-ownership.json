@@ -13,7 +13,8 @@
     "app_user_company",
     "app_role_grant",
     "class_config",
-    "app_registry"
+    "app_registry",
+    "org_unit"
   ],
   "owners": {
     "platform/shared": [
@@ -73,6 +74,10 @@
       "studio_change_request",
       "studio_change_item",
       "studio_audit"
+    ],
+    "platform/people": [
+      "directory_sync_run",
+      "access_review"
     ]
   }
 }

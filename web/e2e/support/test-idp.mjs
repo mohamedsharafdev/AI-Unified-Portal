@@ -6,6 +6,12 @@
  * access tokens (oid, name, preferred_username, email, groups). Users come
  * from a JSON file; the sign-in page lists them, as a test needs no passwords.
  *
+ * It also stands in for Microsoft Graph (the directory the portal syncs people,
+ * managers, departments and groups from): client credentials grant for the
+ * portal's directory app, then GET /v1.0/users?$expand=manager and
+ * GET /v1.0/groups?$expand=members, in Graph's shapes. People marked
+ * "portal": false in the users file exist only here until an admin adds them.
+ *
  * Never deploy this. It serves HTTPS with a self-signed certificate because
  * tenant_idp only accepts https issuers.
  *
@@ -26,6 +32,9 @@ const { values: args } = parseArgs({
     key: { type: 'string' },
     audience: { type: 'string', default: 'api://unified-portal' },
     'client-id': { type: 'string', default: 'portal-local' },
+    groups: { type: 'string', default: 'e2e/support/directory-groups.json' },
+    'directory-client-id': { type: 'string', default: 'portal-directory' },
+    'directory-secret': { type: 'string', default: 'dev-directory-secret' },
   },
 });
 
@@ -33,6 +42,8 @@ const issuer = `https://localhost:${args.port}`;
 const users = JSON.parse(readFileSync(args.users, 'utf8'));
 const { privateKey, publicKey } = await generateKeyPair('RS256');
 const jwk = { ...(await exportJWK(publicKey)), kid: 'test-1', alg: 'RS256', use: 'sig' };
+const groupNames = JSON.parse(readFileSync(args.groups, 'utf8'));
+const directoryTokens = new Set();
 const codes = new Map(); // code -> { user, clientId, redirectUri, challenge, nonce, scope, exp }
 const refreshTokens = new Map(); // token -> { user, clientId, scope }
 
@@ -160,7 +171,42 @@ const server = createServer({ cert: readFileSync(args.cert), key: readFileSync(a
         refreshTokens.delete(f.get('refresh_token'));
         return json(res, 200, await tokens(r.user, r.clientId, r.scope));
       }
+      if (f.get('grant_type') === 'client_credentials') {
+        if (f.get('client_id') !== args['directory-client-id'] || f.get('client_secret') !== args['directory-secret']) {
+          return json(res, 401, { error: 'invalid_client' });
+        }
+        const token = b64url(randomBytes(32));
+        directoryTokens.add(token);
+        return json(res, 200, { token_type: 'Bearer', access_token: token, expires_in: 3600 });
+      }
       return json(res, 400, { error: 'unsupported_grant_type' });
+    }
+    if (url.pathname === '/v1.0/users' || url.pathname === '/v1.0/groups') {
+      const auth = req.headers.authorization ?? '';
+      if (!directoryTokens.has(auth.replace(/^Bearer /, ''))) return json(res, 401, { error: { code: 'InvalidAuthenticationToken' } });
+      if (url.pathname === '/v1.0/users') {
+        return json(res, 200, {
+          value: users.map((u) => ({
+            id: u.oid,
+            displayName: u.name,
+            mail: u.email,
+            userPrincipalName: u.email,
+            department: u.claims?.department ?? null,
+            jobTitle: u.claims?.jobtitle ?? null,
+            employeeId: u.claims?.employeeid ?? null,
+            officeLocation: u.claims?.office_location ?? null,
+            accountEnabled: u.enabled !== false,
+            manager: u.manager ? { id: u.manager } : null,
+          })),
+        });
+      }
+      return json(res, 200, {
+        value: Object.entries(groupNames).map(([id, displayName]) => ({
+          id,
+          displayName,
+          members: users.filter((u) => (u.groups ?? []).includes(id)).map((u) => ({ '@odata.type': '#microsoft.graph.user', id: u.oid })),
+        })),
+      });
     }
     if (url.pathname === '/logout') {
       const to = url.searchParams.get('post_logout_redirect_uri');

@@ -133,9 +133,9 @@ export function ExpressionInput({
   );
 }
 
-const RULE_TYPES = ['manager_of_requester', 'user', 'group', 'role'] as const;
+const RULE_TYPES = ['manager_of_requester', 'department_head', 'user', 'group', 'role'] as const;
 
-/** Who approves: line manager, a person, a group, or holders of a role. */
+/** Who approves: line manager, department head, a person, a group, or holders of a role. */
 export function ApproverRulesEditor({ value, onChange, label }: { value: ApproverRule[]; onChange: (v: ApproverRule[]) => void; label: string }) {
   const { t } = useTranslation();
   const set = (i: number, r: ApproverRule) => onChange(value.map((x, j) => (j === i ? r : x)));

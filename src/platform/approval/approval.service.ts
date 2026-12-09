@@ -815,6 +815,11 @@ export class ApprovalService {
         case 'manager_of_requester':
           ids = managerId ? [managerId] : [];
           break;
+        case 'department_head': {
+          const h = await tx.query<{ id: string | null }>('SELECT app.department_head_of($1, $2) AS id', [tenantId, requesterId]);
+          ids = h.rows[0]?.id ? [h.rows[0].id] : [];
+          break;
+        }
         case 'field_user': {
           const v = context[r.field];
           ids = typeof v === 'string' ? [v] : [];

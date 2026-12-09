@@ -8,6 +8,8 @@ export const approverRuleSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('group'), groupId: uuid }),
   z.object({ type: z.literal('role'), role: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/) }),
   z.object({ type: z.literal('manager_of_requester') }),
+  /** Head of the requester's department (from the directory, or set by hand in the Studio); the unit above when the requester heads it. */
+  z.object({ type: z.literal('department_head') }),
   /** A user picked in the form (e.g. "line manager" field). */
   z.object({ type: z.literal('field_user'), field: z.string().regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/) }),
 ]);

@@ -25,7 +25,9 @@ import studioMod from '../../dist/platform/studio/studio.service.js';
 import typeSettingsMod from '../../dist/platform/catalog/type-settings.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const people = JSON.parse(readFileSync(path.join(root, 'web/e2e/support/users.json'), 'utf8'));
+// Everyone in the mock directory except people marked portal: false (they are added in the Studio).
+const directory = JSON.parse(readFileSync(path.join(root, 'web/e2e/support/users.json'), 'utf8'));
+const people = directory.filter((p) => p.portal !== false);
 const IDP_ISSUER = process.env.DEMO_IDP_ISSUER ?? 'https://localhost:8443';
 const migrator = new pg.Client({ connectionString: process.env.MIGRATOR_URL });
 await migrator.connect();
@@ -63,9 +65,11 @@ for (const p of people) {
   await migrator.query(`INSERT INTO app.app_user_company (tenant_id, user_id, company_id) VALUES ($1, $2, $3)`, [T, ids[p.oid], hq.id]);
   for (const g of p.groups) await migrator.query(`INSERT INTO app.app_group_member (tenant_id, group_id, user_id) VALUES ($1, $2, $3)`, [T, groups[g], ids[p.oid]]);
 }
-const [layla, omar, sara, , huda, khalid] = people.map((p) => ids[p.oid]);
-// Org chart: Omar manages Layla and Khalid. Profiles also arrive in each sign-in token (SSO claims).
-for (const report of [layla, khalid]) await migrator.query(`UPDATE app.app_user SET manager_id = $2 WHERE tenant_id = $1 AND id = $3`, [T, omar, report]);
+const [, omar, sara, , huda] = people.map((p) => ids[p.oid]);
+// Org chart from the directory's manager links (the directory sync keeps it current afterwards).
+for (const p of people) {
+  if (p.manager && ids[p.manager]) await migrator.query(`UPDATE app.app_user SET manager_id = $2, directory_synced_at = now() WHERE tenant_id = $1 AND id = $3`, [T, ids[p.manager], ids[p.oid]]);
+}
 for (const p of people) {
   const c = p.claims ?? {};
   const profile = Object.fromEntries(Object.entries({ employeeId: c.employeeid, department: c.department, branch: c.office_location, jobTitle: c.jobtitle }).filter(([, v]) => v));
@@ -88,9 +92,9 @@ for (const a of [adminA, adminB]) {
   await migrator.query(`INSERT INTO app.app_role_grant (tenant_id, role, user_id) VALUES ($1, 'platform.catalog_admin', $2)`, [T, a]);
 }
 await migrator.query(
-  `INSERT INTO app.tenant_idp (tenant_id, issuer, audience, jwks_uri, portal_client_id, portal_scope, jit_company_id)
-   VALUES ($1, $2, 'api://unified-portal', $3, 'portal-local', 'api://unified-portal/access_as_user', $4)`,
-  [T, IDP_ISSUER, `${IDP_ISSUER}/keys`, hq.id],
+  `INSERT INTO app.tenant_idp (tenant_id, issuer, audience, jwks_uri, portal_client_id, portal_scope, jit_company_id, directory_url)
+   VALUES ($1, $2, 'api://unified-portal', $3, 'portal-local', 'api://unified-portal/access_as_user', $4, $5)`,
+  [T, IDP_ISSUER, `${IDP_ISSUER}/keys`, hq.id, `${IDP_ISSUER}/v1.0`],
 );
 await migrator.query('COMMIT');
 await migrator.end();

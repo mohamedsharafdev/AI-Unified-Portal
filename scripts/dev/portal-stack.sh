@@ -45,7 +45,8 @@ export NODE_ENV=development PORT=3000 DATABASE_SSL_MODE=disable PRINCIPAL_CACHE_
   STORAGE_DRIVER=local LOCAL_STORAGE_DIR="$state/objects" \
   DATABASE_URL_RW="postgres://app_rw:dev-rw@${db_host}/${db}" \
   DATABASE_URL_WORKER="postgres://app_worker:dev-worker@${db_host}/${db}" \
-  NODE_EXTRA_CA_CERTS="$root/web/.tmp/idp-cert.pem"
+  NODE_EXTRA_CA_CERTS="$root/web/.tmp/idp-cert.pem" \
+  DIRECTORY_CLIENT_ID=portal-directory DIRECTORY_CLIENT_SECRET=dev-directory-secret
 MIGRATOR_URL="$migrator_url" node scripts/dev/seed-demo.mjs
 
 start() { # name, then the command
