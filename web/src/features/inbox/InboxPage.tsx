@@ -350,7 +350,7 @@ export function InboxPage() {
     <>
       <PageHeader title={t('inbox.title')} subtitle={tab === 'mine' ? t('inbox.mineHint') : t('inbox.hint')} />
       {!loading && (
-        <div className={classes.tiles}>
+        <div className={classes.tiles} role="region" aria-label={t('inbox.tile.label')} tabIndex={0}>
           <Card className={classes.tile} p="md">
             <Text size="sm" c="dimmed">
               {t('inbox.tile.waiting')}

@@ -1458,7 +1458,8 @@
       "longHint": "Look at these first.",
       "longNone": "Nothing is waiting long.",
       "mine": "My open requests",
-      "mineHint": "Still running, see \"My requests\"."
+      "mineHint": "Still running, see \"My requests\".",
+      "label": "Summary"
     },
     "bulk": {
       "select": "Select",

@@ -69,26 +69,25 @@ export async function expectAccessible(page: Page, label: string): Promise<void>
 
 /** Menu item in the navigation; on phones the menu opens first. */
 export async function openMenuItem(page: Page, name: string | RegExp): Promise<void> {
-  const burger = page.getByRole('button', { name: /Open menu|افتح القائمة/ });
+  const burger = page.getByRole('button', { name: /Open menu|افتح القائمة|فتح القائمة/ });
   if (await burger.isVisible()) {
-    // A click while the previous page is still being replaced can be undone by the page change: retry until open.
+    // Phone: everything is in the drawer. A click while the previous page is still being replaced can be undone by the page change: retry until open.
     await expect(async () => {
       if (await burger.isVisible()) await burger.click();
-      await expect(page.getByRole('button', { name: /Close menu|أغلق القائمة/ })).toBeVisible({ timeout: 1000 });
+      await expect(page.getByRole('button', { name: /Close menu|أغلق القائمة|إغلاق القائمة/ })).toBeVisible({ timeout: 1000 });
     }).toPass({ timeout: 15_000 });
-  }
-  const inNav = page.getByRole('navigation').getByRole('link', { name });
-  // Admin tools (Studio, Reports, Settings) are icons in the top bar on desktop.
-  const inBar = page.getByRole('banner').getByRole('link', { name });
-  if (await inNav.count()) await inNav.first().click();
-  else if (await inBar.count()) await inBar.first().click();
-  else {
-    // Desktop: lists (drafts, completed, archived, delegation) live in the account menu.
-    await page.getByRole('button', { name: /Account menu|قائمة الحساب/ }).click();
-    await page
-      .getByRole('dialog', { name: /Account|الحساب/ })
-      .getByRole('link', { name })
-      .click();
+    await page.getByRole('navigation').getByRole('link', { name }).first().click();
+  } else {
+    const inNav = page.getByRole('navigation').getByRole('link', { name });
+    // Admin tools (Studio, Reports, Settings) are icons in the top bar on desktop.
+    const inBar = page.getByRole('banner').getByRole('link', { name });
+    if (await inNav.count()) await inNav.first().click();
+    else if (await inBar.count()) await inBar.first().click();
+    else {
+      // Desktop: lists (drafts, completed, archived, delegation) live in the account panel.
+      await page.getByRole('button', { name: /Account menu|قائمة الحساب/ }).click();
+      await page.getByRole('dialog', { name: /Account|الحساب/ }).getByRole('link', { name }).click();
+    }
   }
   await page.waitForLoadState('networkidle');
 }

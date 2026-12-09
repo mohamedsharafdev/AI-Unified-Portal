@@ -309,9 +309,11 @@ export function ReportPage() {
         title={r ? `${appName} · ${text(r.title, lng)}` : appName}
         subtitle={t('studio.insights.reportSubtitle')}
         actions={
-          <Button leftSection={<IconDownload size={18} />} onClick={() => setExporting(true)} disabled={!r}>
-            {t('studio.export.button')}
-          </Button>
+          r && (
+            <Button leftSection={<IconDownload size={18} />} onClick={() => setExporting(true)}>
+              {t('studio.export.button')}
+            </Button>
+          )
         }
       />
       {r && <ReportExport opened={exporting} onClose={() => setExporting(false)} app={app} appName={appName} days={days} report={r} />}
