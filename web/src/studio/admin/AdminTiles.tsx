@@ -1,5 +1,5 @@
 import { Card, Group, Stack, Text, ThemeIcon, Title, UnstyledButton } from '@mantine/core';
-import { IconBell, IconHistory, IconHierarchy2, IconShieldLock, IconUsers, IconUsersGroup } from '@tabler/icons-react';
+import { IconBell, IconChartBar, IconHistory, IconHierarchy2, IconShieldLock, IconUsers, IconUsersGroup } from '@tabler/icons-react';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -15,6 +15,7 @@ interface AdminArea {
 
 /** Administration areas of the Studio (one entry per screen; the order is the order on the Studio page). */
 export const ADMIN_AREAS: AdminArea[] = [
+  { key: 'dashboard', to: '/studio/dashboard', icon: IconChartBar },
   { key: 'people', to: '/studio/people', icon: IconUsers },
   { key: 'departments', to: '/studio/departments', icon: IconHierarchy2 },
   { key: 'groups', to: '/studio/groups', icon: IconUsersGroup },

@@ -234,3 +234,55 @@
   border: 0;
   background: var(--app-surface);
 }
+
+/* Admin dashboard: headline figures, report table, activity timeline. */
+.figures {
+  display: grid;
+  gap: var(--mantine-spacing-sm);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr));
+}
+
+.figure {
+  font-variant-numeric: tabular-nums;
+}
+
+.num {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.totals {
+  font-weight: 600;
+  border-top: 2px solid var(--app-border);
+}
+
+.periods {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-inline-start: 2px solid var(--app-border);
+
+  & li {
+    position: relative;
+    padding-block-end: var(--mantine-spacing-sm);
+    padding-inline-start: var(--mantine-spacing-md);
+  }
+
+  & li::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: -5px;
+    top: 0.45rem;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--app-surface);
+    border: 2px solid var(--mantine-color-teal-7);
+  }
+}

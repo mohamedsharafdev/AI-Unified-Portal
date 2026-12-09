@@ -12,6 +12,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { errorMessage, QueryState } from '../../components/QueryState';
 import { UserPicker } from '../../features/service/UserPicker';
 import classes from '../Studio.module.css';
+import { ActivityPanel } from './InsightsPages';
 import { BackTo, Muted, SourceBadge, usePeopleAdmin, useUnits } from './AdminShared';
 import { type PersonDetail, treeOrder, unitName } from './peopleApi';
 
@@ -48,6 +49,7 @@ export function PersonPage() {
             </Stack>
             <Stack gap="md">
               <Access person={p} admin={admin} />
+              <ActivityPanel userId={p.id} />
             </Stack>
           </div>
         </>

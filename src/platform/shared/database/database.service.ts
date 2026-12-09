@@ -75,6 +75,17 @@ export class DatabaseService implements OnApplicationShutdown {
     }
   }
 
+  /**
+   * Tenant-wide figures for admin dashboards and reports: a read-only worker transaction
+   * (RLS still isolates the tenant). Callers check who may read before calling.
+   */
+  async readTenantWide<T>(tenantId: string, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+    return this.transaction('worker', { tenantId }, async (client) => {
+      await client.query('SET LOCAL transaction_read_only = on');
+      return fn(client);
+    });
+  }
+
   /** A query outside any tenant context; only for SECURITY DEFINER lookups and health checks. */
   async query<R extends pg.QueryResultRow>(poolName: PoolName, sql: string, params: unknown[] = []): Promise<pg.QueryResult<R>> {
     return this.pool(poolName).query<R>(sql, params);

@@ -695,7 +695,9 @@
       "audit": "سجل الاستوديو",
       "auditHint": "كل ما تم في الاستوديو، ومن قام به ومتى.",
       "notifications": "الإشعارات",
-      "notificationsHint": "رسائل البريد ورسائل Teams التي ترسلها البوابة، بالعربية والإنجليزية."
+      "notificationsHint": "رسائل البريد ورسائل Teams التي ترسلها البوابة، بالعربية والإنجليزية.",
+      "dashboard": "لوحة المتابعة",
+      "dashboardHint": "الطلبات المفتوحة والمتأخرة، ومزامنة الدليل، ومشاكل التسليم، وتقارير الوحدات."
     },
     "people": {
       "title": "الموظفون",
@@ -928,6 +930,93 @@
       "save": "حفظ",
       "saved": "تم حفظ الإشعار",
       "arabicMissing": "لا يوجد نص عربي بعد: سيصل النص الإنجليزي لقراء العربية."
+    },
+    "insights": {
+      "title": "لوحة المتابعة",
+      "subtitle": "حال البوابة: الطلبات المفتوحة والمتأخرة، ومزامنة الدليل، وتسليم الرسائل.",
+      "figures": "الأرقام الرئيسية",
+      "open": "الطلبات المفتوحة",
+      "overdue": "المتأخرة الآن",
+      "needsAction": "تحتاج إلى إجراء",
+      "opened7d": "المقدمة خلال آخر 7 أيام",
+      "closed7d": "المغلقة خلال آخر 7 أيام",
+      "people": "الأشخاص الذين لهم صلاحية دخول",
+      "overdueTitle": "الطلبات المتأخرة",
+      "dueWas": "كان موعدها {{when}}",
+      "late": "متأخر",
+      "noneOverdue": "لا يوجد شيء متأخر.",
+      "scope": {
+        "task": "الطلب كاملاً",
+        "stage": "خطوة موافقة"
+      },
+      "reportsTitle": "التقارير",
+      "reportHint": "الطلبات حسب الخدمة: الأعداد والنتائج ومدة الإغلاق.",
+      "directoryTitle": "مزامنة الدليل",
+      "openPeople": "الأشخاص",
+      "directoryOff": "الدليل غير مربوط لهذه الجهة.",
+      "directoryNever": "لم تتم مزامنة الدليل بعد.",
+      "lastSuccess": "آخر مزامنة ناجحة: {{when}}",
+      "failedRuns": "{{count}} مزامنة فاشلة خلال آخر 7 أيام",
+      "deliveryTitle": "تسليم الرسائل (7 أيام)",
+      "openLog": "الرسائل المرسلة",
+      "deliverySummary": "سُلّمت {{sent}}، وفيها مشاكل {{problems}}.",
+      "noDeliveryProblems": "لا توجد مشاكل في التسليم.",
+      "delivery": {
+        "failed": "فشلت، ستُعاد المحاولة",
+        "dead": "توقفت المحاولة"
+      },
+      "reportSubtitle": "الطلبات المقدمة خلال الفترة. المتأخرة تعني المتأخرة الآن.",
+      "periodLabel": "الفترة",
+      "period": {
+        "7": "7 أيام",
+        "30": "30 يوماً",
+        "90": "90 يوماً",
+        "365": "12 شهراً"
+      },
+      "service": "الخدمة",
+      "total": "الإجمالي",
+      "hours": "{{n}} ساعة",
+      "noRequests": "لم تُقدَّم طلبات خلال هذه الفترة.",
+      "activityTitle": "النشاط",
+      "noActivity": "لا يوجد نشاط مسجل بعد.",
+      "more": "عرض النشاط الأقدم",
+      "changed": "غيّر {{fields}}",
+      "actions": {
+        "insert": "أنشأ",
+        "update": "عدّل",
+        "delete": "حذف",
+        "read": "اطّلع على"
+      },
+      "decided": {
+        "approve": "وافق على {{number}}",
+        "reject": "رفض {{number}}",
+        "return": "أعاد {{number}} للتعديل",
+        "reassign": "أعاد إسناد {{number}}",
+        "comment": "علّق على {{number}}"
+      },
+      "tables": {
+        "task": "طلب",
+        "task_text": "نص طلب",
+        "workflow_case": "تفاصيل طلب",
+        "case_task": "خطوة موافقة",
+        "attachment": "مرفق",
+        "delegation": "تفويض",
+        "app_user": "شخص",
+        "app_group": "مجموعة",
+        "app_group_member": "عضوية مجموعة",
+        "app_role_grant": "دور",
+        "org_unit": "إدارة",
+        "studio_change_request": "تغيير في الاستوديو",
+        "studio_change_item": "عنصر تغيير",
+        "studio_role_assignment": "دور في الاستوديو",
+        "notification_template": "إشعار",
+        "notification_template_body": "نص إشعار",
+        "service_audience": "جمهور خدمة",
+        "approval_step_approver": "معتمد",
+        "tenant_idp": "إعدادات تسجيل الدخول",
+        "calendar_holiday": "عطلة",
+        "company": "شركة"
+      }
     }
   },
   "cw": {

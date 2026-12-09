@@ -2,12 +2,14 @@ import { Injectable, Module, type OnModuleInit } from '@nestjs/common';
 import { AttachmentModule } from '../../platform/attachment/public-api';
 import { DecisionGuardRegistry } from '../../platform/approval/public-api';
 import { DelegationService } from '../../platform/delegation/public-api';
+import { ReportRegistry } from '../../platform/insights/public-api';
 import { CatalogCoreModule, TypeSettingsRegistry } from '../../platform/catalog/public-api';
 import { RendererModule } from '../../platform/renderer/public-api';
 import { SlaModule } from '../../platform/sla/public-api';
 import { TaskTypeRegistry } from '../../platform/task/public-api';
 import { CaseWorkflowController } from './case-workflow.controller';
 import { CaseWorkflowService } from './case-workflow.service';
+import { caseWorkflowReport } from './case-workflow.report';
 import { caseSettingsValidator } from './case-workflow.settings';
 import { CaseFulfilmentHandler, WorkflowCaseHandler } from './workflow-case.handler';
 import { WorkflowCaseLifecycle } from './workflow-case.lifecycle';
@@ -25,17 +27,19 @@ class CaseWorkflowRegistrar implements OnModuleInit {
   }
 }
 
-/** API-only registrations: service settings validation and the approval decision guard. */
+/** API-only registrations: service settings validation, the approval decision guard and the module report. */
 @Injectable()
 class CaseWorkflowApiRegistrar implements OnModuleInit {
   constructor(
     private readonly settings: TypeSettingsRegistry,
     private readonly guards: DecisionGuardRegistry,
     private readonly cases: CaseWorkflowService,
+    private readonly reports: ReportRegistry,
   ) {}
   onModuleInit(): void {
     this.settings.register(caseSettingsValidator);
     this.guards.register(this.cases);
+    this.reports.register(caseWorkflowReport);
   }
 }
 

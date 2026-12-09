@@ -60,6 +60,8 @@ const GroupsPage = studio(() => import('../studio/admin/GroupsPage'), 'GroupsPag
 const GroupPage = studio(() => import('../studio/admin/GroupsPage'), 'GroupPage');
 const NotificationsPage = studio(() => import('../studio/admin/NotificationsPage'), 'NotificationsPage');
 const NotificationEditorPage = studio(() => import('../studio/admin/NotificationsPage'), 'NotificationEditorPage');
+const DashboardPage = studio(() => import('../studio/admin/InsightsPages'), 'DashboardPage');
+const ReportPage = studio(() => import('../studio/admin/InsightsPages'), 'ReportPage');
 
 const page = (el: React.ReactNode) => (
   <Suspense
@@ -126,6 +128,8 @@ const routes = () =>
             { path: '/studio/groups/:id', element: page(<GroupPage />) },
             { path: '/studio/notifications', element: page(<NotificationsPage />) },
             { path: '/studio/notifications/:id', element: page(<NotificationEditorPage />) },
+            { path: '/studio/dashboard', element: page(<DashboardPage />) },
+            { path: '/studio/reports/:app', element: page(<ReportPage />) },
             { path: '*', element: <NotFound /> },
           ],
         },

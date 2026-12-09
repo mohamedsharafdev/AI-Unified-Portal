@@ -42,7 +42,10 @@ export interface ServiceVersion {
   name: string;
   nameAr: string | null;
   description: string;
+  descriptionAr?: string | null;
   category: string;
+  categoryAr?: string | null;
+  keywords?: ServiceKeywords;
   formVersionId: string;
   approvalDefinitionVersionId: string | null;
   defaultPriority: number;
