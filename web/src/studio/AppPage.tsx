@@ -1,6 +1,6 @@
 import { Badge, Button, FileButton, Group, Menu, Tabs } from '@mantine/core';
 import { IconChevronDown, IconDownload, IconPlus, IconUpload } from '@tabler/icons-react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
@@ -14,24 +14,12 @@ import { RecordList } from '../components/RecordList';
 import { useUserNames } from '../components/useUserNames';
 import { can, type ChangeRequest, type ServiceSummary, type StudioApp } from './api';
 import { ChangeBadge, VersionBadge } from './components';
+import { NewServiceModal } from './ServiceDesign';
 import { useStudioMe } from './StudioHome';
 
 export function useApp(code: string) {
   const { api } = useSession();
   return useQuery({ queryKey: ['studio', 'apps'], queryFn: () => api.get<StudioApp[]>('/studio/apps'), select: (apps) => apps.find((a) => a.code === code) });
-}
-
-/** Starts a change request and opens it (every edit in the Studio happens inside one). */
-export function useStartChange(app: string) {
-  const { api } = useSession();
-  const navigate = useNavigate();
-  const qc = useQueryClient();
-  return async (title: string) => {
-    const c = await api.post<ChangeRequest>(`/studio/apps/${app}/changes`, { title });
-    await qc.invalidateQueries({ queryKey: ['studio'] });
-    navigate(`/studio/changes/${c.id}`);
-    return c;
-  };
 }
 
 /** One application in the Studio: its services (Catalog Manager) and its change requests. */
@@ -47,21 +35,9 @@ export function AppPage() {
   const services = useQuery({ queryKey: ['studio', 'services', app], queryFn: () => api.get<ServiceSummary[]>(`/studio/apps/${app}/services`) });
   const changes = useQuery({ queryKey: ['studio', 'changes', app], queryFn: () => api.get<ChangeRequest[]>(`/studio/apps/${app}/changes`), staleTime: 0 });
   const nameOf = useUserNames((changes.data ?? []).map((c) => c.createdBy));
-  const start = useStartChange(app);
   const designer = can(me.data, 'designer', app);
-  const [busy, setBusy] = useState(false);
 
-  const newService = async () => {
-    setBusy(true);
-    try {
-      const c = await start(t('studio.app.newService'));
-      navigate(`/studio/changes/${c.id}?add=service`);
-    } catch (e) {
-      notify(errorMessage(e, t), 'red');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const [creating, setCreating] = useState(false);
 
   const importFile = async (file: File | null) => {
     if (!file) return;
@@ -95,7 +71,7 @@ export function AppPage() {
         actions={
           <Group gap="sm">
             {designer && (
-              <Button leftSection={<IconPlus size={18} />} onClick={() => void newService()} loading={busy}>
+              <Button leftSection={<IconPlus size={18} />} onClick={() => setCreating(true)}>
                 {t('studio.app.newService')}
               </Button>
             )}
@@ -187,6 +163,7 @@ export function AppPage() {
           </QueryState>
         </Tabs.Panel>
       </Tabs>
+      {creating && a.data && <NewServiceModal app={a.data} onClose={() => setCreating(false)} />}
     </>
   );
 }

@@ -43,13 +43,13 @@ The test sign-in page also plays **Active Directory**: it holds the people, thei
 
 ### 3. Design the service and its approval flow (Huda, then Sara)
 
-Do every part of this step **inside one change**. The page of a change is called *Change CR-…* at the top; the **Change CR-…** link at the top of every editor takes you back to it. Do not press **New service** a second time: if you need to start over, open the change and press **Withdraw** first.
+The Studio designs a service on **one page with numbered steps** across the top: **Details**, **Who can request**, **Form**, **Approval**, **After approval**, **Review and send**. Press **Next** at the bottom to move on: the step you leave is saved for you. You can also click any step number to jump to it.
 
 **3a. Create the service (Huda)**
 1. Sign out, then sign in as **Huda Saleh**.
 2. Open **Studio**, then **Case Workflow**.
 3. Press **New service**. A small window opens.
-4. Type these values, then press **Create**:
+4. Type these values, then press **Start designing**:
 
    | Box | Type exactly |
    | --- | --- |
@@ -57,10 +57,10 @@ Do every part of this step **inside one change**. The page of a change is called
    | Code | leave what appears (`business-cards`) |
    | Category | `Administration` |
 
-   The service editor opens.
+   The service page opens on step 1, **Details**.
 
-**3b. Names in Arabic, and who may ask**
-1. In **Name and description**, fill these boxes:
+**3b. Details (step 1)**
+1. Fill these boxes:
 
    | Box | Type |
    | --- | --- |
@@ -69,14 +69,15 @@ Do every part of this step **inside one change**. The page of a change is called
    | Description (Arabic) | `اطلب طباعة بطاقات العمل.` |
    | Category (Arabic) | `الشؤون الإدارية` |
 
-2. In **Who can request it**, change **Everyone** to **A group**, then pick **Business card requesters** in the list next to it.
-3. Press **Save draft** (top right).
-4. Press the **Change CR-…** link at the top to go back to the change.
+2. Press **Next: Who can request**.
 
-**3c. Add the "Number of boxes" field to the form**
-1. In **What this change holds**, find the line with the word **Form** and press its **Edit**.
-2. Press **Add field**, then choose **Number**. The new field is selected and its settings show on the side.
-3. Fill the settings:
+**3c. Who can request (step 2)**
+1. Change **Everyone** to **A group**, then pick **Business card requesters** in the list next to it.
+2. Press **Next: Form**.
+
+**3d. Form (step 3): add "Number of boxes"**
+1. Press **Add field**, then choose **Number**. The new field is selected and its settings show on the side.
+2. Fill the settings:
 
    | Setting | What to do |
    | --- | --- |
@@ -85,12 +86,11 @@ Do every part of this step **inside one change**. The page of a change is called
    | Key | delete what is there and type `boxes` (only these five letters) |
    | Required | click the switch so it turns on (coloured) |
 
-4. Press **Save draft**, then the **Change CR-…** link at the top.
+3. Press **Next: Approval**.
 
-**3d. Add the department head to the approval flow**
-1. In **What this change holds**, find the line with the words **Approval flow** and press its **Edit**.
-2. The flow shows one stage, **Line manager**. Click it, then press **Add stage**. A new stage appears after it and is selected.
-3. Fill the stage settings:
+**3e. Approval (step 4): add the department head**
+1. The flow shows one stage, **Line manager**. Click it, then press **Add stage**. A new stage appears after it and is selected.
+2. Fill the stage settings:
 
    | Setting | What to do |
    | --- | --- |
@@ -99,21 +99,21 @@ Do every part of this step **inside one change**. The page of a change is called
    | Stage key | delete what is there and type `department_head` |
    | Approver (under **Approvers**) | change **Requester's line manager** to **Requester's department head** |
 
-4. Press **Save draft**, then the **Change CR-…** link at the top.
+3. Press **Next: After approval**, leave that step as it is, and press **Next: Review and send**.
 
-**3e. Check and send for review (Huda)**
-1. Press **Check**. Under **Automatic check** there must be no red **ERROR** line. (Yellow warnings are fine.)
-2. Press **Send for review**.
+**3f. Review and send (step 6, Huda)**
+1. The page lists what goes to review together (the form, the approval flow and the service). Press **Send for review**.
+2. A blue box **Waiting for review** appears, and **Automatic check** says **No problems found**. If it shows a red **ERROR** line instead, it names the step to fix: click that step at the top, fix it, and come back to step 6.
 
-**3f. Publish (Sara)**
+**3g. Publish (Sara)**
 1. Sign out, then sign in as **Sara Khalil**.
-2. Open **Studio**, **Case Workflow**, then the **Changes** tab. Open the change in review.
+2. Open **Studio**, **Case Workflow**, then the **Changes** tab. Open the change in review (its title starts with *New service: Business cards*).
 3. Press **Publish**.
 
-**3g. Check who sees it**
+**3h. Check who sees it**
 1. Sign out, then sign in as **Khalid Nasser**. *Business cards* is **not** on his Home page (he is not in the group).
 
-**If the check shows "is a draft of another change":** press **Edit** on the service line, choose this change's form under **Form** and this change's flow under **Approval flow** (the boxes are marked in red), **Save draft**, and check again. Older changes you no longer need: open them and press **Withdraw**.
+**To start over:** on the service page press **Discard draft** (top right), then **New service** again.
 
 ### 4. The employee asks (Noura, in Arabic)
 1. Sign in as **Noura Al Shehri**, switch to **العربية**. Find **بطاقات العمل** on Home (or type `بطاقات` in the search box).
@@ -194,7 +194,7 @@ It takes about a minute. Add `SHOTS_DIR=shots` before `npx` to keep a screenshot
 
 ### 3. تصميم الخدمة ومسار الاعتماد (هدى، ثم سارة)
 
-نفّذ كل أجزاء هذه الخطوة **داخل تغيير واحد**. صفحة التغيير عنوانها في الأعلى *التغيير CR-…*، والرابط **التغيير CR-…** أعلى كل محرر يعيدك إليها. لا تضغط **خدمة جديدة** مرة ثانية: إن أردت البدء من جديد افتح التغيير واضغط **سحب** أولاً.
+يصمم الاستوديو الخدمة في **صفحة واحدة بخطوات مرقمة** في الأعلى: **التفاصيل**، **من يمكنه الطلب**، **النموذج**، **الموافقات**، **بعد الموافقة**، **المراجعة والإرسال**. اضغط زر **التالي** في الأسفل للانتقال، وتُحفظ الخطوة التي تتركها تلقائيًا. ويمكنك أيضًا الضغط على رقم أي خطوة للانتقال إليها.
 
 إذا كانت البوابة بالإنجليزية، فالأزرار بأسمائها الإنجليزية المكتوبة في القسم الإنجليزي أعلاه.
 
@@ -202,7 +202,7 @@ It takes about a minute. Add `SHOTS_DIR=shots` before `npx` to keep a screenshot
 1. سجّل الخروج، ثم ادخل باسم **Huda Saleh**.
 2. افتح **الاستوديو** ثم **سير عمل الطلبات**.
 3. اضغط **خدمة جديدة**. تفتح نافذة صغيرة.
-4. اكتب القيم التالية ثم اضغط **إنشاء**:
+4. اكتب القيم التالية ثم اضغط **ابدأ التصميم**:
 
    | الخانة | اكتب بالضبط |
    | --- | --- |
@@ -210,10 +210,10 @@ It takes about a minute. Add `SHOTS_DIR=shots` before `npx` to keep a screenshot
    | الرمز | اترك ما يظهر (`business-cards`) |
    | التصنيف | `Administration` |
 
-   يفتح محرر الخدمة.
+   تفتح صفحة الخدمة على الخطوة 1، **التفاصيل**.
 
-**3ب. الأسماء بالعربية، ومن يحق له الطلب**
-1. في **الاسم والوصف** املأ الخانات:
+**3ب. التفاصيل (الخطوة 1)**
+1. املأ الخانات:
 
    | الخانة | اكتب |
    | --- | --- |
@@ -222,14 +222,15 @@ It takes about a minute. Add `SHOTS_DIR=shots` before `npx` to keep a screenshot
    | الوصف (بالعربية) | `اطلب طباعة بطاقات العمل.` |
    | التصنيف (بالعربية) | `الشؤون الإدارية` |
 
-2. في **من يمكنه الطلب** غيّر **الجميع** إلى **مجموعة**، ثم اختر **Business card requesters** من القائمة بجانبها.
-3. اضغط **حفظ المسودة** (أعلى الصفحة).
-4. اضغط الرابط **التغيير CR-…** في الأعلى للعودة إلى التغيير.
+2. اضغط **التالي: من يمكنه الطلب**.
 
-**3ج. إضافة حقل "عدد العلب" إلى النموذج**
-1. في **محتوى هذا التغيير** ابحث عن السطر المكتوب فيه **نموذج** واضغط **تعديل** فيه.
-2. اضغط **إضافة حقل** ثم اختر **رقم**. يُحدَّد الحقل الجديد وتظهر إعداداته على الجانب.
-3. املأ الإعدادات:
+**3ج. من يمكنه الطلب (الخطوة 2)**
+1. غيّر **الجميع** إلى **مجموعة**، ثم اختر **Business card requesters** من القائمة بجانبها.
+2. اضغط **التالي: النموذج**.
+
+**3د. النموذج (الخطوة 3): إضافة "عدد العلب"**
+1. اضغط **إضافة حقل** ثم اختر **رقم**. يُحدَّد الحقل الجديد وتظهر إعداداته على الجانب.
+2. املأ الإعدادات:
 
    | الإعداد | ماذا تفعل |
    | --- | --- |
@@ -238,12 +239,11 @@ It takes about a minute. Add `SHOTS_DIR=shots` before `npx` to keep a screenshot
    | المفتاح | امسح الموجود واكتب `boxes` (هذه الكلمة فقط) |
    | مطلوب | اضغط المفتاح الصغير ليتفعّل (يتلوّن) |
 
-4. اضغط **حفظ المسودة** ثم الرابط **التغيير CR-…** في الأعلى.
+3. اضغط **التالي: الموافقات**.
 
-**3د. إضافة مدير الإدارة إلى مسار الموافقة**
-1. في **محتوى هذا التغيير** ابحث عن السطر المكتوب فيه **مسار موافقة** واضغط **تعديل** فيه.
-2. يظهر المسار بمرحلة واحدة **المدير المباشر**. اضغط عليها ثم اضغط **إضافة مرحلة**. تظهر مرحلة جديدة بعدها وتكون محددة.
-3. املأ إعدادات المرحلة:
+**3هـ. الموافقات (الخطوة 4): إضافة مدير الإدارة**
+1. يظهر المسار بمرحلة واحدة **المدير المباشر**. اضغط عليها ثم اضغط **إضافة مرحلة**. تظهر مرحلة جديدة بعدها وتكون محددة.
+2. املأ إعدادات المرحلة:
 
    | الإعداد | ماذا تفعل |
    | --- | --- |
@@ -252,21 +252,21 @@ It takes about a minute. Add `SHOTS_DIR=shots` before `npx` to keep a screenshot
    | مفتاح المرحلة | امسح الموجود واكتب `department_head` |
    | الموافق (تحت **الموافقون**) | غيّر **المدير المباشر لمقدم الطلب** إلى **مدير إدارة مقدم الطلب** |
 
-4. اضغط **حفظ المسودة** ثم الرابط **التغيير CR-…** في الأعلى.
+3. اضغط **التالي: بعد الموافقة**، اترك هذه الخطوة كما هي، ثم اضغط **التالي: المراجعة والإرسال**.
 
-**3هـ. الفحص والإرسال للمراجعة (هدى)**
-1. اضغط **فحص**. تحت **الفحص التلقائي** يجب ألا يظهر أي سطر أحمر **خطأ**. (التنبيهات الصفراء لا مشكلة فيها.)
-2. اضغط **إرسال للمراجعة**.
+**3و. المراجعة والإرسال (الخطوة 6، هدى)**
+1. تعرض الصفحة ما سيُرسل للمراجعة معًا (النموذج ومسار الموافقة والخدمة). اضغط **إرسال للمراجعة**.
+2. يظهر مربع أزرق **بانتظار المراجعة**، ويقول **الفحص التلقائي** إنه لا توجد مشكلات. إذا ظهر بدلًا من ذلك سطر أحمر **خطأ** فهو يذكر ما يجب إصلاحه: اضغط تلك الخطوة في الأعلى، أصلحها، ثم ارجع للخطوة 6.
 
-**3و. النشر (سارة)**
+**3ز. النشر (سارة)**
 1. سجّل الخروج، ثم ادخل باسم **Sara Khalil**.
-2. افتح **الاستوديو** ثم **سير عمل الطلبات** ثم تبويب **التغييرات**، وافتح التغيير الذي في المراجعة.
+2. افتح **الاستوديو** ثم **سير عمل الطلبات** ثم تبويب **التغييرات**، وافتح التغيير الذي في المراجعة (عنوانه يبدأ بـ *خدمة جديدة: Business cards*).
 3. اضغط **نشر**.
 
-**3ز. التحقق ممن يرى الخدمة**
+**3ح. التحقق ممن يرى الخدمة**
 1. سجّل الخروج، ثم ادخل باسم **Khalid Nasser**: خدمة *بطاقات العمل* **لا** تظهر في صفحته الرئيسية (ليس في المجموعة).
 
-**إذا أظهر الفحص "is a draft of another change":** اضغط **تعديل** في سطر الخدمة، واختر نموذج هذا التغيير في خانة **النموذج** ومسار هذا التغيير في خانة **مسار الموافقة** (الخانتان باللون الأحمر)، ثم **حفظ المسودة** وافحص من جديد. التغييرات القديمة التي لا تحتاجها: افتحها واضغط **سحب**.
+**للبدء من جديد:** في صفحة الخدمة اضغط **تجاهل المسودة** (أعلى الصفحة)، ثم **خدمة جديدة** مرة أخرى.
 
 ### 4. الموظفة تقدم الطلب (نورة، بالعربية)
 1. سجّل الدخول باسم **Noura Al Shehri** وبدّل إلى **العربية**. ستجد **بطاقات العمل** في الصفحة الرئيسية (أو اكتب `بطاقات` في مربع البحث).

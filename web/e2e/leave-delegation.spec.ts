@@ -19,6 +19,11 @@ test('Studio: the leave setting reads well in English and Arabic', async ({ brow
     await go(huda, '/studio/apps/cw/services/annual-leave');
     // A draft already open (from an earlier run) is continued instead of starting a second one.
     await huda.getByRole('button', { name: lang === 'en' ? /^(Edit|Continue editing)/ : /^(تعديل|متابعة التعديل)/ }).click();
+    // The guided page: open its "After approval" step.
+    await huda
+      .getByRole('navigation', { name: lang === 'en' ? 'Steps to design this service' : 'خطوات تصميم هذه الخدمة' })
+      .getByRole('button', { name: lang === 'en' ? /After approval/ : /بعد الموافقة/ })
+      .click();
     const section = huda.getByRole('region', { name: lang === 'en' ? 'After approval' : 'بعد الموافقة' });
     await expect(section).toBeVisible();
     await expect(section.getByRole('switch', { name: lang === 'en' ? /hand over approvals/ : /تفويض الموافقات/ })).toBeChecked();

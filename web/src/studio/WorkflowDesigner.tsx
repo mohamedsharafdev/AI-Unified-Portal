@@ -26,7 +26,7 @@ import { useSession } from '../app/session';
 import { useUserNames } from '../components/useUserNames';
 import type { ApproverRule, FormVersion, StageSpec, WorkflowSpec } from './api';
 import { ApproverRulesEditor, ExpressionInput, useGroups } from './components';
-import { EditorShell, type EditorContext, SaveBar, useSaveDraft } from './EditorShell';
+import { EditorShell, type EditorContext, SaveBar, useGuidedEditor, useSaveDraft } from './EditorShell';
 import type { RawForm } from './formModel';
 import classes from './Studio.module.css';
 
@@ -58,7 +58,7 @@ const blankStage = (n: number): StageSpec => ({ key: `stage_${n}`, name: `Stage 
  * a stage with a condition can be skipped), and the selected stage's settings:
  * approvers, any/all, condition, SLA, what a return does, comments, escalation.
  */
-function WorkflowDesigner({ ctx }: { ctx: EditorContext }) {
+export function WorkflowDesigner({ ctx }: { ctx: EditorContext }) {
   const { t } = useTranslation();
   const [name, setName] = useState(ctx.item.content.name);
   const [spec, setSpec] = useState<WorkflowSpec>(() => structuredClone((ctx.item.content.spec as WorkflowSpec) ?? { stages: [blankStage(1)] }));
@@ -98,16 +98,16 @@ function WorkflowDesigner({ ctx }: { ctx: EditorContext }) {
     setSelected(Math.max(0, selected - 1));
   };
 
+  const save = () =>
+    saver.save({ name, spec }).then((ok) => {
+      if (ok) setDirty(false);
+      return ok;
+    });
+  useGuidedEditor(dirty, save);
+
   return (
     <>
-      <SaveBar
-        dirty={dirty}
-        busy={saver.busy}
-        error={saver.error}
-        issues={saver.issues}
-        onDismiss={saver.clearError}
-        onSave={() => void saver.save({ name, spec }).then((ok) => ok && setDirty(false))}
-      />
+      <SaveBar dirty={dirty} busy={saver.busy} error={saver.error} issues={saver.issues} onDismiss={saver.clearError} onSave={() => void save()} />
       <div className={classes.editor}>
         <Stack gap="md" className={classes.sticky}>
           <Card className={classes.panel}>

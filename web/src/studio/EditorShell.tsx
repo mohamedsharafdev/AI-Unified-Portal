@@ -1,7 +1,7 @@
 import { Alert, Anchor, Button, Group, Text } from '@mantine/core';
 import { IconAlertTriangle, IconDeviceFloppy } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import { createContext, type ReactNode, type RefObject, useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../api/client';
@@ -155,4 +155,24 @@ export function SaveBar({
       </Group>
     </>
   );
+}
+
+/** What a guided step needs from the editor inside it: whether it has unsaved edits, and how to save them. */
+export interface GuidedEditor {
+  dirty: boolean;
+  save: () => Promise<boolean>;
+}
+
+/** Set by the guided service page: an editor inside it reports here so moving to another step saves first. */
+export const GuidedEditorContext = createContext<RefObject<GuidedEditor | null> | null>(null);
+
+export function useGuidedEditor(dirty: boolean, save: () => Promise<boolean>) {
+  const ref = useContext(GuidedEditorContext);
+  useEffect(() => {
+    if (!ref) return;
+    ref.current = { dirty, save };
+    return () => {
+      ref.current = null;
+    };
+  });
 }

@@ -33,10 +33,12 @@ test('Studio: build, check, review and publish a new service; it appears on Home
   const dialog = huda.getByRole('dialog');
   await dialog.getByLabel('Name', { exact: false }).first().fill(NAME);
   await dialog.getByLabel('Category').fill('Administration');
-  await dialog.getByRole('button', { name: 'Create' }).click();
+  await dialog.getByRole('button', { name: 'Start designing' }).click();
 
-  // Service editor
+  // One guided page: details, who can request, form, approval, after approval, send for review.
+  // Moving to the next step saves the step being left.
   await expect(huda.getByRole('heading', { level: 1, name: NAME })).toBeVisible();
+  await expect(huda.getByRole('navigation', { name: 'Steps to design this service' })).toBeVisible();
   await huda.getByLabel('Service name (Arabic)').fill(`بطاقات العمل ${stamp}`);
   await huda.getByLabel('Description (English)').fill('Order printed business cards.');
   await huda.getByLabel('Description (Arabic)').fill('اطلب طباعة بطاقات العمل.');
@@ -44,15 +46,14 @@ test('Studio: build, check, review and publish a new service; it appears on Home
   const kw = huda.getByRole('combobox', { name: 'Search words and synonyms (Arabic)' });
   await kw.fill('كروت');
   await kw.press('Enter');
-  await shot(huda, 's02-service-editor');
-  await expectAccessible(huda, 'service editor');
-  await huda.getByRole('button', { name: 'Save draft' }).click();
-  await expect(huda.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+  await shot(huda, 's02-service-details');
+  await expectAccessible(huda, 'service details step');
+  await huda.getByRole('button', { name: 'Next: Who can request' }).click();
+  await expect(huda.getByRole('heading', { level: 2, name: 'Who can request' })).toBeVisible();
+  await shot(huda, 's02b-service-audience');
+  await huda.getByRole('button', { name: 'Next: Form' }).click();
 
-  // Form Designer: add a number field, make it required, hide it from the requester until the manager stage? No: keep it for the requester.
-  await huda.getByRole('link', { name: /^Change / }).click();
-  const formRow = huda.getByRole('listitem').filter({ hasText: `${stampCode()}-form` });
-  await formRow.getByRole('link', { name: 'Edit' }).click();
+  // Form Designer, inside the guided page.
   await expect(huda.getByRole('tab', { name: 'Fields' })).toBeVisible();
   await huda.getByRole('button', { name: 'Add field' }).click();
   await huda.getByRole('menuitem', { name: 'Number' }).click();
@@ -69,13 +70,9 @@ test('Studio: build, check, review and publish a new service; it appears on Home
   await huda.getByRole('tab', { name: 'Preview' }).click();
   await expect(huda.getByLabel(/Number of boxes/)).toBeVisible();
   await shot(huda, 's05-form-preview');
-  await huda.getByRole('button', { name: 'Save draft' }).click();
-  await expect(huda.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+  await huda.getByRole('button', { name: 'Next: Approval' }).click();
 
   // Workflow Designer: a second stage for the Procurement group, with a deadline.
-  await huda.getByRole('link', { name: /^Change / }).click();
-  const flowRow = huda.getByRole('listitem').filter({ hasText: `${stampCode()}-flow` });
-  await flowRow.getByRole('link', { name: 'Edit' }).click();
   await expect(huda.getByRole('region', { name: 'Approval flow diagram' })).toBeVisible();
   await huda.getByRole('button', { name: 'Add stage' }).click();
   await huda.getByLabel('Stage name (English)').fill('Procurement');
@@ -86,24 +83,25 @@ test('Studio: build, check, review and publish a new service; it appears on Home
   await huda.getByLabel('Time to decide (working hours)').fill('8');
   await shot(huda, 's06-workflow-designer');
   await expectAccessible(huda, 'workflow designer');
-  await huda.getByRole('button', { name: 'Save draft' }).click();
-  await expect(huda.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+  await huda.getByRole('button', { name: 'Next: After approval' }).click();
+  await expect(huda.getByRole('heading', { level: 2, name: 'After approval' })).toBeVisible();
+  await huda.getByRole('button', { name: 'Next: Review and send' }).click();
 
-  // Check, test run, send for review.
-  await huda.getByRole('link', { name: /^Change / }).click();
-  await huda.getByRole('button', { name: 'Check' }).click();
-  await expect(huda.getByText('No problems found. Ready for review.')).toBeVisible();
+  // What goes to review, a dry run, then send. The form's new field was saved on the way.
   await huda.getByRole('button', { name: 'Run the test' }).click();
   await expect(huda.getByRole('cell', { name: 'Procurement' })).toBeVisible();
-  await shot(huda, 's07-change-checked');
-  await expectAccessible(huda, 'change page');
-  await huda.getByRole('button', { name: 'Send for review' }).click();
-  await expect(huda.getByText('In review').first()).toBeVisible();
-  const changeUrl = new URL(huda.url()).pathname;
+  await expect(huda.getByLabel(/Number of boxes/)).toBeVisible();
+  await huda.getByRole('button', { name: 'Send for review', exact: true }).click();
+  await expect(huda.getByText('Waiting for review')).toBeVisible();
+  await expect(huda.getByText('No problems found. Ready for review.')).toBeVisible();
+  await shot(huda, 's07-sent-for-review');
+  await expectAccessible(huda, 'review step');
+  const changeUrl = new URL(huda.url()).pathname + new URL(huda.url()).search;
 
   // Publisher: someone else reviews and publishes.
   const sara = await signIn(browser, 'sara', 'en');
   await go(sara, changeUrl);
+  await sara.getByRole('link', { name: 'Review and publish' }).click();
   await sara.getByRole('button', { name: 'Publish' }).click();
   await expect(sara.getByText('Published').first()).toBeVisible();
 
@@ -117,10 +115,6 @@ test('Studio: build, check, review and publish a new service; it appears on Home
   await expect(layla.getByLabel(/عدد العلب/)).toBeVisible();
 });
 
-function stampCode() {
-  return `business-cards-${stamp}`;
-}
-
 test('Studio in Arabic on a phone: designers, flow and roles screens read right to left', async ({ browser }, info) => {
   test.skip(info.project.name !== 'phone', 'phone only');
   const omar = await signIn(browser, 'omar', 'ar', { viewport: { width: 412, height: 915 }, isMobile: true });
@@ -132,12 +126,18 @@ test('Studio in Arabic on a phone: designers, flow and roles screens read right 
     .click();
   await shot(omar, 'p02-app-ar');
   await omar.getByRole('link', { name: /طلب تغيير وظيفي/ }).click();
-  await omar.getByRole('button', { name: 'تعديل' }).click();
-  await omar.waitForURL(/\/service\//);
-  await expect(omar.getByRole('heading', { level: 2, name: 'الاسم والوصف' })).toBeVisible();
-  await shot(omar, 'p03-service-editor-ar');
-  await expectAccessible(omar, 'service editor ar');
-  await omar.getByRole('link', { name: /^التغيير / }).click();
+  await omar.getByRole('button', { name: /^(تعديل|متابعة التعديل)/ }).click();
+  await omar.waitForURL(/\/design\//);
+  await expect(omar.getByRole('heading', { level: 2, name: 'التفاصيل' })).toBeVisible();
+  await shot(omar, 'p03-service-details-ar');
+  await expectAccessible(omar, 'service details ar');
+  await omar
+    .getByRole('navigation', { name: 'خطوات تصميم هذه الخدمة' })
+    .getByRole('button', { name: /الموافقات/ })
+    .click();
+  await expect(omar.getByRole('heading', { level: 2, name: 'الموافقات' })).toBeVisible();
+  await shot(omar, 'p03b-service-approval-ar');
+  await omar.getByRole('link', { name: /^تفاصيل التغيير/ }).click();
   await omar.waitForURL(/\/studio\/changes\/[^/]+$/);
   await omar.getByRole('button', { name: 'إضافة', exact: true }).click();
   await omar.getByRole('menuitem', { name: 'مسار موافقة منشور' }).click();
@@ -178,10 +178,10 @@ test('A service not yet published is edited in its own change; New service refus
   let dialog = huda.getByRole('dialog');
   await dialog.getByLabel('Name', { exact: false }).first().fill(name);
   await dialog.getByLabel('Category').fill('Administration');
-  await dialog.getByRole('button', { name: 'Create' }).click();
+  await dialog.getByRole('button', { name: 'Start designing' }).click();
   await expect(huda.getByRole('heading', { level: 1, name })).toBeVisible();
-  const changeLink = huda.getByRole('link', { name: /^Change CR-/ });
-  const ref = (await changeLink.textContent())!.replace('Change ', '').trim();
+  const changeLink = huda.getByRole('link', { name: /^Change details \(CR-/ });
+  const ref = /CR-[0-9A-Z]+/.exec((await changeLink.textContent())!)![0];
   const editorUrl = huda.url();
 
   // Back on the services list, the unpublished service's page sends the designer back to the same change.
@@ -201,5 +201,5 @@ test('A service not yet published is edited in its own change; New service refus
   await dialog.getByLabel('Name', { exact: false }).first().fill(name);
   await dialog.getByLabel('Category').fill('Administration');
   await expect(dialog.getByText(`A service with the key ${code} already exists.`, { exact: false })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Start designing' })).toBeDisabled();
 });

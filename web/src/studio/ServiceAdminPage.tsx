@@ -14,6 +14,7 @@ import { useUserNames } from '../components/useUserNames';
 import { type Audience, can, type ChangeRequest, type ServiceDetailAdmin } from './api';
 import { useGroups, VersionBadge } from './components';
 import { changeRef } from './AppPage';
+import { designPath } from './ChangePage';
 import { useStudioMe } from './StudioHome';
 import classes from './Studio.module.css';
 
@@ -45,7 +46,7 @@ export function ServiceAdminPage() {
   const edit = async () => {
     if (!latest || !d) return;
     // A service has one draft at a time: continue in the change that holds it.
-    if (d.openChange) return navigate(`/studio/changes/${d.openChange.id}/service/${d.openChange.versionId}`);
+    if (d.openChange) return navigate(designPath(d.openChange.id, d.openChange.versionId));
     setBusy(true);
     try {
       const c = await api.post<ChangeRequest>(`/studio/apps/${app}/changes`, { title: t('studio.service.changeTitle', { name: latest.name }) });
@@ -67,7 +68,7 @@ export function ServiceAdminPage() {
       });
       const item = next.items.find((i) => i.kind === 'service')!;
       await refresh();
-      navigate(`/studio/changes/${c.id}/service/${item.versionId}`);
+      navigate(designPath(c.id, item.versionId));
     } catch (e) {
       notify(errorMessage(e, t), 'red');
     } finally {

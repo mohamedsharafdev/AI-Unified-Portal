@@ -4,9 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../app/session';
-import type { Audience, FormVersion, ServiceContent, WorkflowVersion } from './api';
+import type { Audience, ChangeItem, FormVersion, ServiceContent, WorkflowVersion } from './api';
 import { GroupPicker } from './components';
-import { EditorShell, type EditorContext, SaveBar, useSaveDraft } from './EditorShell';
+import { EditorShell, type EditorContext, SaveBar, useGuidedEditor, useSaveDraft } from './EditorShell';
 import { normalizeForm, type RawForm } from './formModel';
 import { typeSettingsEditor } from './registry';
 import classes from './Studio.module.css';
@@ -20,8 +20,26 @@ export function ServiceEditorPage() {
   );
 }
 
+/** The body the API takes to save a service draft, from its content and who may request it. */
+export function serviceBody(v: ServiceContent, payload: ChangeItem['payload']) {
+  return {
+    name: v.name,
+    ...(v.nameAr ? { nameAr: v.nameAr } : {}),
+    description: v.description,
+    ...(v.descriptionAr ? { descriptionAr: v.descriptionAr } : {}),
+    category: v.category,
+    ...(v.categoryAr ? { categoryAr: v.categoryAr } : {}),
+    keywords: v.keywords ?? { en: [], ar: [] },
+    formVersionId: v.formVersionId,
+    ...(v.approvalDefinitionVersionId ? { approvalDefinitionVersionId: v.approvalDefinitionVersionId } : {}),
+    defaultPriority: v.defaultPriority,
+    typeSettings: v.typeSettings ?? {},
+    payload: { audience: payload.audience ?? [{ kind: 'everyone' }], active: payload.active ?? true },
+  };
+}
+
 /** Choices for the service's form or flow: drafts in this change first, then what the app has published. */
-function useChoices(ctx: EditorContext) {
+export function useChoices(ctx: EditorContext) {
   const { t } = useTranslation();
   const { api } = useSession();
   const draftLabel = t('studio.version.draft');
@@ -63,7 +81,22 @@ function useChoices(ctx: EditorContext) {
  * and approval flow it uses, who can request it, and the settings its module
  * adds (e.g. Case Workflow follow-up tasks), each module through its own editor.
  */
-function ServiceEditor({ ctx }: { ctx: EditorContext }) {
+export type ServiceSection = 'basics' | 'parts' | 'audience' | 'ext';
+const ALL_SECTIONS: ServiceSection[] = ['basics', 'parts', 'audience', 'ext'];
+
+/** The parts of a service the module adds (e.g. Case Workflow follow-up tasks), if any. */
+export const serviceExtension = (sysClassName: string | undefined) => (sysClassName ? typeSettingsEditor(sysClassName) : undefined);
+
+export function ServiceEditor({
+  ctx,
+  sections = ALL_SECTIONS,
+  titled = true,
+}: {
+  ctx: EditorContext;
+  sections?: ServiceSection[];
+  /** Off on the guided page, whose step already names the section. */
+  titled?: boolean;
+}) {
   const { t } = useTranslation();
   const c = ctx.item.content as ServiceContent;
   const [v, setV] = useState<ServiceContent>(() => structuredClone(c));
@@ -80,176 +113,180 @@ function ServiceEditor({ ctx }: { ctx: EditorContext }) {
   const ext = typeSettingsEditor(v.sysClassName);
   const schema = choices.formSchema(v.formVersionId);
   const fields = schema ? normalizeForm(schema).fields : [];
-  const save = () => {
-    const body = {
-      name: v.name,
-      ...(v.nameAr ? { nameAr: v.nameAr } : {}),
-      description: v.description,
-      ...(v.descriptionAr ? { descriptionAr: v.descriptionAr } : {}),
-      category: v.category,
-      ...(v.categoryAr ? { categoryAr: v.categoryAr } : {}),
-      keywords: v.keywords ?? { en: [], ar: [] },
-      formVersionId: v.formVersionId,
-      ...(v.approvalDefinitionVersionId ? { approvalDefinitionVersionId: v.approvalDefinitionVersionId } : {}),
-      defaultPriority: v.defaultPriority,
-      typeSettings: v.typeSettings ?? {},
-      payload: { audience, active },
-    };
-    void saver.save(body).then((ok) => ok && setDirty(false));
-  };
+  const save = () =>
+    saver.save(serviceBody(v, { audience, active })).then((ok) => {
+      if (ok) setDirty(false);
+      return ok;
+    });
+  useGuidedEditor(dirty, save);
+  const show = (x: ServiceSection) => sections.includes(x);
 
   return (
     <>
-      <SaveBar dirty={dirty} busy={saver.busy} error={saver.error} issues={saver.issues} onDismiss={saver.clearError} onSave={save} />
+      <SaveBar dirty={dirty} busy={saver.busy} error={saver.error} issues={saver.issues} onDismiss={saver.clearError} onSave={() => void save()} />
       <fieldset disabled={ro} className={classes.fieldset}>
         <Stack gap="lg">
-          <Card className={classes.panel} component="section" aria-labelledby="svc-basics">
-            <Stack gap="sm">
-              <Title order={2} size="h4" id="svc-basics">
-                {t('studio.service.basics')}
-              </Title>
-              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-                <TextInput
-                  label={`${t('studio.service.name')} (${t('studio.common.english')})`}
-                  value={v.name}
-                  onChange={(e) => set({ name: e.currentTarget.value })}
-                  dir="ltr"
-                  lang="en"
-                  required
-                />
-                <TextInput
-                  label={`${t('studio.service.name')} (${t('studio.common.arabic')})`}
-                  value={v.nameAr ?? ''}
-                  onChange={(e) => set({ nameAr: e.currentTarget.value || null })}
-                  dir="rtl"
-                  lang="ar"
-                />
-              </SimpleGrid>
-              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-                <Textarea
-                  label={`${t('studio.service.description')} (${t('studio.common.english')})`}
-                  value={v.description}
-                  onChange={(e) => set({ description: e.currentTarget.value })}
-                  autosize
-                  minRows={2}
-                  maxLength={4000}
-                  dir="ltr"
-                  lang="en"
-                />
-                <Textarea
-                  label={`${t('studio.service.description')} (${t('studio.common.arabic')})`}
-                  value={v.descriptionAr ?? ''}
-                  onChange={(e) => set({ descriptionAr: e.currentTarget.value || null })}
-                  autosize
-                  minRows={2}
-                  maxLength={4000}
-                  dir="rtl"
-                  lang="ar"
-                />
-                <TextInput
-                  label={`${t('studio.service.category')} (${t('studio.common.english')})`}
-                  value={v.category}
-                  onChange={(e) => set({ category: e.currentTarget.value })}
-                  dir="ltr"
-                  lang="en"
-                  required
-                />
-                <TextInput
-                  label={`${t('studio.service.category')} (${t('studio.common.arabic')})`}
-                  value={v.categoryAr ?? ''}
-                  onChange={(e) => set({ categoryAr: e.currentTarget.value || null })}
-                  dir="rtl"
-                  lang="ar"
-                />
-                <TagsInput
-                  label={`${t('studio.service.keywords')} (${t('studio.common.english')})`}
-                  description={t('studio.service.keywordsHelp')}
-                  value={v.keywords?.en ?? []}
-                  onChange={(en) => set({ keywords: { en, ar: v.keywords?.ar ?? [] } })}
-                  maxTags={30}
-                  splitChars={[',']}
-                  dir="ltr"
-                  lang="en"
-                />
-                <TagsInput
-                  label={`${t('studio.service.keywords')} (${t('studio.common.arabic')})`}
-                  description={t('studio.service.keywordsHelpAr')}
-                  value={v.keywords?.ar ?? []}
-                  onChange={(ar) => set({ keywords: { en: v.keywords?.en ?? [], ar } })}
-                  maxTags={30}
-                  splitChars={[',', '،']}
-                  dir="rtl"
-                  lang="ar"
-                />
-              </SimpleGrid>
-              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-                <Select
-                  label={t('studio.service.priority')}
-                  data={[1, 2, 3, 4, 5].map((p) => ({ value: String(p), label: t(`studio.priority.${p}`) }))}
-                  value={String(v.defaultPriority)}
-                  onChange={(p) => p && set({ defaultPriority: Number(p) })}
-                  allowDeselect={false}
-                />
-              </SimpleGrid>
-            </Stack>
-          </Card>
-
-          <Card className={classes.panel} component="section" aria-labelledby="svc-parts">
-            <Stack gap="sm">
-              <Title order={2} size="h4" id="svc-parts">
-                {t('studio.service.parts')}
-              </Title>
-              <Select
-                label={t('studio.service.form')}
-                data={choices.forms}
-                value={v.formVersionId}
-                onChange={(id) => id && set({ formVersionId: id })}
-                error={choices.ready && !choices.forms.some((o) => o.value === v.formVersionId) ? t('studio.service.pickForm') : undefined}
-                allowDeselect={false}
-                searchable
-                required
-              />
-              <Select
-                label={t('studio.service.workflow')}
-                description={t('studio.service.workflowHelp')}
-                data={choices.flows}
-                value={v.approvalDefinitionVersionId}
-                onChange={(id) => set({ approvalDefinitionVersionId: id })}
-                error={
-                  v.approvalDefinitionVersionId && !choices.flows.some((o) => o.value === v.approvalDefinitionVersionId)
-                    ? t('studio.service.pickFlow')
-                    : undefined
-                }
-                searchable
-                clearable
-              />
-            </Stack>
-          </Card>
-
-          <Card className={classes.panel} component="section" aria-labelledby="svc-audience">
-            <Stack gap="sm">
-              <Title order={2} size="h4" id="svc-audience">
-                {t('studio.service.audience')}
-              </Title>
-              <Text size="sm" c="var(--app-text-muted)">
-                {t('studio.service.audienceHelp')}
-              </Text>
-              <AudienceEditor value={audience} onChange={(a) => (setAudience(a), setDirty(true))} />
-              <Switch
-                label={t('studio.service.activeLabel')}
-                description={t('studio.service.activeHelp')}
-                checked={active}
-                onChange={(e) => (setActive(e.currentTarget.checked), setDirty(true))}
-              />
-            </Stack>
-          </Card>
-
-          {ext && (
-            <Card className={classes.panel} component="section" aria-labelledby="svc-ext">
+          {show('basics') && (
+            <Card className={classes.panel} component="section" aria-label={t('studio.service.basics')}>
               <Stack gap="sm">
-                <Title order={2} size="h4" id="svc-ext">
-                  {t(ext.titleKey)}
-                </Title>
+                {titled && (
+                  <Title order={2} size="h4">
+                    {t('studio.service.basics')}
+                  </Title>
+                )}
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                  <TextInput
+                    label={`${t('studio.service.name')} (${t('studio.common.english')})`}
+                    value={v.name}
+                    onChange={(e) => set({ name: e.currentTarget.value })}
+                    dir="ltr"
+                    lang="en"
+                    required
+                  />
+                  <TextInput
+                    label={`${t('studio.service.name')} (${t('studio.common.arabic')})`}
+                    value={v.nameAr ?? ''}
+                    onChange={(e) => set({ nameAr: e.currentTarget.value || null })}
+                    dir="rtl"
+                    lang="ar"
+                  />
+                </SimpleGrid>
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                  <Textarea
+                    label={`${t('studio.service.description')} (${t('studio.common.english')})`}
+                    value={v.description}
+                    onChange={(e) => set({ description: e.currentTarget.value })}
+                    autosize
+                    minRows={2}
+                    maxLength={4000}
+                    dir="ltr"
+                    lang="en"
+                  />
+                  <Textarea
+                    label={`${t('studio.service.description')} (${t('studio.common.arabic')})`}
+                    value={v.descriptionAr ?? ''}
+                    onChange={(e) => set({ descriptionAr: e.currentTarget.value || null })}
+                    autosize
+                    minRows={2}
+                    maxLength={4000}
+                    dir="rtl"
+                    lang="ar"
+                  />
+                  <TextInput
+                    label={`${t('studio.service.category')} (${t('studio.common.english')})`}
+                    value={v.category}
+                    onChange={(e) => set({ category: e.currentTarget.value })}
+                    dir="ltr"
+                    lang="en"
+                    required
+                  />
+                  <TextInput
+                    label={`${t('studio.service.category')} (${t('studio.common.arabic')})`}
+                    value={v.categoryAr ?? ''}
+                    onChange={(e) => set({ categoryAr: e.currentTarget.value || null })}
+                    dir="rtl"
+                    lang="ar"
+                  />
+                  <TagsInput
+                    label={`${t('studio.service.keywords')} (${t('studio.common.english')})`}
+                    description={t('studio.service.keywordsHelp')}
+                    value={v.keywords?.en ?? []}
+                    onChange={(en) => set({ keywords: { en, ar: v.keywords?.ar ?? [] } })}
+                    maxTags={30}
+                    splitChars={[',']}
+                    dir="ltr"
+                    lang="en"
+                  />
+                  <TagsInput
+                    label={`${t('studio.service.keywords')} (${t('studio.common.arabic')})`}
+                    description={t('studio.service.keywordsHelpAr')}
+                    value={v.keywords?.ar ?? []}
+                    onChange={(ar) => set({ keywords: { en: v.keywords?.en ?? [], ar } })}
+                    maxTags={30}
+                    splitChars={[',', '،']}
+                    dir="rtl"
+                    lang="ar"
+                  />
+                </SimpleGrid>
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                  <Select
+                    label={t('studio.service.priority')}
+                    data={[1, 2, 3, 4, 5].map((p) => ({ value: String(p), label: t(`studio.priority.${p}`) }))}
+                    value={String(v.defaultPriority)}
+                    onChange={(p) => p && set({ defaultPriority: Number(p) })}
+                    allowDeselect={false}
+                  />
+                </SimpleGrid>
+              </Stack>
+            </Card>
+          )}
+
+          {show('parts') && (
+            <Card className={classes.panel} component="section" aria-label={t('studio.service.parts')}>
+              <Stack gap="sm">
+                {titled && (
+                  <Title order={2} size="h4">
+                    {t('studio.service.parts')}
+                  </Title>
+                )}
+                <Select
+                  label={t('studio.service.form')}
+                  data={choices.forms}
+                  value={v.formVersionId}
+                  onChange={(id) => id && set({ formVersionId: id })}
+                  error={choices.ready && !choices.forms.some((o) => o.value === v.formVersionId) ? t('studio.service.pickForm') : undefined}
+                  allowDeselect={false}
+                  searchable
+                  required
+                />
+                <Select
+                  label={t('studio.service.workflow')}
+                  description={t('studio.service.workflowHelp')}
+                  data={choices.flows}
+                  value={v.approvalDefinitionVersionId}
+                  onChange={(id) => set({ approvalDefinitionVersionId: id })}
+                  error={
+                    v.approvalDefinitionVersionId && !choices.flows.some((o) => o.value === v.approvalDefinitionVersionId)
+                      ? t('studio.service.pickFlow')
+                      : undefined
+                  }
+                  searchable
+                  clearable
+                />
+              </Stack>
+            </Card>
+          )}
+
+          {show('audience') && (
+            <Card className={classes.panel} component="section" aria-label={t('studio.service.audience')}>
+              <Stack gap="sm">
+                {titled && (
+                  <Title order={2} size="h4">
+                    {t('studio.service.audience')}
+                  </Title>
+                )}
+                <Text size="sm" c="var(--app-text-muted)">
+                  {t('studio.service.audienceHelp')}
+                </Text>
+                <AudienceEditor value={audience} onChange={(a) => (setAudience(a), setDirty(true))} />
+                <Switch
+                  label={t('studio.service.activeLabel')}
+                  description={t('studio.service.activeHelp')}
+                  checked={active}
+                  onChange={(e) => (setActive(e.currentTarget.checked), setDirty(true))}
+                />
+              </Stack>
+            </Card>
+          )}
+
+          {show('ext') && ext && (
+            <Card className={classes.panel} component="section" aria-label={t(ext.titleKey)}>
+              <Stack gap="sm">
+                {titled && (
+                  <Title order={2} size="h4">
+                    {t(ext.titleKey)}
+                  </Title>
+                )}
                 <ext.Editor value={v.typeSettings ?? {}} onChange={(typeSettings) => set({ typeSettings })} fields={fields} />
               </Stack>
             </Card>

@@ -53,6 +53,7 @@ const StudioChangePage = studio(() => import('../studio/ChangePage'), 'ChangePag
 const FormDesignerPage = studio(() => import('../studio/FormDesigner'), 'FormDesignerPage');
 const WorkflowDesignerPage = studio(() => import('../studio/WorkflowDesigner'), 'WorkflowDesignerPage');
 const ServiceEditorPage = studio(() => import('../studio/ServiceEditor'), 'ServiceEditorPage');
+const ServiceDesignPage = studio(() => import('../studio/ServiceDesign'), 'ServiceDesignPage');
 const StudioRolesPage = studio(() => import('../studio/GovernancePages'), 'RolesPage');
 const StudioAuditPage = studio(() => import('../studio/GovernancePages'), 'AuditPage');
 const PeoplePage = studio(() => import('../studio/admin/PeoplePage'), 'PeoplePage');
@@ -122,6 +123,7 @@ const routes = () =>
             { path: '/studio/changes/:id/form/:versionId', element: page(<FormDesignerPage />) },
             { path: '/studio/changes/:id/approval/:versionId', element: page(<WorkflowDesignerPage />) },
             { path: '/studio/changes/:id/service/:versionId', element: page(<ServiceEditorPage />) },
+            { path: '/studio/changes/:id/design/:versionId', element: page(<ServiceDesignPage />) },
             { path: '/studio/roles', element: page(<StudioRolesPage />) },
             { path: '/studio/audit', element: page(<StudioAuditPage />) },
             { path: '/studio/people', element: page(<PeoplePage />) },

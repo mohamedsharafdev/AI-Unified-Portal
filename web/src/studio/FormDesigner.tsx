@@ -34,7 +34,7 @@ import { evaluateForm } from '@shared/form-runtime/form-runtime';
 import { FieldControl, type FormValues, SmartForm } from '../features/service/SmartForm';
 import type { DesignerCatalog, StageSpec } from './api';
 import { ExpressionInput, LocalizedTextInput } from './components';
-import { EditorShell, type EditorContext, SaveBar, useSaveDraft } from './EditorShell';
+import { EditorShell, type EditorContext, SaveBar, useGuidedEditor, useSaveDraft } from './EditorShell';
 import {
   keyFromLabel,
   normalizeField,
@@ -79,7 +79,7 @@ function stageKeysOf(ctx: EditorContext, access: FormAccess | undefined, lng: st
  * the selected field's properties, who sees and edits each field at each
  * approval stage, and a live preview as the requester or as an approver.
  */
-function FormDesigner({ ctx }: { ctx: EditorContext }) {
+export function FormDesigner({ ctx }: { ctx: EditorContext }) {
   const { t, i18n } = useTranslation();
   const initial = ctx.item.content.schema as unknown as RawForm;
   const [name, setName] = useState(ctx.item.content.name);
@@ -129,16 +129,16 @@ function FormDesigner({ ctx }: { ctx: EditorContext }) {
     update({ ...form, fields: arrayMove(form.fields, from, to) });
   };
 
+  const save = () =>
+    saver.save({ name, schema: form }).then((ok) => {
+      if (ok) setDirty(false);
+      return ok;
+    });
+  useGuidedEditor(dirty, save);
+
   return (
     <>
-      <SaveBar
-        dirty={dirty}
-        busy={saver.busy}
-        error={saver.error}
-        issues={saver.issues}
-        onDismiss={saver.clearError}
-        onSave={() => void saver.save({ name, schema: form }).then((ok) => ok && setDirty(false))}
-      />
+      <SaveBar dirty={dirty} busy={saver.busy} error={saver.error} issues={saver.issues} onDismiss={saver.clearError} onSave={() => void save()} />
       <Tabs defaultValue="fields" keepMounted={false}>
         <Tabs.List mb="md">
           <Tabs.Tab value="fields">{t('studio.form.fieldsTab')}</Tabs.Tab>

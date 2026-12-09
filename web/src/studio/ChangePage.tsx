@@ -19,6 +19,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import type { ApiClient } from '../api/client';
 import { formatDateTime, localized } from '../app/format';
 import { notify } from '../app/notify';
 import { useSession } from '../app/session';
@@ -339,7 +340,7 @@ function ItemRow({ change, item, editable, onChanged }: { change: ChangeRequest;
             )}
             <Button
               component={Link}
-              to={`/studio/changes/${change.id}/${item.kind}/${item.versionId}`}
+              to={item.kind === 'service' ? designPath(change.id, item.versionId) : `/studio/changes/${change.id}/${item.kind}/${item.versionId}`}
               variant={editable ? 'light' : 'subtle'}
               size="compact-sm"
               leftSection={editable ? <IconPencil size={14} /> : undefined}
@@ -370,7 +371,7 @@ function ItemRow({ change, item, editable, onChanged }: { change: ChangeRequest;
   );
 }
 
-function ValidationCard({ change }: { change: ChangeRequest }) {
+export function ValidationCard({ change }: { change: ChangeRequest }) {
   const { t, i18n } = useTranslation();
   const v = change.validation;
   return (
@@ -417,7 +418,7 @@ function ValidationCard({ change }: { change: ChangeRequest }) {
 }
 
 /** Try a service before publishing: who would approve, which stages apply, and what follows, with no request created. */
-function TestRunCard({ change }: { change: ChangeRequest }) {
+export function TestRunCard({ change }: { change: ChangeRequest }) {
   const { t, i18n } = useTranslation();
   const { api } = useSession();
   const services = change.items.filter((i) => i.kind === 'service');
@@ -550,7 +551,7 @@ function TestRunCard({ change }: { change: ChangeRequest }) {
   );
 }
 
-const BLANK_FORM = (t: (k: string) => string) => ({
+export const BLANK_FORM = (t: (k: string) => string) => ({
   fields: [
     {
       key: 'details',
@@ -562,9 +563,39 @@ const BLANK_FORM = (t: (k: string) => string) => ({
     },
   ],
 });
-const BLANK_FLOW = {
+export const BLANK_FLOW = {
   stages: [{ key: 'manager', name: 'Line manager', nameAr: 'المدير المباشر', approvers: [{ type: 'manager_of_requester' }], slaMinutes: 480 }],
 };
+
+/** The guided page for one service in a change. */
+export const designPath = (changeId: string, serviceVersionId: string) => `/studio/changes/${changeId}/design/${serviceVersionId}`;
+
+/** A new service with a starter form (one "Details" field) and a one-stage manager approval, all drafts in the change. */
+export async function createServiceDraft(
+  api: ApiClient,
+  changeId: string,
+  s: { code: string; name: string; category: string; sysClassName: string },
+  t: (k: string) => string,
+): Promise<ChangeItem> {
+  const withForm = await api.post<ChangeRequest>(`/studio/changes/${changeId}/forms`, { code: `${s.code}-form`, name: s.name, schema: BLANK_FORM(t) });
+  const formVersionId = withForm.items.find((i) => i.kind === 'form' && i.code === `${s.code}-form`)!.versionId;
+  const withFlow = await api.post<ChangeRequest>(`/studio/changes/${changeId}/workflows`, {
+    code: `${s.code}-flow`,
+    name: `${s.name} approval`,
+    spec: BLANK_FLOW,
+  });
+  const approvalDefinitionVersionId = withFlow.items.find((i) => i.kind === 'approval' && i.code === `${s.code}-flow`)!.versionId;
+  const next = await api.post<ChangeRequest>(`/studio/changes/${changeId}/services`, {
+    code: s.code,
+    sysClassName: s.sysClassName,
+    name: s.name,
+    category: s.category,
+    formVersionId,
+    approvalDefinitionVersionId,
+    payload: { audience: [{ kind: 'everyone' }], active: true },
+  });
+  return next.items.find((i) => i.kind === 'service' && i.code === s.code)!;
+}
 
 /** Adds a new or existing definition to the change; a new service also gets a starter form and workflow. */
 function AddItemModal({
@@ -634,26 +665,9 @@ function AddItemModal({
       } else if (kind === 'approval') {
         next = await api.post<ChangeRequest>(`/studio/changes/${change.id}/workflows`, { code, name, spec: BLANK_FLOW });
       } else {
-        const withForm = await api.post<ChangeRequest>(`/studio/changes/${change.id}/forms`, { code: `${code}-form`, name, schema: BLANK_FORM(t) });
-        const formVersionId = withForm.items.find((i) => i.kind === 'form' && i.code === `${code}-form`)!.versionId;
-        const withFlow = await api.post<ChangeRequest>(`/studio/changes/${change.id}/workflows`, {
-          code: `${code}-flow`,
-          name: `${name} approval`,
-          spec: BLANK_FLOW,
-        });
-        const approvalDefinitionVersionId = withFlow.items.find((i) => i.kind === 'approval' && i.code === `${code}-flow`)!.versionId;
-        next = await api.post<ChangeRequest>(`/studio/changes/${change.id}/services`, {
-          code,
-          sysClassName,
-          name,
-          category,
-          formVersionId,
-          approvalDefinitionVersionId,
-          payload: { audience: [{ kind: 'everyone' }], active: true },
-        });
-        const svc = next.items.find((i) => i.kind === 'service' && i.code === code)!;
+        const svc = await createServiceDraft(api, change.id, { code, name, category, sysClassName }, t);
         onClose();
-        return onAdded(`/studio/changes/${change.id}/service/${svc.versionId}`);
+        return onAdded(designPath(change.id, svc.versionId));
       }
       const k = kind === 'copy-form' ? 'form' : kind === 'copy-approval' ? 'approval' : kind;
       const added = next.items.filter((i) => i.kind === k).at(-1)!;

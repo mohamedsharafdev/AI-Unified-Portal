@@ -106,23 +106,22 @@ test('End to end: add an employee, design the service and flow, request, approve
   const dialog = huda.getByRole('dialog');
   await dialog.getByLabel('Name', { exact: false }).first().fill(SERVICE);
   await dialog.getByLabel('Category').fill('Administration');
-  await dialog.getByRole('button', { name: 'Create' }).click();
+  await dialog.getByRole('button', { name: 'Start designing' }).click();
+  // The guided page: each "Next" saves the step being left.
   await expect(huda.getByRole('heading', { level: 1, name: SERVICE })).toBeVisible();
   await huda.getByLabel('Service name (Arabic)').fill(SERVICE_AR);
   await huda.getByLabel('Description (English)').fill('Order printed business cards.');
   await huda.getByLabel('Description (Arabic)').fill('اطلب طباعة بطاقات العمل.');
   await huda.getByLabel('Category (Arabic)').fill('الشؤون الإدارية');
+  await huda.getByRole('button', { name: 'Next: Who can request' }).click();
   await huda.getByRole('combobox', { name: 'Who', exact: true }).click();
   await huda.getByRole('option', { name: 'A group', exact: true }).click();
   await huda.getByRole('combobox', { name: /^Group/ }).click();
   await huda.getByRole('option', { name: GROUP }).click();
   await shot(huda, 'e03-service-audience');
-  await huda.getByRole('button', { name: 'Save draft' }).click();
-  await expect(huda.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+  await huda.getByRole('button', { name: 'Next: Form' }).click();
 
   // Form: number of boxes.
-  await huda.getByRole('link', { name: /^Change / }).click();
-  await huda.getByRole('listitem').filter({ hasText: /-form/ }).getByRole('link', { name: 'Edit' }).click();
   await huda.getByRole('button', { name: 'Add field' }).click();
   await huda.getByRole('menuitem', { name: 'Number' }).click();
   await huda.getByLabel('Label (English)').fill('Number of boxes');
@@ -130,12 +129,9 @@ test('End to end: add an employee, design the service and flow, request, approve
   await huda.getByLabel('Key').fill('boxes');
   await huda.getByLabel('Key').blur();
   await huda.getByRole('switch', { name: 'Required' }).check({ force: true });
-  await huda.getByRole('button', { name: 'Save draft' }).click();
-  await expect(huda.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+  await huda.getByRole('button', { name: 'Next: Approval' }).click();
 
   // Flow: the line manager stage exists; add the department head.
-  await huda.getByRole('link', { name: /^Change / }).click();
-  await huda.getByRole('listitem').filter({ hasText: /-flow/ }).getByRole('link', { name: 'Edit' }).click();
   await expect(huda.getByRole('region', { name: 'Approval flow diagram' })).toBeVisible();
   await huda.getByRole('button', { name: 'Add stage' }).click();
   await huda.getByLabel('Stage name (English)').fill('Department head');
@@ -144,17 +140,15 @@ test('End to end: add an employee, design the service and flow, request, approve
   await pickOption(huda, /^Approver/, /^Requester's department head$/);
   await shot(huda, 'e04-flow');
   await expectAccessible(huda, 'flow with department head');
-  await huda.getByRole('button', { name: 'Save draft' }).click();
-  await expect(huda.getByRole('button', { name: 'Save draft' })).toBeDisabled();
-
-  await huda.getByRole('link', { name: /^Change / }).click();
-  await huda.getByRole('button', { name: 'Check' }).click();
+  await huda.getByRole('button', { name: 'Next: After approval' }).click();
+  await huda.getByRole('button', { name: 'Next: Review and send' }).click();
+  await huda.getByRole('button', { name: 'Send for review', exact: true }).click();
   await expect(huda.getByText('No problems found. Ready for review.')).toBeVisible();
-  await huda.getByRole('button', { name: 'Send for review' }).click();
-  await expect(huda.getByText('In review').first()).toBeVisible();
+  await expect(huda.getByText('Waiting for review')).toBeVisible();
   const changeUrl = new URL(huda.url()).pathname;
   const sara = await signIn(browser, 'sara', 'en');
   await go(sara, changeUrl);
+  await sara.getByRole('link', { name: 'Review and publish' }).click();
   await sara.getByRole('button', { name: 'Publish' }).click();
   await expect(sara.getByText('Published').first()).toBeVisible();
 
