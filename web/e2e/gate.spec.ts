@@ -92,8 +92,8 @@ test('English: IT equipment request goes through IT and Finance to closure', asy
   await expectClosed(layla, number, /^Closed$/, /Completed/);
   await expectAccessible(layla, 'closed request');
 
-  // The + in the header: the most requested services first (this one among them), then all services.
-  await layla.getByRole('link', { name: 'New request' }).click();
+  // Service Portal in the header: the most requested services first (this one among them), then all services.
+  await openServices(layla);
   const popular = layla.getByRole('region', { name: 'Most requested' });
   await expect(popular.getByRole('link', { name: /IT equipment request/ })).toBeVisible();
   await expect(layla.getByRole('heading', { level: 2, name: 'All services' })).toBeVisible();

@@ -14,7 +14,7 @@ import { ServiceCatalog } from './ServiceCatalog';
 import { serviceIcon } from './serviceIcon';
 
 /**
- * New request (the + in the header): one search over every service, the five services the
+ * Service Portal (the button in the header): one search over every service, the five services the
  * organisation requests most (with what the numbers say about each), then every service by
  * area. Usage is counted by the database (counts only, never whose requests).
  */

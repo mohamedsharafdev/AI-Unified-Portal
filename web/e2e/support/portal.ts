@@ -75,11 +75,11 @@ export async function openPortal(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');
 }
 
-/** Every service is behind New request in the top bar (a button on desktop, an icon on phones). */
+/** Every service is behind Service Portal in the top bar (a button on desktop, an icon on phones). */
 export async function openServices(page: Page): Promise<void> {
   await page
     .getByRole('banner')
-    .getByRole('link', { name: /^(New request|طلب جديد)$/ })
+    .getByRole('link', { name: /^(Service Portal|بوابة الخدمات)$/ })
     .filter({ visible: true })
     .first()
     .click();

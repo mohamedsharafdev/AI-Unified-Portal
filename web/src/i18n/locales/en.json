@@ -1722,7 +1722,7 @@
     }
   },
   "newRequest": {
-    "title": "New request",
+    "title": "Service Portal",
     "hint": "Pick a service to start. The ones your organisation uses most come first.",
     "popular": "Most requested",
     "popularHint": "The five services requested most across the organisation in the last 30 days.",
@@ -1740,7 +1740,7 @@
     "days_other": "{{count}} days",
     "mine_one": "You sent it once",
     "mine_other": "You sent it {{count}} times",
-    "button": "New request",
+    "button": "Service Portal",
     "searchPlaceholder": "What do you need? Try \"leave\", \"laptop\" or \"access\"",
     "requestsShort_one": "{{n}} request",
     "requestsShort_other": "{{n}} requests",

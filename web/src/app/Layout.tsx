@@ -24,7 +24,7 @@ import {
   IconFileDescription,
   IconLogout,
   IconPencil,
-  IconPlus,
+  IconLayoutGrid,
   IconRosetteDiscountCheck,
   IconSearch,
   IconSettings,
@@ -51,7 +51,7 @@ interface TopLink {
 
 /**
  * Masar frame: one top bar, no side menu. Home, Inbox and Services on the left; search
- * (Ctrl+K), New request, the admin tools (Studio, Reports, Settings: only for those who
+ * (Ctrl+K), Service Portal, the admin tools (Studio, Reports, Settings: only for those who
  * may use them), notifications and the profile menu (language, light or dark, the
  * request lists, delegation, sign out) on the right. On phones the links move into a
  * drawer opened by the menu button.
@@ -84,7 +84,7 @@ export function Layout() {
   const admin = me.roles.includes('studio.admin');
 
   const links: TopLink[] = [
-    // No tabs: the self portal (the logo) is the one place, New request starts a request, the bell counts what waits.
+    // No tabs: the self portal (the logo) is the one place, Service Portal starts a request, the bell counts what waits.
   ];
   const isActive = (l: TopLink) =>
     location.pathname === l.to || location.pathname.startsWith(`${l.to}/`) || !!l.match?.some((m) => location.pathname.startsWith(m));
@@ -232,12 +232,19 @@ export function Layout() {
             <ActionIcon component={Link} to="/search" variant="subtle" color="gray" size={38} radius="md" hiddenFrom="lg" aria-label={t('header.search')}>
               <IconSearch size={20} stroke={1.7} />
             </ActionIcon>
-            <Button component={Link} to="/services" leftSection={<IconPlus size={17} stroke={2.2} />} className={classes.newBtn} visibleFrom="sm" radius="md">
+            <Button
+              component={Link}
+              to="/services"
+              leftSection={<IconLayoutGrid size={17} stroke={2} />}
+              className={classes.newBtn}
+              visibleFrom="sm"
+              radius="md"
+            >
               {t('newRequest.button')}
             </Button>
             <Tooltip label={t('newRequest.button')}>
               <ActionIcon component={Link} to="/services" size={38} radius="xl" hiddenFrom="sm" aria-label={t('newRequest.button')}>
-                <IconPlus size={20} />
+                <IconLayoutGrid size={20} />
               </ActionIcon>
             </Tooltip>
             {studio && (
