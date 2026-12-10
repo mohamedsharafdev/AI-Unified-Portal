@@ -59,7 +59,7 @@
     border-radius: 50%;
     background: var(--mantine-color-brand-6);
     color: #fff;
-    font-size: 11px;
+    font-size: 12.5px;
   }
 
   &[data-off] {

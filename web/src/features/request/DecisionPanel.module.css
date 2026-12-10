@@ -1,6 +1,6 @@
 .panel {
   background: var(--app-surface);
-  border-color: var(--mantine-color-brand-3);
+  border-color: var(--mantine-color-brand-2);
   border-top: 3px solid var(--mantine-color-brand-6);
   box-shadow: var(--mantine-shadow-sm);
 }

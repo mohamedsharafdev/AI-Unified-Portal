@@ -116,7 +116,7 @@
     flex: 1;
     display: block;
     border-radius: 3px 3px 0 0;
-    background: var(--mantine-color-brand-1);
+    background: var(--mantine-color-brand-0);
   }
 
   & i[data-last] {

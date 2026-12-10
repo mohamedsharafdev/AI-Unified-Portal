@@ -131,7 +131,7 @@ function FullPage({ title, busy, action, actionLabel }: { title: string; busy?: 
   return (
     <Center mih="100dvh" p="lg" bg="var(--app-canvas)">
       <Stack align="center" gap="md" maw={420} ta="center">
-        <Text fw={600} c="brand.8" size="sm" tt="uppercase" lts={1}>
+        <Text fw={600} c="brand.7" size="sm">
           {name}
         </Text>
         {busy && <Loader size="sm" aria-hidden />}

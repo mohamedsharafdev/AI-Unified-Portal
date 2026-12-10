@@ -64,7 +64,7 @@
   align-items: center;
   gap: 8px;
   padding: 12px var(--mantine-spacing-lg);
-  color: var(--mantine-color-brand-8);
+  color: var(--mantine-color-brand-7);
   background: var(--mantine-color-brand-light);
 
   &[data-bad] {

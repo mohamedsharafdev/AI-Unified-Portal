@@ -73,7 +73,7 @@ export const theme = createTheme({
     },
   },
   fontSizes: {
-    xs: rem(12),
+    xs: rem(12.5),
     sm: rem(14),
     md: rem(15),
     lg: rem(17),
@@ -102,19 +102,24 @@ export const theme = createTheme({
     Select: { defaultProps: { size: 'md', comboboxProps: { shadow: 'md' } } },
     MultiSelect: { defaultProps: { size: 'md' } },
     Autocomplete: { defaultProps: { size: 'md' } },
-    Badge: { defaultProps: { radius: 'sm', variant: 'light' } },
+    // Badges (request states and tags) read as words, not shouting: normal case, 12.5px at the default size.
+    Badge: {
+      defaultProps: { radius: 'sm', variant: 'light' },
+      vars: () => ({ root: { '--badge-fz-sm': rem(12), '--badge-fz-md': rem(12.5), '--badge-fz-lg': rem(14) } }),
+      styles: { root: { textTransform: 'none', letterSpacing: 0, fontWeight: 600 } },
+    },
     Tooltip: { defaultProps: { withArrow: true, openDelay: 300 } },
   },
 });
 
 /** Readable text per colour: 4.5:1 or better on white and on the colour's shade-0 tint (Mantine's green, teal and yellow are not dark enough). */
 const READABLE_TEXT = (t: Parameters<CSSVariablesResolver>[0]): Record<string, string> => ({
-  brand: t.colors.brand![8]!,
+  brand: t.colors.brand![7]!,
   sand: t.colors.sand![7]!,
-  green: t.colors.brand![8]!,
+  green: t.colors.brand![7]!,
   red: t.colors.red![9]!,
-  blue: t.colors.brand![8]!,
-  teal: t.colors.brand![8]!,
+  blue: t.colors.brand![7]!,
+  teal: t.colors.brand![7]!,
   yellow: t.colors.gold![7]!,
 });
 
@@ -146,6 +151,8 @@ export const cssVariablesResolver: CSSVariablesResolver = (t) => ({
     '--app-row-selected': '#eef3fc',
     '--app-card-border': '#e6eaf1',
     '--app-lines': '#2557b2',
+    // The one long decorative line behind every screen: quiet grey, so gold means "look here" only.
+    '--app-line-accent': t.colors.sand![4]!,
     '--app-border': t.colors.sand![2]!,
     '--app-border-strong': t.colors.sand![3]!,
     '--app-text-muted': t.colors.sand![6]!,
@@ -178,6 +185,7 @@ export const cssVariablesResolver: CSSVariablesResolver = (t) => ({
     '--app-row-hover': '#16284a',
     '--app-row-selected': '#1a3160',
     '--app-lines': '#7599d8',
+    '--app-line-accent': '#5a6f96',
     '--mantine-color-body': '#0a1630',
     '--mantine-color-text': '#e6ecf7',
     '--mantine-color-dimmed': '#9fb0cf',

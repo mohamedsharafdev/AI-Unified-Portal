@@ -142,14 +142,14 @@
     border-color 120ms ease;
 
   &:hover {
-    border-color: var(--mantine-color-brand-3);
+    border-color: var(--mantine-color-brand-2);
   }
 
   &[data-selected] {
     border: 2px solid var(--mantine-color-brand-6);
     padding: 13px 15px;
     box-shadow:
-      0 0 0 4px var(--mantine-color-brand-1),
+      0 0 0 4px var(--mantine-color-brand-0),
       var(--mantine-shadow-sm);
   }
 }
@@ -182,7 +182,7 @@
   padding: 2px 8px;
   border-radius: var(--mantine-radius-sm);
   background: var(--mantine-color-brand-0);
-  color: var(--mantine-color-brand-8);
+  color: var(--mantine-color-brand-7);
   font-size: var(--mantine-font-size-xs);
   font-weight: 700;
 }

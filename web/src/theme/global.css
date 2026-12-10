@@ -1,10 +1,11 @@
 /* Arabic text reads better slightly larger and with more line height at the same nominal size. */
 :root[lang='ar'] {
-  --mantine-line-height: 1.65;
+  --mantine-line-height: 1.75;
 }
 
+/* About one pixel larger than English at every size (15px body becomes 16px). */
 :root[lang='ar'] body {
-  font-size: 1.02em;
+  font-size: 1.067em;
 }
 
 /* Numbers and request numbers keep their order inside Arabic text. */
@@ -19,7 +20,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Masar "path lines": thin blue curves and one gold line, fixed behind every screen. */
+/* Masar "path lines": thin blue curves and one quiet grey line, fixed behind every screen (gold is kept for alerts). */
 body::before {
   content: '';
   position: fixed;
@@ -38,8 +39,10 @@ body::after {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: url('/path-line-gold.svg') center / cover no-repeat;
-  opacity: 0.28;
+  background-color: var(--app-line-accent);
+  -webkit-mask: url('/path-line-gold.svg') center / cover no-repeat;
+  mask: url('/path-line-gold.svg') center / cover no-repeat;
+  opacity: 0.5;
 }
 
 #root {

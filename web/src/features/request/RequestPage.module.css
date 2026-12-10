@@ -46,7 +46,7 @@
 
 .decision {
   background: var(--app-surface);
-  border-color: var(--mantine-color-brand-3);
+  border-color: var(--mantine-color-brand-2);
   box-shadow: var(--mantine-shadow-sm);
 }
 
@@ -84,7 +84,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: var(--app-canvas);
-  border-inline-start: 3px solid var(--mantine-color-brand-3);
+  border-inline-start: 3px solid var(--mantine-color-brand-2);
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
   border-radius: var(--mantine-radius-xs);
 }
@@ -188,7 +188,7 @@
   transition: border-color var(--app-dur-1, 120ms) ease;
 
   &:hover:not(:disabled) {
-    border-color: var(--mantine-color-brand-3);
+    border-color: var(--mantine-color-brand-2);
   }
 
   &[data-active] {

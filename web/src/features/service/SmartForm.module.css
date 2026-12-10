@@ -1,6 +1,6 @@
 /* Invoice auto-fill: filled fields carry a blue tint; less certain ones are gold, to be checked. */
 .filled :global(.mantine-Input-input) {
-  border-color: var(--mantine-color-brand-4);
+  border-color: var(--mantine-color-brand-2);
   background: color-mix(in srgb, var(--mantine-color-brand-6) 6%, var(--app-surface));
   transition:
     background var(--app-dur-3) var(--app-ease),
@@ -33,7 +33,7 @@
   padding: 8px 12px;
   border-radius: var(--mantine-radius-md);
   background: color-mix(in srgb, var(--mantine-color-brand-6) 7%, var(--app-surface));
-  color: var(--mantine-color-brand-8);
+  color: var(--mantine-color-brand-7);
   animation: app-pop var(--app-dur-3) var(--app-ease);
 }
 
@@ -79,7 +79,7 @@
   gap: 4px;
   padding: 1px 8px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
   background: var(--mantine-color-brand-0);
   color: var(--mantine-color-brand-7);
