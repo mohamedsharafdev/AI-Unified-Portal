@@ -147,6 +147,10 @@ jobs:
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
+      # The end-to-end scenario reads the emails the portal sends from Mailpit.
+      mailpit:
+        image: axllent/mailpit:v1.34
+        ports: ['1025:1025', '8025:8025']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -171,6 +175,8 @@ jobs:
       - name: Gate tests
         run: npx playwright test
         working-directory: web
+        env:
+          MAILPIT_URL: http://127.0.0.1:8025
       - name: Keep the report and server logs
         if: failure()
         uses: actions/upload-artifact@v4
