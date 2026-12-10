@@ -86,7 +86,10 @@ export async function openMenuItem(page: Page, name: string | RegExp): Promise<v
     else {
       // Desktop: lists (drafts, completed, archived, delegation) live in the account panel.
       await page.getByRole('button', { name: /Account menu|قائمة الحساب/ }).click();
-      await page.getByRole('dialog', { name: /Account|الحساب/ }).getByRole('link', { name }).click();
+      await page
+        .getByRole('dialog', { name: /Account|الحساب/ })
+        .getByRole('link', { name })
+        .click();
     }
   }
   await page.waitForLoadState('networkidle');

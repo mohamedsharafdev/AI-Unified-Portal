@@ -29,7 +29,8 @@ interface Row {
 /**
  * Case Workflow's report: requests submitted in the period, by service. Reads its own
  * tables (workflow_case, case_task) and the common task table; the SLA state comes
- * from app.task_is_late() (SLA area) and service names from app.service_label() (catalog).
+ * from app.task_is_late() (SLA area) and service names from app.service_label() and form fields from
+ * app.form_version_schemas() (both catalog).
  */
 export const caseWorkflowReport: ReportProvider = {
   appCode: 'cw',
@@ -130,8 +131,8 @@ export const caseWorkflowReport: ReportProvider = {
     const fields = new Map<string, ReportFormField>();
     if (versions.length) {
       const { rows: forms } = await tx.query<{ id: string; schema: { fields?: { key: string; type: string; label: { en: string; ar?: string }; options?: { value: string; label: { en: string; ar?: string } }[]; config?: { options?: { value: string; label: { en: string; ar?: string } }[] } }[] } }>(
-        `SELECT id, schema FROM app.form_version WHERE tenant_id = $1 AND id = ANY($2::uuid[]) ORDER BY version_no`,
-        [tenantId, versions],
+        `SELECT id, schema FROM app.form_version_schemas($1::uuid[])`,
+        [versions],
       );
       const serviceOf = new Map(list.map((r) => [r.form_version_id, r.code]));
       for (const f of forms) {

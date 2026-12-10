@@ -115,6 +115,10 @@ describe('insights: dashboard, module report, activity', () => {
     });
     expect(r.totals).toMatchObject({ submitted: 4, overdue: 1 });
     await expect(asStudioAdmin(() => insights.report('nope', 30))).rejects.toMatchObject({ status: 404 });
+    const list = await asStudioAdmin(() => insights.requests('cw', 30));
+    expect(list.fields).toEqual([expect.objectContaining({ key: 'item', label: { en: 'Item' }, services: ['stationery'] })]);
+    expect(list.rows).toHaveLength(4);
+    expect(list.rows.every((x) => typeof x.values.item === 'string')).toBe(true);
   });
 
   it('lists what a person did, newest first, without the changed values', async () => {
