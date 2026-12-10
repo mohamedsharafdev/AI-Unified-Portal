@@ -101,10 +101,9 @@ export interface SignerSnapshot {
   stamp: boolean;
 }
 
-const LABELS: Record<Locale, SignatureTable['columns'] & { title: string; empty: string; onBehalf: string }> = {
+const LABELS: Record<Locale, SignatureTable['columns'] & SignatureTable['alt'] & { title: string; empty: string; onBehalf: string }> = {
   en: {
     title: 'Approvals and signatures',
-    stage: 'Step',
     name: 'Name',
     department: 'Department',
     signature: 'Signature',
@@ -116,7 +115,6 @@ const LABELS: Record<Locale, SignatureTable['columns'] & { title: string; empty:
   },
   ar: {
     title: 'الاعتمادات والتوقيعات',
-    stage: 'المرحلة',
     name: 'الاسم',
     department: 'الإدارة',
     signature: 'التوقيع',
@@ -691,10 +689,10 @@ export class DocumentsService {
 
   // ------------------------------------------------------------------ helpers
 
-  private table(l: Locale, stamps: boolean, rows: SignerRow[]): SignatureTable {
+  private table(l: Locale, images: boolean, rows: SignerRow[]): SignatureTable {
     const t = LABELS[l];
-    const columns = { stage: t.stage, name: t.name, department: t.department, signature: t.signature, stamp: t.stamp, date: t.date, time: t.time };
-    return { rtl: l === 'ar', title: t.title, columns, withStamps: stamps, rows, empty: t.empty };
+    const columns = { name: t.name, department: t.department, date: t.date, time: t.time };
+    return { rtl: l === 'ar', title: t.title, columns, alt: { signature: t.signature, stamp: t.stamp }, withImages: images, rows, empty: t.empty };
   }
 
   private sourceValue(src: string, facts: Record<string, string>): string {

@@ -167,13 +167,15 @@
 }
 
 .sigCell {
+  display: block;
   font-family: 'Segoe Script', 'Brush Script MT', cursive;
   font-size: 15px;
   color: #1b2f6b;
 }
 
 .stampDot {
-  display: inline-block;
+  display: block;
+  margin: 4px auto 0;
   width: 26px;
   height: 26px;
   border: 2px solid #1b5fa8;

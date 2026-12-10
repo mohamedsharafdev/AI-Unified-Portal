@@ -1879,9 +1879,9 @@
       "groupOther": "Other",
       "optionsTitle": "Signatures and stamps",
       "signatureTable": "Add the approvals table at the end",
-      "signatureTableHint": "One row per approver: step, name, department, signature, date and time.",
-      "stamps": "Add each approver's department stamp",
-      "stampsHint": "Stamps are kept on the Departments page.",
+      "signatureTableHint": "One row per approver: name, department, date and time.",
+      "stamps": "Show each approver's signature and stamp",
+      "stampsHint": "The signature goes under the name and the department stamp under the department. Stamps are kept on the Departments page.",
       "tablePreview": "How the approvals table looks",
       "discard": "Discard draft",
       "discardTitle": "Discard this draft?",
@@ -1924,14 +1924,10 @@
     },
     "table": {
       "title": "Approvals and signatures",
-      "stage": "Step",
       "name": "Name",
       "department": "Department",
-      "signature": "Signature",
-      "stamp": "Stamp",
       "date": "Date",
       "time": "Time",
-      "sampleStage": "Line manager",
       "sampleName": "Omar Haddad",
       "sampleDept": "Sales"
     }

@@ -19,8 +19,9 @@ function splitRunDocx(): Uint8Array {
 const table = (rows: SignatureTable['rows'], rtl = false): SignatureTable => ({
   rtl,
   title: rtl ? 'التوقيعات' : 'Signatures',
-  columns: { stage: 'Step', name: 'Name', department: 'Department', signature: 'Signature', stamp: 'Stamp', date: 'Date', time: 'Time' },
-  withStamps: true,
+  columns: { name: 'Name', department: 'Department', date: 'Date', time: 'Time' },
+  alt: { signature: 'Signature', stamp: 'Stamp' },
+  withImages: true,
   rows,
   empty: 'No signatures',
 });
@@ -62,6 +63,16 @@ describe('docx engine', () => {
     expect(Object.keys(files).filter((f) => f.startsWith('word/media/'))).toHaveLength(2);
     expect(strFromU8(files['word/_rels/document.xml.rels']!)).toContain('Target="media/rIdSig1.png"');
     expect(strFromU8(files['[Content_Types].xml']!)).toContain('Extension="png"');
+    // Four columns only: name (with the signature), department (with the stamp), date, time.
+    expect(xml.match(/<w:gridCol /g)).toHaveLength(4);
+    expect(xml).not.toContain('Manager');
+  });
+
+  it('leaves the images out when the template turns them off', () => {
+    const t = { ...table([{ stage: 'Manager', name: 'Omar Haddad', department: 'Sales', date: '10 Dec 2026', time: '09:15', signature: { data: PNG, contentType: 'image/png' } }]), withImages: false };
+    const files = unzipSync(renderDocx(minimalDocx(['Body']), {}, t));
+    expect(strFromU8(files['word/document.xml']!)).not.toContain('r:embed');
+    expect(Object.keys(files).filter((f) => f.startsWith('word/media/'))).toHaveLength(0);
   });
 
   it('lays the table out right to left for Arabic and shows a row when nobody signed', () => {
@@ -69,7 +80,7 @@ describe('docx engine', () => {
     expect(xml).toContain('<w:bidiVisual/>');
     expect(xml).toContain('التوقيعات');
     expect(xml).toContain('No signatures');
-    expect(xml).toContain('<w:gridSpan w:val="7"/>');
+    expect(xml).toContain('<w:gridSpan w:val="4"/>');
   });
 
   it('refuses files that are not Word documents or carry macros', () => {

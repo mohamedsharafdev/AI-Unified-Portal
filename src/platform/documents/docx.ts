@@ -5,7 +5,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
  *  - finds {{placeholders}} in the body, headers and footers (also when Word split them over
  *    several runs while the author typed),
  *  - replaces them with plain text (line breaks kept),
- *  - appends a signature table at the end of the body (name, department, signature, stamp,
+ *  - appends a signature table at the end of the body (name with signature, department with stamp,
  *    date and time), right to left for Arabic.
  * The document's own styles, fonts, headers, footers and page setup are left as they are.
  */
@@ -168,9 +168,12 @@ export interface SignerRow {
 export interface SignatureTable {
   rtl: boolean;
   title: string;
-  /** Column titles: stage, name, department, signature, stamp, date, time. */
-  columns: { stage: string; name: string; department: string; signature: string; stamp: string; date: string; time: string };
-  withStamps: boolean;
+  /** Column titles: name, department, date, time. */
+  columns: { name: string; department: string; date: string; time: string };
+  /** Alt text for the images: signature, stamp. */
+  alt: { signature: string; stamp: string };
+  /** Show the signer's signature under the name and the department stamp under the department. */
+  withImages: boolean;
   rows: SignerRow[];
   /** Shown in one row when nobody signed (e.g. a request approved without approvers). */
   empty: string;
@@ -245,13 +248,10 @@ function signatureTableXml(t: SignatureTable, media: Media): string {
     `<w:r><w:rPr>${bold ? '<w:b/><w:bCs/>' : ''}${rtl ? '<w:rtl/>' : ''}<w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr><w:t xml:space="preserve">${runText(s)}</w:t></w:r>`;
   type Col = { key: keyof SignatureTable['columns']; w: number };
   const cols: Col[] = [
-    { key: 'stage', w: 1400 },
-    { key: 'name', w: 1650 },
-    { key: 'department', w: 1400 },
-    { key: 'signature', w: 1650 },
-    ...(t.withStamps ? [{ key: 'stamp' as const, w: 1200 }] : []),
-    { key: 'date', w: 1550 },
-    { key: 'time', w: 750 },
+    { key: 'name', w: 3200 },
+    { key: 'department', w: 2800 },
+    { key: 'date', w: 2200 },
+    { key: 'time', w: 1400 },
   ];
   const cell = (w: number, content: string, head = false) =>
     `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${head ? '<w:shd w:val="clear" w:color="auto" w:fill="EEF3F2"/>' : ''}<w:vAlign w:val="center"/></w:tcPr>${content}</w:tc>`;
@@ -264,12 +264,11 @@ function signatureTableXml(t: SignatureTable, media: Media): string {
   const rows = t.rows.length
     ? t.rows
         .map((r) => {
-          const content: Record<string, string> = {
-            stage: para(run(r.stage)),
-            name: para(run(r.name, true)),
-            department: para(run(r.department)),
-            signature: para(r.signature ? media.drawing(r.signature, 130, 48, `${t.columns.signature}: ${r.name}`) : '', true),
-            stamp: para(r.stamp ? media.drawing(r.stamp, 64, 64, `${t.columns.stamp}: ${r.department}`) : '', true),
+          const signature = t.withImages && r.signature ? para(media.drawing(r.signature, 130, 48, `${t.alt.signature}: ${r.name}`), true) : '';
+          const stamp = t.withImages && r.stamp ? para(media.drawing(r.stamp, 64, 64, `${t.alt.stamp}: ${r.department}`), true) : '';
+          const content: Record<Col['key'], string> = {
+            name: para(run(r.name, true), true) + signature,
+            department: para(run(r.department), true) + stamp,
             date: para(run(r.date), true),
             time: para(run(r.time), true),
           };

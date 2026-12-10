@@ -52,7 +52,7 @@ const TEXT = 'text:';
 
 /**
  * A Word template of a service: upload the .docx, choose what fills each {{placeholder}}, and
- * whether the approvals table (signatures and stamps) is added at the end. Someone else publishes it.
+ * whether the approvals table (name, department, date and time, with signatures and stamps) is added at the end. Someone else publishes it.
  */
 export function TemplatePage() {
   const { t } = useTranslation();
@@ -402,7 +402,7 @@ function TemplateEditor({ d }: { d: TemplateDetail }) {
                       ))}
                     </ul>
                   )}
-                  {signatureTable && <TablePreview locale={locale} stamps={stamps} />}
+                  {signatureTable && <TablePreview locale={locale} images={stamps} />}
                 </Stack>
               </Card>
             )}
@@ -518,10 +518,10 @@ function TagHelp({ detail }: { detail: TemplateDetail }) {
 }
 
 /** What the approvals table at the end of the document looks like. */
-function TablePreview({ locale, stamps }: { locale: DocLocale; stamps: boolean }) {
+function TablePreview({ locale, images }: { locale: DocLocale; images: boolean }) {
   const { t } = useTranslation();
   const tt = (k: string) => t(`documents.table.${k}`, { lng: locale });
-  const cols = ['stage', 'name', 'department', 'signature', ...(stamps ? ['stamp'] : []), 'date', 'time'];
+  const cols = ['name', 'department', 'date', 'time'];
   return (
     <div dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale} className={classes.tablePreview} aria-label={t('documents.studio.tablePreview')}>
       <Text size="sm" fw={700} mb={6}>
@@ -537,17 +537,14 @@ function TablePreview({ locale, stamps }: { locale: DocLocale; stamps: boolean }
         </thead>
         <tbody>
           <tr>
-            <td>{tt('sampleStage')}</td>
             <td>
               <b>{tt('sampleName')}</b>
+              {images && <span className={classes.sigCell}>{tt('sampleName').split(' ')[0]}</span>}
             </td>
-            <td>{tt('sampleDept')}</td>
-            <td className={classes.sigCell}>{tt('sampleName').split(' ')[0]}</td>
-            {stamps && (
-              <td>
-                <span className={classes.stampDot} />
-              </td>
-            )}
+            <td>
+              {tt('sampleDept')}
+              {images && <span className={classes.stampDot} />}
+            </td>
             <td>10/12/2026</td>
             <td>09:15</td>
           </tr>
