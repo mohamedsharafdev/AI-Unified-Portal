@@ -14,8 +14,8 @@ export function NotFound() {
         hint={t('errors.notFoundPageHint')}
         action={
           <>
-            <Button component={Link} to="/">
-              {t('nav.home')}
+            <Button component={Link} to="/tasks/inbox">
+              {t('nav.inbox')}
             </Button>
             <Button component={Link} to="/tasks/inbox" variant="default">
               {t('nav.inbox')}

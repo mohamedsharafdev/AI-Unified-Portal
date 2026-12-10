@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Page, request, test } from '@playwright/test';
-import { expectAccessible, go, openMenuItem, signIn } from './support/portal';
+import { expectAccessible, go, openMenuItem, signIn, openServices } from './support/portal';
 
 /**
  * The owner's end-to-end Case Workflow test (Phase 5), the same steps as
@@ -153,13 +153,13 @@ test('End to end: add an employee, design the service and flow, request, approve
 
   // Only the group sees it: Khalid (not in the group) does not.
   const khalid = await signIn(browser, 'khalid', 'en');
-  await openMenuItem(khalid, /^Services$/);
+  await openServices(khalid);
   await expect(khalid.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(khalid.getByRole('link', { name: new RegExp(SERVICE) })).toHaveCount(0);
 
   // 4. Noura requests it, in Arabic.
   const noura = await signIn(browser, 'noura', 'ar');
-  await openMenuItem(noura, /^الخدمات$/);
+  await openServices(noura);
   await noura.getByRole('link', { name: new RegExp(`^${SERVICE_AR}`) }).click();
   await noura.getByLabel(/^التفاصيل/).fill('بطاقات باسمي ومسماي الجديد، فرع جدة.');
   await noura.getByLabel(/عدد العلب/).fill('2');
@@ -196,7 +196,7 @@ test('End to end: add an employee, design the service and flow, request, approve
   // Noura is told.
   await expectMail(api, 'noura.alshehri@demo.example', new RegExp(`تم رفض طلبك ${number}|Your request ${number} was rejected`));
   const requestPath = new URL(noura.url()).pathname;
-  await go(noura, '/');
+  await go(noura, '/tasks/inbox');
   await go(noura, requestPath);
   await expect(noura.getByText(/مرفوض|Rejected/).first()).toBeVisible();
   await shot(noura, 'e07-noura-rejected-ar');

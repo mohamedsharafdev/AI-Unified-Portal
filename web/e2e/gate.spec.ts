@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectAccessible, go, openMenuItem, signIn } from './support/portal';
+import { expectAccessible, go, openMenuItem, signIn, openServices } from './support/portal';
 
 /**
  * Phase 2 gate: a user completes a request from the portal to closure, with no
@@ -35,7 +35,7 @@ async function expectClosed(page: Page, number: string, closedLabel: RegExp, com
   await expect
     .poll(
       async () => {
-        await go(page, '/');
+        await go(page, '/tasks/inbox');
         await openMenuItem(page, completedMenu);
         // Count only once the list has loaded: on phones the drawer closes after the click, so a bare count races the fetch.
         await expect(page.getByRole('heading', { level: 1, name: completedMenu })).toBeVisible();
@@ -55,7 +55,7 @@ test('English: IT equipment request goes through IT and Finance to closure', asy
   const layla = await signIn(browser, 'layla', 'en', vp);
   await expectAccessible(layla, 'home');
 
-  await openMenuItem(layla, /^Services$/);
+  await openServices(layla);
   await layla.getByRole('link', { name: /^IT equipment request/ }).click();
   await expect(layla.getByRole('heading', { level: 1, name: 'IT equipment request' })).toBeVisible();
   await expectAccessible(layla, 'service form');
@@ -104,13 +104,12 @@ test('Arabic: leave request is approved by the line manager and closes', async (
   const phone = info.project.name === 'phone';
   const vp = phone ? { viewport: { width: 412, height: 915 }, isMobile: true } : {};
   const layla = await signIn(browser, 'layla', 'ar', vp);
-  // Signing in opens the inbox; Home is one click away.
+  // Signing in opens the inbox, the portal's one place.
   await expect(layla).toHaveURL(/\/tasks\/inbox/);
-  await openMenuItem(layla, /^الرئيسية$/);
-  await expect(layla.getByRole('heading', { level: 1 })).toContainText(/صباح الخير|مساء الخير/);
-  await expectAccessible(layla, 'home ar');
+  await expect(layla.getByRole('heading', { level: 1, name: 'صندوق الوارد' })).toBeVisible();
+  await expectAccessible(layla, 'inbox ar');
 
-  await openMenuItem(layla, /^الخدمات$/);
+  await openServices(layla);
   await layla.getByRole('link', { name: /^طلب إجازة/ }).click();
   await expect(layla.getByRole('heading', { level: 1, name: 'طلب إجازة' })).toBeVisible();
   await layla.getByRole('combobox', { name: 'نوع الإجازة' }).click();

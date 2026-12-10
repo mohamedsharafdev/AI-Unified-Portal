@@ -68,6 +68,17 @@ export async function expectAccessible(page: Page, label: string): Promise<void>
 }
 
 /** Menu item in the navigation; on phones the menu opens first. */
+/** Every service is behind New request in the top bar (a button on desktop, an icon on phones). */
+export async function openServices(page: Page): Promise<void> {
+  await page
+    .getByRole('banner')
+    .getByRole('link', { name: /^(New request|طلب جديد)$/ })
+    .filter({ visible: true })
+    .first()
+    .click();
+  await page.waitForURL(/\/services$/);
+}
+
 export async function openMenuItem(page: Page, name: string | RegExp): Promise<void> {
   const burger = page.getByRole('button', { name: /Open menu|افتح القائمة|فتح القائمة/ });
   if (await burger.isVisible()) {

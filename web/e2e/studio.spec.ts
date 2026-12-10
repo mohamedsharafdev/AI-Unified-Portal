@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectAccessible, go, openMenuItem, signIn } from './support/portal';
+import { expectAccessible, go, openMenuItem, signIn, openServices } from './support/portal';
 
 /**
  * Phase 4 gate, in the browser: a designer builds a new Case Workflow service in
@@ -110,7 +110,7 @@ test('Studio: build, check, review and publish a new service; it appears under S
 
   // Employee: the new service is under Services, found by an Arabic search word.
   const layla = await signIn(browser, 'layla', 'ar');
-  await openMenuItem(layla, /^الخدمات$/);
+  await openServices(layla);
   await expect(layla.getByRole('heading', { level: 3, name: /سير عمل الطلبات|Case Workflow/ })).toBeVisible();
   await layla.getByRole('searchbox', { name: 'البحث في الخدمات' }).fill('كروت');
   await expect(layla.getByRole('link', { name: new RegExp(`^بطاقات العمل ${stamp}`) })).toBeVisible();
@@ -170,7 +170,7 @@ test('Studio in Arabic on a phone: designers, flow and roles screens read right 
   await expectAccessible(omar, 'roles ar');
   await go(omar, '/studio/audit');
   await shot(omar, 'p08-audit-ar');
-  await go(omar, '/');
+  await go(omar, '/tasks/inbox');
   await shot(omar, 'p09-home-ar');
   await expectAccessible(omar, 'home ar');
 });

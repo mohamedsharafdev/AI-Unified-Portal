@@ -13,7 +13,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { QueryState } from '../../components/QueryState';
 import { StateBadge } from '../../components/StateBadge';
 import { useUserNames } from '../../components/useUserNames';
-import { MyRequestsCard } from '../home/RequestCards';
+import { CompletedCard, MyRequestsCard } from '../home/RequestCards';
 import { RequestView } from '../request/RequestPage';
 import { InboxFigures, urgencyOf } from './InboxFigures';
 import { PriorityBars } from '../../components/PriorityBars';
@@ -24,6 +24,7 @@ import { Done, type Item, type QuickDecision, type QuickProps, QuickActions, typ
 const PAGE = 25;
 /** Your own requests under the work waiting for you; the full list is one click away. */
 const MINE_ROWS = 6;
+const COMPLETED_ROWS = 5;
 /** Waiting longer than this is shown as a nudge (working days are not known here, so calendar days). */
 const LONG_WAIT_DAYS = 3;
 /** New work arrives while the inbox is open (others submit, the worker opens stages). */
@@ -317,6 +318,7 @@ export function InboxPage() {
             </Card>
           </section>
           <MyRequestsCard rows={MINE_ROWS} viewAll="/tasks/open" id="mine-requests" />
+          <CompletedCard rows={COMPLETED_ROWS} id="inbox-completed" />
         </div>
         {paneOpen && (
           <aside className={classes.pane} aria-label={t('inbox.previewLabel')}>

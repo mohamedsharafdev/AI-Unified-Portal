@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectAccessible, go, openMenuItem, signIn } from './support/portal';
+import { expectAccessible, go, openMenuItem, signIn, openServices } from './support/portal';
 
 /**
  * Automatic delegation during leave (Phase 5): the Annual leave service hands the
@@ -40,7 +40,7 @@ test('Studio: the leave setting reads well in English and Arabic', async ({ brow
 test('Approved leave hands the requester approvals to the stand-in for those days', async ({ browser }, info) => {
   test.skip(info.project.name === 'phone', 'one run is enough for the flow');
   const layla = await signIn(browser, 'layla', 'en');
-  await openMenuItem(layla, /^Services$/);
+  await openServices(layla);
   await layla
     .getByRole('link', { name: /Annual leave/ })
     .first()
@@ -73,7 +73,7 @@ test('Approved leave hands the requester approvals to the stand-in for those day
   await expect
     .poll(
       async () => {
-        await go(layla, '/');
+        await go(layla, '/tasks/inbox');
         await go(layla, '/delegation');
         return (await given.textContent()) ?? '';
       },

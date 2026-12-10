@@ -3,9 +3,8 @@ import { Notifications } from '@mantine/notifications';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { Center, Loader } from '@mantine/core';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { ApiError } from '../api/client';
-import { HomePage } from '../features/home/HomePage';
 import { NewRequestPage } from '../features/home/NewRequestPage';
 import { TaskListPage } from '../features/lists/TaskListPage';
 import { dirOf, initialLanguage } from '../i18n/i18n';
@@ -92,7 +91,7 @@ const routes = () =>
         {
           errorElement: <RouteError />,
           children: [
-            { path: '/', element: <HomePage /> },
+            { path: '/', element: <Navigate to="/tasks/inbox" replace /> },
             { path: '/services', element: <NewRequestPage /> },
             { path: '/services/:code', element: page(<ServicePage />) },
             { path: '/drafts/:id', element: page(<DraftPage />) },

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectAccessible, go, openMenuItem, signIn } from './support/portal';
+import { expectAccessible, go, openMenuItem, signIn, openServices } from './support/portal';
 
 /**
  * Phase 4: a Job Change Request (loaded from its JSON definition through the
@@ -41,7 +41,7 @@ async function decide(page: Page, decision: RegExp, comment?: string) {
 test('Job change request: stage fields, return and resubmit, fulfilment, closure', async ({ browser }, info) => {
   test.skip(info.project.name === 'phone', 'the phone layout is checked by the Arabic run below');
   const layla = await signIn(browser, 'layla', 'en');
-  await openMenuItem(layla, /^Services$/);
+  await openServices(layla);
   await layla.getByRole('link', { name: /^Job change request/ }).click();
   await expect(layla.getByRole('heading', { level: 1, name: 'Job change request' })).toBeVisible();
   // Auto-filled from the sign-in (SSO) profile, read-only; approver-only fields are not on the form.
@@ -64,8 +64,8 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
     { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Notes from the appraisal meeting.') },
   ]);
   await layla.waitForURL(/\/drafts\//);
-  await expect(layla.getByRole('button', { name: 'appraisal.pdf' })).toBeVisible({ timeout: 20_000 });
-  await expect(layla.getByRole('button', { name: 'notes.txt' })).toBeVisible({ timeout: 20_000 });
+  await expect(layla.getByRole('button', { name: 'appraisal.pdf', exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(layla.getByRole('button', { name: 'notes.txt', exact: true })).toBeVisible({ timeout: 20_000 });
   // The virus scan runs in the worker; the request can be sent once it is clean.
   await expect(layla.getByText(/Checking for viruses|جارٍ الفحص/)).toHaveCount(0, { timeout: 30_000 });
   await shot(layla, '02-draft-with-file');
@@ -112,7 +112,7 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   await expect
     .poll(
       async () => {
-        await go(layla, '/');
+        await go(layla, '/tasks/inbox');
         await go(layla, requestPath);
         return layla.getByRole('heading', { name: 'Returned to you for changes' }).count();
       },
@@ -164,7 +164,7 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   await expect
     .poll(
       async () => {
-        await go(layla, '/');
+        await go(layla, '/tasks/inbox');
         await go(layla, requestPath);
         // The page renders a moment after the route changes: give it that moment before counting.
         return layla
@@ -187,7 +187,7 @@ test('Arabic on a phone: fish quotation with a file, branch manager, procurement
   test.skip(info.project.name !== 'phone', 'phone layout');
   const vp = { viewport: { width: 412, height: 915 }, isMobile: true };
   const layla = await signIn(browser, 'layla', 'ar', vp);
-  await openMenuItem(layla, /^الخدمات$/);
+  await openServices(layla);
   await layla.getByRole('link', { name: /^عرض سعر أسماك/ }).click();
   await expect(layla.getByLabel('الفرع')).toHaveValue('Jeddah');
   await layla.getByRole('textbox', { name: 'المورد', exact: true }).fill('صيد البحر الأحمر');

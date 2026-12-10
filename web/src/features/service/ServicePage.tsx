@@ -22,7 +22,7 @@ export function ServicePage() {
       {q.data && (
         <>
           <PageHeader
-            back={{ to: '/services', label: t('nav.services') }}
+            back={{ to: '/services', label: t('newRequest.title') }}
             eyebrow={q.data.category}
             title={q.data.name}
             subtitle={<bdi>{q.data.description}</bdi>}

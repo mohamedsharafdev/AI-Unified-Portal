@@ -85,14 +85,11 @@ export function Layout() {
   const admin = me.roles.includes('studio.admin');
 
   const links: TopLink[] = [
-    { to: '/', label: t('nav.home') },
+    // The inbox is the portal's one place; new requests start from the New request button.
     { to: '/tasks/inbox', label: t('nav.inbox'), count: waiting, match: ['/requests/', '/tasks/todo', '/tasks/open'] },
-    { to: '/services', label: t('nav.services'), match: ['/services/', '/drafts/'] },
   ];
   const isActive = (l: TopLink) =>
-    l.to === '/'
-      ? location.pathname === '/'
-      : location.pathname === l.to || location.pathname.startsWith(`${l.to}/`) || !!l.match?.some((m) => location.pathname.startsWith(m));
+    location.pathname === l.to || location.pathname.startsWith(`${l.to}/`) || !!l.match?.some((m) => location.pathname.startsWith(m));
 
   // Ctrl+K (or Cmd+K) jumps to search from anywhere; on phones it opens the search page.
   useHotkeys([
@@ -191,7 +188,7 @@ export function Layout() {
             size="sm"
             aria-label={opened ? t('nav.closeMenu') : t('nav.openMenu')}
           />
-          <UnstyledButton component={Link} to="/" className={classes.brand}>
+          <UnstyledButton component={Link} to="/tasks/inbox" className={classes.brand}>
             {logo}
             <span className={classes.brandText}>
               <Text component="span" fw={600} lineClamp={1} display="block" className={classes.brandName}>
