@@ -38,10 +38,11 @@
     "settings": "الإعدادات",
     "admin": "الإدارة",
     "waitingCount": "{{n}} بانتظارك",
+    "profile": "حسابي",
     "lists": "قوائمك"
   },
   "header": {
-    "searchPlaceholder": "ابحث عن طلب أو خدمة أو شخص",
+    "searchPlaceholder": "ابحث برقم الطلب أو جزء منه، شخص، خدمة أو أي إجابة",
     "search": "بحث",
     "language": "English",
     "languageLabel": "التبديل إلى الإنجليزية",
@@ -383,7 +384,18 @@
     "services": "الخدمات",
     "requests": "الطلبات",
     "none": "لا توجد نتائج تطابق «{{q}}».",
-    "tooShort": "اكتب حرفين على الأقل."
+    "tooShort": "اكتب حرفين على الأقل.",
+    "people": "الأشخاص",
+    "all": "الكل",
+    "close": "لا توجد نتيجة مطابقة تمامًا. هذه نتائج قريبة من “{{q}}”.",
+    "seeAll": "كل النتائج",
+    "keys": "↑ ↓ للتنقل · Enter للفتح",
+    "searching": "جارٍ البحث…",
+    "requestsBy": "طلبات {{name}}",
+    "filterLabel": "عرض",
+    "open": "مفتوحة",
+    "closed": "مغلقة",
+    "anyState": "كل الحالات"
   },
   "errors": {
     "generic": "حدث خطأ. يرجى المحاولة مرة أخرى.",

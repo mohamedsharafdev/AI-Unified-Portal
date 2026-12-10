@@ -1,5 +1,5 @@
-import { Anchor, Button, Card, Center, Group, Stack, Text, TextInput, Title } from '@mantine/core';
-import { IconSearch } from '@tabler/icons-react';
+import { Anchor, Button, Card, Center, Group, SegmentedControl, Stack, Text, TextInput, Title } from '@mantine/core';
+import { IconSearch, IconUser } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,8 +35,14 @@ export function SearchPage() {
     getNextPageParam: (last) => last.tasks.nextCursor ?? undefined,
     enabled: q.length >= 2,
   });
-  const services: CatalogItem[] = result.data?.pages[0]?.services ?? [];
-  const tasks = result.data?.pages.flatMap((p) => p.tasks.items) ?? [];
+  const [state, setState] = useState<'any' | 'open' | 'closed'>('any');
+  const first = result.data?.pages[0];
+  const services: CatalogItem[] = first?.services ?? [];
+  const people = first?.people ?? [];
+  // Status filter over the loaded requests; "Load more" brings the next page in.
+  const tasks = (result.data?.pages.flatMap((p) => p.tasks.items) ?? []).filter((r) =>
+    state === 'any' ? true : state === 'closed' ? !!r.closedAt : !r.closedAt,
+  );
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -65,7 +71,7 @@ export function SearchPage() {
       {q.length > 0 && q.length < 2 && <Text c="var(--app-text-muted)">{t('search.tooShort')}</Text>}
       {q.length >= 2 && (
         <QueryState isLoading={result.isLoading} error={result.error} retry={() => void result.refetch()}>
-          {services.length === 0 && tasks.length === 0 ? (
+          {services.length === 0 && tasks.length === 0 && people.length === 0 && state === 'any' ? (
             <Card className={classes.panel}>
               <EmptyState title={t('search.none', { q })} icon={<IconSearch size={24} stroke={1.5} />} />
             </Card>
@@ -92,11 +98,43 @@ export function SearchPage() {
                   </Card>
                 </section>
               )}
-              {tasks.length > 0 && (
-                <section aria-labelledby="search-requests">
-                  <Title order={2} size="h3" mb="sm" id="search-requests">
-                    {t('search.requests')}
+              {people.length > 0 && (
+                <section aria-labelledby="search-people">
+                  <Title order={2} size="h3" mb="sm" id="search-people">
+                    {t('search.people')}
                   </Title>
+                  <Group gap="xs">
+                    {people.map((p) => (
+                      <Button key={p.id} variant="default" radius="xl" leftSection={<IconUser size={16} />} onClick={() => setParams({ q: p.displayName })}>
+                        {t('search.requestsBy', { name: p.displayName })}
+                      </Button>
+                    ))}
+                  </Group>
+                </section>
+              )}
+              {(tasks.length > 0 || state !== 'any') && (
+                <section aria-labelledby="search-requests">
+                  <Group justify="space-between" mb="sm" wrap="wrap" gap="sm">
+                    <Title order={2} size="h3" id="search-requests">
+                      {t('search.requests')}
+                    </Title>
+                    <SegmentedControl
+                      size="xs"
+                      value={state}
+                      onChange={(v) => setState(v as typeof state)}
+                      aria-label={t('search.filterLabel')}
+                      data={[
+                        { value: 'any', label: t('search.anyState') },
+                        { value: 'open', label: t('search.open') },
+                        { value: 'closed', label: t('search.closed') },
+                      ]}
+                    />
+                  </Group>
+                  {first?.match === 'close' && (
+                    <Text size="sm" c="var(--app-text-muted)" mb="sm">
+                      {t('search.close', { q })}
+                    </Text>
+                  )}
                   <RecordList
                     label={t('search.requests')}
                     headings={{

@@ -121,7 +121,7 @@ const READABLE_TEXT = (t: Parameters<CSSVariablesResolver>[0]): Record<string, s
 /** Semantic tokens: what a colour means, so screens never pick colours. */
 export const cssVariablesResolver: CSSVariablesResolver = (t) => ({
   variables: {
-    '--app-header-height': rem(60),
+    '--app-header-height': rem(68),
     '--app-navbar-width': rem(264),
     // Motion: one easing curve and three durations for the whole portal (reduced motion turns them off).
     '--app-ease': 'cubic-bezier(0.2, 0.8, 0.2, 1)',

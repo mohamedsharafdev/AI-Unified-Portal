@@ -36,8 +36,8 @@ export async function signIn(
 
 /** The language switch lives in the account menu (desktop and phone). */
 export async function switchLanguage(page: Page, lang: 'en' | 'ar'): Promise<void> {
-  await page.getByRole('button', { name: /Account menu|قائمة الحساب/ }).click();
-  const panel = page.getByRole('dialog', { name: /Account|الحساب/ });
+  await page.getByRole('button', { name: /^(Profile|حسابي)$/ }).click();
+  const panel = page.getByRole('dialog', { name: /^(Profile|حسابي)$/ });
   await panel.getByText(lang === 'ar' ? 'العربية' : 'English', { exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
   await page.keyboard.press('Escape');
@@ -67,7 +67,6 @@ export async function expectAccessible(page: Page, label: string): Promise<void>
   ).toEqual([]);
 }
 
-/** Menu item in the navigation; on phones the menu opens first. */
 /** The self portal (what waits for you, your requests) is the logo in the top bar. */
 export async function openPortal(page: Page): Promise<void> {
   await page.getByRole('banner').locator('a[href="/tasks/inbox"]').first().click();
@@ -86,29 +85,16 @@ export async function openServices(page: Page): Promise<void> {
   await page.waitForURL(/\/services$/);
 }
 
+/** A place in the app: on the rail (desktop) or bottom bar (phone), else in the profile panel. */
 export async function openMenuItem(page: Page, name: string | RegExp): Promise<void> {
-  const burger = page.getByRole('button', { name: /Open menu|افتح القائمة|فتح القائمة/ });
-  if (await burger.isVisible()) {
-    // Phone: everything is in the drawer. A click while the previous page is still being replaced can be undone by the page change: retry until open.
-    await expect(async () => {
-      if (await burger.isVisible()) await burger.click();
-      await expect(page.getByRole('button', { name: /Close menu|أغلق القائمة|إغلاق القائمة/ })).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 15_000 });
-    await page.getByRole('navigation').getByRole('link', { name }).first().click();
-  } else {
-    const inNav = page.getByRole('navigation').getByRole('link', { name });
-    // Admin tools (Studio, Reports, Settings) are icons in the top bar on desktop.
-    const inBar = page.getByRole('banner').getByRole('link', { name });
-    if (await inNav.count()) await inNav.first().click();
-    else if (await inBar.count()) await inBar.first().click();
-    else {
-      // Desktop: lists (drafts, completed, archived, delegation) live in the account panel.
-      await page.getByRole('button', { name: /Account menu|قائمة الحساب/ }).click();
-      await page
-        .getByRole('dialog', { name: /Account|الحساب/ })
-        .getByRole('link', { name })
-        .click();
-    }
+  const inNav = page.getByRole('navigation', { name: /Main menu|القائمة الرئيسية/ }).getByRole('link', { name });
+  if (await inNav.count()) await inNav.first().click();
+  else {
+    await page.getByRole('button', { name: /^(Profile|حسابي)$/ }).click();
+    await page
+      .getByRole('dialog', { name: /^(Profile|حسابي)$/ })
+      .getByRole('link', { name })
+      .click();
   }
   await page.waitForLoadState('networkidle');
 }

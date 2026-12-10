@@ -38,10 +38,11 @@
     "settings": "Settings",
     "admin": "Administration",
     "waitingCount": "{{n}} waiting for you",
+    "profile": "Profile",
     "lists": "Your lists"
   },
   "header": {
-    "searchPlaceholder": "Find a request, service or person",
+    "searchPlaceholder": "Search a request number or part of it, a person, a service or any answer",
     "search": "Search",
     "language": "العربية",
     "languageLabel": "Switch to Arabic",
@@ -366,7 +367,18 @@
     "services": "Services",
     "requests": "Requests",
     "none": "Nothing matches “{{q}}”.",
-    "tooShort": "Type at least 2 characters."
+    "tooShort": "Type at least 2 characters.",
+    "people": "People",
+    "all": "All",
+    "close": "No exact match. These are close to “{{q}}”.",
+    "seeAll": "See all results",
+    "keys": "↑ ↓ to move · Enter to open",
+    "searching": "Searching…",
+    "requestsBy": "Requests by {{name}}",
+    "filterLabel": "Show",
+    "open": "Open",
+    "closed": "Closed",
+    "anyState": "Any status"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",

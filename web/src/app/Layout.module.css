@@ -1,6 +1,192 @@
-/* Masar frame: a sticky, lightly frosted top bar over the canvas; no side menu. */
+/* Masar frame: a fixed icon rail on the reading-start side and a sticky, lightly frosted top bar. */
 .shell {
+  --rail-w: 92px;
   min-height: 100dvh;
+
+  @media (min-width: $mantine-breakpoint-sm) and (max-width: 61.99em) {
+    --rail-w: 72px;
+  }
+
+  @media (max-width: 47.99em) {
+    --rail-w: 0px;
+  }
+}
+
+.frame {
+  padding-inline-start: var(--rail-w);
+
+  @media (max-width: 47.99em) {
+    padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+}
+
+/* The rail: profile, the user's lists, then the tools. Labels sit under the icons; tablets show icons only. */
+.rail {
+  position: fixed;
+  z-index: 110;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--rail-w);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding-block: 14px;
+  background: var(--app-topbar);
+  backdrop-filter: saturate(1.4) blur(14px);
+  box-shadow:
+    1px 0 0 var(--app-border),
+    4px 0 18px -10px rgba(15, 42, 92, 0.16);
+  overflow-y: auto;
+
+  :global([dir='rtl']) & {
+    box-shadow:
+      -1px 0 0 var(--app-border),
+      -4px 0 18px -10px rgba(15, 42, 92, 0.16);
+  }
+
+  /* Phones: a bottom bar with the same items, the profile last (where the thumb rests). */
+  @media (max-width: 47.99em) {
+    inset-block: auto 0;
+    inset-inline: 0;
+    width: auto;
+    height: calc(64px + env(safe-area-inset-bottom));
+    flex-direction: row;
+    justify-content: space-around;
+    gap: 0;
+    padding: 6px 4px env(safe-area-inset-bottom);
+    overflow: visible;
+    box-shadow:
+      0 -1px 0 var(--app-border),
+      0 -6px 16px -8px rgba(15, 42, 92, 0.18) !important;
+  }
+}
+
+.railItem {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: calc(var(--rail-w) - 12px);
+  padding-block: 2px;
+  border-radius: 12px;
+  color: var(--app-text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+  transition: color var(--app-dur-1) var(--app-ease);
+
+  &:hover {
+    color: var(--mantine-color-text);
+  }
+
+  &[data-active] {
+    color: var(--mantine-color-brand-7);
+    font-weight: 600;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 47.99em) {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    font-size: 11px;
+  }
+}
+
+.railIcon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 34px;
+  border-radius: 12px;
+  transition: background var(--app-dur-1) var(--app-ease);
+
+  .railItem:hover & {
+    background: var(--app-row-hover);
+  }
+
+  .railItem[data-active] & {
+    background: var(--mantine-color-brand-light);
+  }
+
+  @media (max-width: 47.99em) {
+    height: 30px;
+  }
+}
+
+.railProfile {
+  @media (max-width: 47.99em) {
+    order: 99;
+  }
+}
+
+.railProfile .railIcon {
+  height: auto;
+  background: none !important;
+}
+
+.railAvatar {
+  box-shadow: 0 0 0 3px rgba(37, 87, 178, 0.18);
+}
+
+.railLabel {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+
+  /* Tablets: icons only; the label still names the link. */
+  @media (min-width: $mantine-breakpoint-sm) and (max-width: 61.99em) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 47.99em) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* What waits for you: red, like the bell. */
+.railBadge {
+  position: absolute;
+  top: -5px;
+  inset-inline-end: 0;
+  min-width: 19px;
+  height: 19px;
+  padding-inline: 5px;
+  border-radius: 10px;
+  background: var(--mantine-color-red-7);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--mantine-color-body);
+}
+
+.railSep {
+  flex-shrink: 0;
+  width: 40px;
+  height: 1px;
+  background: var(--app-border);
+
+  @media (max-width: 47.99em) {
+    display: none;
+  }
 }
 
 .header {
@@ -56,93 +242,19 @@
   color: var(--app-text-muted);
 }
 
-/* Company mark; the product name beside it carries the accessible name. */
-.brandMark {
-  display: block;
-  width: 32px;
-  height: 32px;
-}
-
-/* An organisation's own logo: as tall as the mark, never wider than a short word mark. */
-.tenantLogo {
-  display: block;
-  height: 32px;
-  width: auto;
-  max-width: 8rem;
-  object-fit: contain;
-}
-
-.links {
-  display: flex;
-  align-self: stretch;
-  gap: 2px;
-}
-
-.link {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-inline: 14px;
-  font-size: 14.5px;
-  font-weight: 500;
-  color: var(--app-text-muted);
-  text-decoration: none;
-  transition: color var(--app-dur-1) var(--app-ease);
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset-inline: 12px;
-    bottom: 0;
-    height: 3px;
-    border-radius: 3px 3px 0 0;
-    background: var(--mantine-color-brand-6);
-    transform: scaleX(0);
-    transition: transform var(--app-dur-2) var(--app-ease);
-  }
-
-  &:hover {
-    color: var(--mantine-color-text);
-  }
-
-  &[data-active] {
-    color: var(--mantine-color-text);
-  }
-
-  &[data-active]::after {
-    transform: scaleX(1);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--mantine-color-brand-6);
-    outline-offset: -6px;
-    border-radius: 10px;
-  }
-}
-
-/* Waiting count: gold, the one colour that says "for you". */
-.count {
-  min-width: 20px;
-  height: 20px;
-  padding-inline: 6px;
-  border-radius: 10px;
-  background: var(--app-gold);
-  color: #2b2100;
-  font-size: 11.5px;
-  font-weight: 600;
-  display: inline-grid;
-  place-items: center;
-  font-variant-numeric: tabular-nums;
-}
-
+/* Search: the centre of the bar, large enough to be the obvious way in. */
 .search {
-  flex: 1 1 auto;
-  max-width: 22rem;
-  margin-inline-start: auto;
+  flex: 1 1 40rem;
+  max-width: 40rem;
+  margin-inline: auto;
 
   & input {
+    height: 46px;
+    border-radius: 14px;
+    font-size: 15px;
     background: var(--mantine-color-body);
+    border: 1.5px solid color-mix(in srgb, var(--mantine-color-brand-6) 35%, transparent);
+    box-shadow: 0 6px 18px -12px rgba(37, 87, 178, 0.55);
   }
 }
 
@@ -155,44 +267,6 @@
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.15) inset,
     0 6px 16px -4px rgba(37, 87, 178, 0.45) !important;
-}
-
-.sep {
-  width: 1px;
-  height: 24px;
-  background: var(--app-border);
-  margin-inline: 4px;
-
-  @media (max-width: 61.99em) {
-    display: none;
-  }
-}
-
-.tools {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 10px;
-  background: rgba(15, 42, 92, 0.04);
-}
-
-.tool {
-  color: var(--app-text-muted);
-
-  &:hover,
-  &[data-active] {
-    background: var(--mantine-color-brand-light);
-    color: var(--mantine-color-brand-7);
-  }
-}
-
-.account {
-  border-radius: 999px;
-  margin-inline-start: 4px;
-
-  & > div {
-    box-shadow: 0 0 0 3px rgba(37, 87, 178, 0.18);
-  }
 }
 
 .main {
@@ -214,53 +288,6 @@
 
   @media (min-width: $mantine-breakpoint-lg) {
     padding: 28px 40px 40px;
-  }
-}
-
-/* Phone menu: a drawer under the top bar, so the bar and its close button stay in reach. */
-.drawerInner {
-  top: var(--app-header-height);
-  height: calc(100dvh - var(--app-header-height));
-}
-
-.drawerOverlay {
-  top: var(--app-header-height);
-}
-
-.drawer {
-  height: 100%;
-}
-
-.drawerNav {
-  display: flex;
-  flex-direction: column;
-  padding-block: var(--mantine-spacing-sm);
-}
-
-.drawerLink {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 46px;
-  padding-inline: var(--mantine-spacing-md);
-  border-radius: 10px;
-  margin-inline: var(--mantine-spacing-xs);
-  font-weight: 500;
-  color: var(--mantine-color-text);
-  text-decoration: none;
-
-  &:hover {
-    background: var(--app-row-hover);
-  }
-
-  &[data-active] {
-    background: var(--mantine-color-brand-light);
-    color: var(--mantine-color-brand-7);
-    font-weight: 600;
-  }
-
-  & .count {
-    margin-inline-start: auto;
   }
 }
 

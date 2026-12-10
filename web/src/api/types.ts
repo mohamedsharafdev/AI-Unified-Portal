@@ -263,9 +263,17 @@ export interface Delegation {
   revokedAt: string | null;
 }
 
+export interface PersonHit {
+  id: string;
+  displayName: string;
+}
+
 export interface SearchResult {
   services: CatalogItem[];
+  people: PersonHit[];
   tasks: Page<TaskView>;
+  /** How the requests matched: words, part of a number, or close matches (nothing matched exactly). */
+  match: 'text' | 'number' | 'close';
 }
 
 export type Decision = 'approve' | 'reject' | 'return' | 'reassign';
