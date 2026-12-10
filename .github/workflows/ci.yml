@@ -69,8 +69,8 @@ jobs:
       TEST_ADMIN_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
       TEST_REDIS_URL: redis://localhost:6379/15
       TEST_S3_ENDPOINT: http://localhost:9000
-      TEST_S3_ACCESS_KEY: ci-minio
-      TEST_S3_SECRET_KEY: ci-minio-secret
+      TEST_S3_ACCESS_KEY: ci-s3
+      TEST_S3_SECRET_KEY: ci-s3-secret
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -83,12 +83,12 @@ jobs:
           docker exec ${{ job.services.postgres.id }} psql -U postgres -c "ALTER SYSTEM SET max_connections = 300"
           docker restart ${{ job.services.postgres.id }}
           for i in $(seq 1 30); do pg_isready -h localhost -U postgres && break; sleep 1; done
-      # Service containers cannot pass a command, and MinIO needs 'server /data'.
-      - name: Start MinIO (S3 API for attachment tests)
+      # S3 API for attachment tests. MinIO no longer publishes images on Docker Hub, so CI uses
+      # moto's S3 server (the same one used for local testing).
+      - name: Start moto (S3 API for attachment tests)
         run: |
-          docker run -d --name minio -p 9000:9000 -e MINIO_ROOT_USER=ci-minio -e MINIO_ROOT_PASSWORD=ci-minio-secret \
-            minio/minio:RELEASE.2025-04-22T22-12-26Z server /data
-          for i in $(seq 1 30); do curl -sf http://localhost:9000/minio/health/live && break; sleep 1; done
+          docker run -d --name s3 -p 9000:5000 motoserver/moto:5.2.7
+          for i in $(seq 1 30); do curl -sf http://localhost:9000/moto-api/ >/dev/null && break; sleep 1; done
       - name: Migrations are reversible (up, down, up)
         env:
           ADMIN_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres

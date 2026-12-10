@@ -12,7 +12,7 @@ import { asUser, asWorker, closeDatabase, lastEvents } from '../support/engine';
 import { EICAR, startFakeClamd } from '../support/fake-clamd';
 import { EventPump } from '../support/pump';
 
-// Object storage: any S3 API (MinIO in CI, moto locally) at TEST_S3_ENDPOINT.
+// Object storage: any S3 API (moto in CI and locally) at TEST_S3_ENDPOINT.
 const S3_ENDPOINT = process.env.TEST_S3_ENDPOINT ?? 'http://localhost:9000';
 
 describe('attachment service (contract: test_dummy class)', () => {
