@@ -12,6 +12,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { errorMessage, QueryState } from '../../components/QueryState';
 import { UserPicker } from '../../features/service/UserPicker';
 import classes from '../Studio.module.css';
+import { StampEditor } from '../documents/StampEditor';
 import { Muted, SourceBadge, usePeopleAdmin, useUnits } from './AdminShared';
 import { type OrgUnit, treeOrder, unitName } from './peopleApi';
 
@@ -158,6 +159,7 @@ function UnitModal({ unit, units, onClose }: { unit?: OrgUnit; units: OrgUnit[];
             </Group>
           </Checkbox.Group>
         )}
+        {unit && <StampEditor unit={unit} />}
         {error && (
           <Alert color="red" role="alert">
             {error}

@@ -1,0 +1,211 @@
+.padFrame {
+  position: relative;
+  border: 1px dashed var(--app-border-strong);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-surface);
+  /* Paper stays white in dark mode too: a signature is ink on paper. */
+  background-image: linear-gradient(#fff, #fff);
+}
+
+.pad {
+  display: block;
+  width: 100%;
+  height: 180px;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.padLine {
+  position: absolute;
+  inset-inline: 10%;
+  bottom: 44px;
+  border-bottom: 1px solid #c9d1df;
+  pointer-events: none;
+}
+
+.padHint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #8a94a6;
+  font-size: var(--mantine-font-size-sm);
+  pointer-events: none;
+}
+
+.preview {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  background: #fff;
+  padding: var(--mantine-spacing-sm);
+}
+
+.preview img {
+  max-width: 100%;
+  max-height: 110px;
+}
+
+.stampPreview {
+  composes: preview;
+  min-height: 140px;
+}
+
+.stampPreview img {
+  max-height: 128px;
+}
+
+.docRow {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm) 0;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.docRow:last-child {
+  border-bottom: 0;
+}
+
+.docIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-filled);
+}
+
+.signers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.mapRow {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) minmax(12rem, 1.4fr);
+  gap: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  align-items: center;
+  padding: var(--mantine-spacing-xs) 0;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.mapRow:last-child {
+  border-bottom: 0;
+}
+
+@media (max-width: 48em) {
+  .mapRow {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tag {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.tagList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.drop {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  padding: var(--mantine-spacing-md);
+  border: 1px dashed var(--app-border-strong);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-canvas);
+}
+
+.drop[data-over] {
+  border-color: var(--mantine-color-brand-filled);
+  background: var(--mantine-color-brand-light);
+}
+
+.card {
+  background: var(--app-surface);
+  border-color: var(--app-card-border);
+}
+
+.tablePreview {
+  overflow-x: auto;
+  padding: var(--mantine-spacing-sm);
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  background: #fff;
+  color: #1f2a3d;
+}
+
+.tablePreview table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.tablePreview th,
+.tablePreview td {
+  border: 1px solid #9aa7a5;
+  padding: 4px 6px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.tablePreview th {
+  background: #eef3f2;
+  font-weight: 700;
+}
+
+.sigCell {
+  font-family: 'Segoe Script', 'Brush Script MT', cursive;
+  font-size: 15px;
+  color: #1b2f6b;
+}
+
+.stampDot {
+  display: inline-block;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #1b5fa8;
+  border-radius: 50%;
+  vertical-align: middle;
+  opacity: 0.8;
+}
+
+.facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.facts li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.facts li svg {
+  color: var(--mantine-color-green-7);
+  flex: none;
+}
+
+.facts li[data-off] {
+  color: var(--app-text-muted);
+}
+
+.facts li[data-off] svg {
+  color: var(--app-text-muted);
+}

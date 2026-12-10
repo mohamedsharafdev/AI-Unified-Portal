@@ -19,6 +19,7 @@ import { duration, waited } from '../inbox/quick';
 import { AttachmentList, useAttachments } from '../service/AttachmentField';
 import { AttachmentViewContext, AttachmentViewer, canView, useDownload } from '../service/AttachmentViewer';
 import { ApprovalPath } from './ApprovalPath';
+import { RequestDocuments } from '../documents/RequestDocuments';
 import { ActivityCard, RequesterCard } from './RequestAside';
 import { FulfilmentInfo, FulfilmentPanel, FulfilmentTaskPanel, ResubmitPanel } from './CasePanels';
 import { DecisionPanel, type StageField } from './DecisionPanel';
@@ -430,6 +431,7 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
         </Stack>
         <Stack gap="lg" className={classes.aside}>
           <RequesterCard user={requester.data?.[0]} name={nameOf(d.openedBy)} service={d.service?.name} submittedAt={d.createdAt} />
+          <RequestDocuments taskId={d.id} approved={outcome === 'approved'} />
           <ActivityCard
             approval={a}
             files={files.data ?? []}

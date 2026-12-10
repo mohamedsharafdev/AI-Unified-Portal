@@ -76,6 +76,12 @@ export class StudioDocumentsController {
     return this.documents.uploadDraft(id, fileName, await readBody(req, DOCX_MAX_BYTES, 'The Word file must be 2 MB or smaller'), locale);
   }
 
+  @Post('documents/templates/:id/draft')
+  @HttpCode(200)
+  startDraft(@Param('id') id: string) {
+    return this.documents.startDraft(id);
+  }
+
   @Put('documents/templates/:id/draft')
   update(@Param('id') id: string, @Body() body: unknown) {
     return this.documents.updateDraft(id, body);
@@ -103,8 +109,8 @@ export class StudioDocumentsController {
   }
 
   /** The template filled with sample answers, to check the mapping before publishing. */
-  @Post('documents/versions/:id/sample')
-  @HttpCode(200)
+  @Get('documents/versions/:id/sample')
+  @Header('Cache-Control', 'private, no-store')
   async sample(@Param('id') id: string) {
     return word(await this.documents.sample(id));
   }

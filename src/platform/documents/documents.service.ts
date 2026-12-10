@@ -8,7 +8,7 @@ import { currentDbContext, currentTx } from '../shared/database/request-context'
 import { isPgError } from '../shared/database/sql';
 import { conflict, forbidden, invalid, notFound } from '../shared/errors/domain-error';
 import { TaskTypeRegistry } from '../task/public-api';
-import { DocxError, readPlaceholders, renderDocx, type SignatureImage, type SignatureTable, type SignerRow } from './docx';
+import { detectLanguage, DocxError, readPlaceholders, renderDocx, type SignatureImage, type SignatureTable, type SignerRow } from './docx';
 import { type FieldInfo, formatDate, formatTime, formatValue, type Locale, SOURCE_PATTERN, suggestMapping, SYSTEM_SOURCES } from './sources';
 
 export const IMAGE_MAX_BYTES = 262_144;
@@ -29,7 +29,7 @@ const templateInput = z
   .object({
     name: z.string().trim().min(1).max(120),
     nameAr: z.string().trim().min(1).max(120).optional(),
-    locale,
+    locale: locale.optional(),
   })
   .strict();
 const draftInput = z
@@ -302,7 +302,7 @@ export class DocumentsService {
     const { rows } = await currentTx().query<TemplateRow>(
       `INSERT INTO app.document_template (tenant_id, service_id, name, name_ar, locale, created_by) VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING id, service_id, name, name_ar, locale, active, created_at`,
-      [tenantId, svc.id, t.name, t.nameAr ?? null, t.locale, userId],
+      [tenantId, svc.id, t.name, t.nameAr ?? null, t.locale ?? 'ar', userId],
     );
     return this.templateView(rows[0]!);
   }
@@ -320,7 +320,7 @@ export class DocumentsService {
 
   /** The Word file of the draft (a new draft when there is none). The mapping carries over; new placeholders get a suggestion. */
   async uploadDraft(id: string, name: unknown, data: Buffer, loc?: unknown): Promise<TemplateView> {
-    const { row, appCode, serviceCode } = await this.templateScope(id);
+    const { appCode, serviceCode } = await this.templateScope(id);
     await this.require('designer', appCode, serviceCode);
     const file = this.parse(fileName, name);
     if (data.length === 0) throw invalid('docx_empty', 'Choose a Word file');
@@ -351,7 +351,8 @@ export class DocumentsService {
         [tenantId, draft.id, file, blob, placeholders, JSON.stringify(mapping), userId, loc ? this.parse(locale, loc) : null],
       );
     } else {
-      const startLocale = loc ? this.parse(locale, loc) : (base?.locale ?? row.locale);
+      // The first file decides the language (from its own text); later versions keep the last one's.
+      const startLocale = loc ? this.parse(locale, loc) : (base?.locale ?? detectLanguage(data));
       await tx.query(
         `INSERT INTO app.document_template_version (tenant_id, template_id, version_no, locale, file_name, blob_id, placeholders, mapping,
                                                     signature_table, stamps, created_by)
@@ -359,6 +360,28 @@ export class DocumentsService {
         [tenantId, id, (versions.rows[0]?.version_no ?? 0) + 1, startLocale, file, blob, placeholders, JSON.stringify(mapping), base?.signature_table ?? true, base?.stamps ?? true, userId],
       );
     }
+    return this.template(id);
+  }
+
+  /** A new draft from the published version (same Word file), to change the mapping or options. */
+  async startDraft(id: string): Promise<TemplateView> {
+    const { appCode, serviceCode } = await this.templateScope(id);
+    await this.require('designer', appCode, serviceCode);
+    const { tenantId, userId } = this.user();
+    const tx = currentTx();
+    const versions = await tx.query<VersionRow>(
+      `SELECT * FROM app.document_template_version WHERE tenant_id = $1 AND template_id = $2 ORDER BY version_no DESC FOR UPDATE`,
+      [tenantId, id],
+    );
+    if (versions.rows.some((v) => v.status === 'draft')) return this.template(id);
+    const p = versions.rows.find((v) => v.status === 'published');
+    if (!p) throw conflict('template_no_file', 'Upload the Word file first');
+    await tx.query(
+      `INSERT INTO app.document_template_version (tenant_id, template_id, version_no, locale, file_name, blob_id, placeholders, mapping,
+                                                  signature_table, stamps, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [tenantId, id, versions.rows[0]!.version_no + 1, p.locale, p.file_name, p.blob_id, p.placeholders, JSON.stringify(p.mapping), p.signature_table, p.stamps, userId],
+    );
     return this.template(id);
   }
 

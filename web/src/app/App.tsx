@@ -40,6 +40,7 @@ const DelegationPage = lazy(() =>
     default: m.DelegationPage,
   })),
 );
+const SignaturePage = lazy(() => import('../features/documents/SignaturePage').then((m) => ({ default: m.SignaturePage })));
 const SearchPage = lazy(() =>
   import('../features/search/SearchPage').then((m) => ({
     default: m.SearchPage,
@@ -55,6 +56,7 @@ const StudioServicePage = studio(() => import('../studio/ServiceAdminPage'), 'Se
 const StudioChangePage = studio(() => import('../studio/ChangePage'), 'ChangePage');
 const FormDesignerPage = studio(() => import('../studio/FormDesigner'), 'FormDesignerPage');
 const WorkflowDesignerPage = studio(() => import('../studio/WorkflowDesigner'), 'WorkflowDesignerPage');
+const TemplatePage = studio(() => import('../studio/documents/TemplatePage'), 'TemplatePage');
 const ServiceEditorPage = studio(() => import('../studio/ServiceEditor'), 'ServiceEditorPage');
 const ServiceDesignPage = studio(() => import('../studio/ServiceDesign'), 'ServiceDesignPage');
 const StudioRolesPage = studio(() => import('../studio/GovernancePages'), 'RolesPage');
@@ -119,10 +121,12 @@ const routes = () =>
               element: <TaskListPage key="archived" kind="archived" />,
             },
             { path: '/delegation', element: page(<DelegationPage />) },
+            { path: '/signature', element: page(<SignaturePage />) },
             { path: '/search', element: page(<SearchPage />) },
             { path: '/studio', element: page(<StudioHome />) },
             { path: '/studio/apps/:app', element: page(<StudioAppPage />) },
             { path: '/studio/apps/:app/services/:code', element: page(<StudioServicePage />) },
+            { path: '/studio/apps/:app/services/:code/documents/:id', element: page(<TemplatePage />) },
             { path: '/studio/changes/:id', element: page(<StudioChangePage />) },
             { path: '/studio/changes/:id/form/:versionId', element: page(<FormDesignerPage />) },
             { path: '/studio/changes/:id/approval/:versionId', element: page(<WorkflowDesignerPage />) },

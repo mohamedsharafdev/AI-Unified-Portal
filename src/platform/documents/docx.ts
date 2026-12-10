@@ -245,13 +245,13 @@ function signatureTableXml(t: SignatureTable, media: Media): string {
     `<w:r><w:rPr>${bold ? '<w:b/><w:bCs/>' : ''}${rtl ? '<w:rtl/>' : ''}<w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr><w:t xml:space="preserve">${runText(s)}</w:t></w:r>`;
   type Col = { key: keyof SignatureTable['columns']; w: number };
   const cols: Col[] = [
-    { key: 'stage', w: 1500 },
-    { key: 'name', w: 1700 },
-    { key: 'department', w: 1500 },
-    { key: 'signature', w: 1700 },
+    { key: 'stage', w: 1400 },
+    { key: 'name', w: 1650 },
+    { key: 'department', w: 1400 },
+    { key: 'signature', w: 1650 },
     ...(t.withStamps ? [{ key: 'stamp' as const, w: 1200 }] : []),
-    { key: 'date', w: 1250 },
-    { key: 'time', w: 800 },
+    { key: 'date', w: 1550 },
+    { key: 'time', w: 750 },
   ];
   const cell = (w: number, content: string, head = false) =>
     `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${head ? '<w:shd w:val="clear" w:color="auto" w:fill="EEF3F2"/>' : ''}<w:vAlign w:val="center"/></w:tcPr>${content}</w:tc>`;
@@ -333,6 +333,14 @@ export function renderDocx(template: Uint8Array, values: Record<string, string>,
     if (media.rels.length) ensureImageTypes(files);
   }
   return zipSync(files, { level: 6 });
+}
+
+/** The template's language from its text, placeholders left out: Arabic when most letters are Arabic. */
+export function detectLanguage(docx: Uint8Array): 'ar' | 'en' {
+  const text = bodyText(docx).replace(PLACEHOLDER, '');
+  const ar = (text.match(/[\u0600-\u06FF]/g) ?? []).length;
+  const latin = (text.match(/[A-Za-z]/g) ?? []).length;
+  return ar >= latin ? 'ar' : 'en';
 }
 
 /** The plain text of the body (tests and previews). */

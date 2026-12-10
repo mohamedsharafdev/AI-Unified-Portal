@@ -101,3 +101,15 @@ Each decision names its trade-off. "Change" marks a difference from PROJECT_PROM
 - **Autovacuum** tuned per table for the high-churn tables (migration 0507).
 - **Audit hash chain:** not built (decided at the freeze). Partitions are append-only and no runtime role writes `sys_audit`; revisit only if an auditor requires it.
 - **Shared contracts declared v1** ([contracts-v1.md](contracts-v1.md)), pinned by a test.
+
+## Word documents, signatures and stamps (platform/documents)
+
+- **Shared platform area, not part of a module.** Signatures, department stamps, Word templates and the documents made from them live in `src/platform/documents`, so every app (Case Workflow today, later modules) gets them with no code of its own. Templates attach to a service, the same way forms and workflows do.
+- **Signatures in their own table (`user_signature`), not a column on the employee.** One row per person and language (Arabic, English), so a person can have one, both, or none, each change is audited on its own, the image is private to its owner (people admins can see and remove it, nobody else), and the employee row stays small. Stamps are the same per department (`org_unit_stamp`).
+- **Images and Word files stored in the database (`document_blob`, bytea), at most 256 KB for an image and 2 MB for a template.** Same backups, same tenant isolation (RLS) and no extra storage service to run. A blob nobody refers to any more is deleted by a trigger. Files are checked by their bytes (PNG, JPEG, DOCX only; Word files with macros are refused).
+- **A stamp can be made from the department's name** (a round stamp drawn in the browser with the Arabic and English names) or uploaded as a scan.
+- **Template versions have their own maker-checker** (a designer uploads and maps, a different person with the publisher role publishes; published versions are frozen) instead of going through Studio change requests, which only cover forms and workflows. A request keeps the version that was published when it was approved.
+- **Tags in Word are `{{name}}`**, even when Word splits them across formatting. Each tag is mapped to a form answer, a request or requester detail (number, dates, name, department, job title…), today's date or fixed text. Tags that match a field name are mapped automatically.
+- **The document language follows the uploaded file** (Arabic or English, detected from its text; changeable in the editor). It decides the signature table's direction and labels, date format and which signature (Arabic or English) is used. If a signer has no signature in that language, the other one is used; with none the cell stays empty.
+- **The signature table** (stage, name, department, signature, stamp, date, time in the tenant's time zone) is added at the end of the document, one row per approver of the final round; on-behalf decisions show "on behalf of".
+- **Documents are made by the worker when a request is approved** (`approval.completed.v1`, outcome approved). A service without an approval step makes no document yet. A failed template is recorded with its error and does not stop the others. Each download is written to the read audit.
