@@ -1,6 +1,8 @@
-/* Masar frame: a fixed icon rail on the reading-start side and a sticky, lightly frosted top bar. */
+/* Masar frame: a full-width top bar with the logo at the reading-start edge, and under it
+   the icon rail as its own floating card. */
 .shell {
   --rail-w: 92px;
+  --rail-gap: 12px;
   min-height: 100dvh;
 
   @media (min-width: $mantine-breakpoint-sm) and (max-width: 61.99em) {
@@ -9,11 +11,15 @@
 
   @media (max-width: 47.99em) {
     --rail-w: 0px;
+    --rail-gap: 0px;
   }
 }
 
 .frame {
-  padding-inline-start: var(--rail-w);
+  /* The content starts after the rail card and its gaps; the top bar runs edge to edge. */
+  & > main {
+    padding-inline-start: calc(var(--rail-w) + var(--rail-gap));
+  }
 
   @media (max-width: 47.99em) {
     padding-bottom: calc(68px + env(safe-area-inset-bottom));
@@ -24,33 +30,34 @@
 .rail {
   position: fixed;
   z-index: 110;
-  inset-block: 0;
-  inset-inline-start: 0;
+  top: calc(var(--app-header-height) + var(--rail-gap));
+  bottom: var(--rail-gap);
+  inset-inline-start: var(--rail-gap);
   width: var(--rail-w);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  padding-block: 14px;
-  background: var(--app-topbar);
-  backdrop-filter: saturate(1.4) blur(14px);
+  padding-block: 16px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 22px;
   box-shadow:
-    1px 0 0 var(--app-border),
-    4px 0 18px -10px rgba(15, 42, 92, 0.16);
+    0 1px 2px rgba(15, 42, 92, 0.06),
+    0 12px 28px -14px rgba(15, 42, 92, 0.28);
   overflow-y: auto;
-
-  :global([dir='rtl']) & {
-    box-shadow:
-      -1px 0 0 var(--app-border),
-      -4px 0 18px -10px rgba(15, 42, 92, 0.16);
-  }
 
   /* Phones: a bottom bar with the same items, the profile last (where the thumb rests). */
   @media (max-width: 47.99em) {
-    inset-block: auto 0;
+    top: auto;
+    bottom: 0;
     inset-inline: 0;
     width: auto;
     height: calc(64px + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
+    background: var(--app-topbar);
+    backdrop-filter: saturate(1.4) blur(14px);
     flex-direction: row;
     justify-content: space-around;
     gap: 0;
@@ -203,15 +210,18 @@
 
 .bar {
   height: 100%;
-  max-width: 1600px;
-  margin-inline: auto;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding-inline: var(--mantine-spacing-md);
+  /* The logo starts at the edge, over the rail card. */
+  padding-inline: calc(var(--rail-gap) + 8px) var(--mantine-spacing-md);
+
+  @media (max-width: 47.99em) {
+    padding-inline: var(--mantine-spacing-md);
+  }
 
   @media (min-width: $mantine-breakpoint-lg) {
-    padding-inline: 28px;
+    padding-inline-end: 28px;
   }
 }
 
@@ -232,13 +242,13 @@
 }
 
 .brandName {
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1.2;
   color: var(--mantine-color-text);
 }
 
 .brandHint {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--app-text-muted);
 }
 

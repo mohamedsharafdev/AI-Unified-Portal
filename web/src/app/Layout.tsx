@@ -119,9 +119,9 @@ export function Layout() {
 
   const logo =
     branding?.logoVersion && slug ? (
-      <img src={logoUrl(slug, branding.logoVersion)} height={32} alt="" className={classes.tenantLogo} />
+      <img src={logoUrl(slug, branding.logoVersion)} height={phone ? 32 : 44} alt="" className={classes.tenantLogo} />
     ) : (
-      <img src="/brand-mark.png" width={32} height={32} alt="" className={classes.brandMark} />
+      <img src="/brand-mark.png" width={phone ? 32 : 44} height={phone ? 32 : 44} alt="" className={classes.brandMark} />
     );
 
   // The profile panel: what is not on the rail. Studio joins it on phones, where the bottom bar has no room.
