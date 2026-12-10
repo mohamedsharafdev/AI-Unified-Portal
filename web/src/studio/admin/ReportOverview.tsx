@@ -261,7 +261,7 @@ function WaitTable({ rows }: { rows: Overview['waiting'] }) {
   if (!rows.length) return <Empty text={t('studio.reports.nobodyWaiting')} />;
   const max = Math.max(1, ...rows.map((r) => r.medianHours));
   return (
-    <table className={classes.wait}>
+    <table className={classes.wait} aria-label={t('studio.reports.wait')}>
       <thead>
         <tr>
           <th>{t('studio.reports.approver')}</th>

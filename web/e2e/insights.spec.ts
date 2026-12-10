@@ -26,7 +26,8 @@ for (const lang of ['en', 'ar'] as const) {
       .getByRole('link')
       .first()
       .click();
-    const table = omar.getByRole('table');
+    // The overview above has its own table (who requests wait on); the report table comes last.
+    const table = omar.getByRole('table').last();
     const empty = omar.getByText(L ? 'No requests were submitted in this period.' : 'لم تُقدَّم طلبات خلال هذه الفترة.');
     await expect(table.or(empty)).toBeVisible();
     await omar.locator('.mantine-SegmentedControl-label', { hasText: L ? '12 months' : '12 شهراً' }).click();
