@@ -34,9 +34,28 @@ const schema = z.object({
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  /**
+   * s3: S3-compatible storage and ClamAV (every real deployment). local: files on this
+   * machine and a stand-in scanner, for the local Docker stack only (refused in production).
+   */
+  STORAGE_DRIVER: z.enum(['s3', 'local']).default('s3'),
+  LOCAL_STORAGE_DIR: z.string().default('.tmp/objects'),
   CLAMD_HOST: z.string().default('localhost'),
   CLAMD_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
   ATTACHMENT_LINK_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+  /** Which environment this deployment is (shown in the Studio and stamped on exported packages). */
+  APP_ENVIRONMENT: z.enum(['dev', 'test', 'prod']).default('dev'),
+  /**
+   * The portal's (multi-tenant) app registration used to read each tenant's directory with
+   * Microsoft Graph (application permissions User.Read.All, GroupMember.Read.All). Unset =
+   * directory sync off; people then come from sign-in only.
+   */
+  DIRECTORY_CLIENT_ID: z.string().optional(),
+  DIRECTORY_CLIENT_SECRET: z.string().optional(),
+  /** Minutes between scheduled directory syncs per tenant; 0 = only "Sync now" in the Studio. */
+  DIRECTORY_SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(60),
+  /** Teams notification bot endpoint (POST {recipient, title, text}); unset = Teams channel off (messages skipped, visibly). */
+  TEAMS_WEBHOOK_URL: z.string().url().optional(),
   NOTIFICATION_POLL_INTERVAL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
 });
 
@@ -50,6 +69,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
   if (parsed.data.NODE_ENV === 'production' && parsed.data.DATABASE_SSL_MODE !== 'verify-full') {
     throw new Error('Invalid configuration: DATABASE_SSL_MODE must be verify-full in production');
+  }
+  if (parsed.data.NODE_ENV === 'production' && parsed.data.STORAGE_DRIVER === 'local') {
+    throw new Error('Invalid configuration: STORAGE_DRIVER=local is for local testing only');
   }
   return parsed.data;
 }

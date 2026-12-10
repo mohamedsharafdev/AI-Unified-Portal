@@ -1,0 +1,4 @@
+.panel {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+}

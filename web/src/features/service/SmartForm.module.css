@@ -1,0 +1,95 @@
+/* Invoice auto-fill: filled fields carry a blue tint; less certain ones are gold, to be checked. */
+.filled :global(.mantine-Input-input) {
+  border-color: var(--mantine-color-brand-2);
+  background: color-mix(in srgb, var(--mantine-color-brand-6) 6%, var(--app-surface));
+  transition:
+    background var(--app-dur-3) var(--app-ease),
+    border-color var(--app-dur-3) var(--app-ease);
+  animation: filled-in 900ms var(--app-ease);
+}
+
+.filled[data-low] :global(.mantine-Input-input) {
+  border-color: var(--app-gold);
+  background: color-mix(in srgb, var(--app-gold) 14%, var(--app-surface));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-gold) 20%, transparent);
+}
+
+.filled :global(.mantine-InputWrapper-description) {
+  color: var(--mantine-color-brand-7);
+}
+
+.filled[data-low] :global(.mantine-InputWrapper-description) {
+  color: var(--app-gold-ink);
+  font-weight: 600;
+}
+
+@keyframes filled-in {
+  from {
+    background: color-mix(in srgb, var(--mantine-color-brand-6) 22%, var(--app-surface));
+  }
+}
+
+.note {
+  padding: 8px 12px;
+  border-radius: var(--mantine-radius-md);
+  background: color-mix(in srgb, var(--mantine-color-brand-6) 7%, var(--app-surface));
+  color: var(--mantine-color-brand-7);
+  animation: app-pop var(--app-dur-3) var(--app-ease);
+}
+
+.note[data-tone='low'] {
+  background: color-mix(in srgb, var(--app-gold) 14%, var(--app-surface));
+  color: var(--app-gold-ink);
+}
+
+.note[data-tone='none'] {
+  background: var(--app-canvas);
+  color: var(--app-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filled :global(.mantine-Input-input),
+  .note {
+    animation: none;
+  }
+}
+
+/* Scan to fill: values the AI read wear a small mark; unsure ones are gold until checked. */
+.scan {
+  position: relative;
+
+  & :global(.mantine-Input-input) {
+    background: color-mix(in srgb, var(--mantine-color-brand-0) 55%, var(--app-surface));
+    border-color: var(--mantine-color-brand-2);
+  }
+
+  &[data-low] :global(.mantine-Input-input) {
+    background: color-mix(in srgb, var(--app-gold) 12%, var(--app-surface));
+    border-color: var(--app-gold);
+  }
+}
+
+.scanBadge {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  background: var(--mantine-color-brand-0);
+  color: var(--mantine-color-brand-7);
+
+  &[data-low] {
+    background: color-mix(in srgb, var(--app-gold) 22%, var(--app-surface));
+    color: var(--mantine-color-yellow-9);
+  }
+}
+
+.scanNote {
+  color: var(--mantine-color-yellow-9);
+}

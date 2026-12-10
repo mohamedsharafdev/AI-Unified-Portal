@@ -114,6 +114,13 @@ describe('portal API', () => {
     });
   });
 
+  it('names users by id for lists and timelines, within the tenant only', async () => {
+    const other = await createTenant('portal-other');
+    const named = await asUser(t, t.alice, () => profile.usersByIds([t.bob, u.zainab!, other.alice, t.bob]));
+    expect(named.map((n) => n.id).sort()).toEqual([t.bob, u.zainab].sort());
+    await expect(asUser(t, t.alice, () => profile.usersByIds(['nope']))).rejects.toMatchObject({ response: { code: 'ids_invalid' } });
+  });
+
   describe('lists and counters', () => {
     it('counts drafts, open, completed, archived, To-Do and inbox per user', async () => {
       const draft = await asUser(t, t.carol, () => tasks.createRequest('p-svc', { formData: {}, submit: false }));

@@ -5,6 +5,7 @@ import { APP_CONFIG, type AppConfig } from '../shared/config/config';
 import { currentDbContext, currentTx } from '../shared/database/request-context';
 import { invalid } from '../shared/errors/domain-error';
 import type { DomainEvent } from '../shared/events/domain-event';
+import { compileCached } from '../shared/expression/expression';
 import { render } from './template';
 
 const recipientSpec = z.union([
@@ -30,6 +31,7 @@ export const NOTIFIABLE_EVENTS = [
   'task.created.v1',
   'task.state_changed.v1',
   'task.assigned.v1',
+  'approval.started.v1',
   'approval.step_opened.v1',
   'approval.reassigned.v1',
   'approval.escalated.v1',
@@ -43,6 +45,12 @@ interface TemplateRow {
   id: string;
   channel: 'email' | 'sms' | 'teams';
   recipients: string[];
+  condition: string | null;
+}
+
+/** What a template condition can test: the event's fields plus the request's state and priority. */
+export function conditionContext(payload: Record<string, unknown>, task: { state: string; priority: number; sys_class_name: string }): Record<string, unknown> {
+  return { ...payload, state: task.state, priority: task.priority, class: task.sys_class_name };
 }
 
 /**
@@ -100,12 +108,22 @@ export class NotificationService {
     if (cfg.rows[0] && !cfg.rows[0].notifications_enabled) return 0;
 
     const templates = await tx.query<TemplateRow>(
-      `SELECT id, channel, recipients FROM app.notification_template
+      `SELECT id, channel, recipients, condition FROM app.notification_template
         WHERE tenant_id = $1 AND event_type = $2 AND active AND (sys_class_name IS NULL OR sys_class_name = $3)`,
       [tenantId, event.type, task.sys_class_name],
     );
     let queued = 0;
     for (const tpl of templates.rows) {
+      // A condition that fails to evaluate (bad data) sends nothing rather than the wrong message.
+      if (tpl.condition) {
+        let pass: boolean;
+        try {
+          pass = compileCached(tpl.condition).test(conditionContext(p, task));
+        } catch {
+          pass = false;
+        }
+        if (!pass) continue;
+      }
       const recipients = await this.resolveRecipients(tx, tenantId, tpl.recipients, task, p);
       if (recipients.length === 0) continue;
       const bodies = await tx.query<{ locale: string; subject: string | null; body: string }>(
@@ -123,7 +141,7 @@ export class NotificationService {
         if (!body) continue;
         const address = tpl.channel === 'email' ? user.email : user.external_id;
         const vars = {
-          task: { ...task, link: `${this.config.PORTAL_BASE_URL}/tasks/${task.id}` },
+          task: { ...task, link: `${this.config.PORTAL_BASE_URL}/requests/${task.id}` },
           event: { type: event.type, ...p },
           recipient: { display_name: user.display_name },
         };

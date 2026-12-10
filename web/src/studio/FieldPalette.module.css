@@ -1,0 +1,58 @@
+.card {
+  overflow: hidden;
+}
+
+.head {
+  padding: 14px var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.group {
+  display: grid;
+  gap: 6px;
+  padding: 10px var(--mantine-spacing-sm) 6px;
+}
+
+.groupName {
+  padding-inline: 6px;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--app-text-muted);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-surface);
+  font-size: var(--mantine-font-size-sm);
+  transition:
+    border-color var(--app-dur-1) var(--app-ease),
+    transform var(--app-dur-1) var(--app-ease);
+
+  @mixin hover {
+    border-color: var(--mantine-color-brand-2);
+    transform: translateY(-1px);
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 2px;
+  }
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-7);
+}

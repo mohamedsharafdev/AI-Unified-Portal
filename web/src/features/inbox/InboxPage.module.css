@@ -1,0 +1,662 @@
+.panel {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+}
+
+/* List alone; with a request open (wide screens only) the pane takes the inline-end side,
+   so it sits on the right in English and on the left in Arabic. */
+.layout {
+  display: grid;
+  gap: var(--mantine-spacing-lg);
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: 75em) {
+    &[data-pane] {
+      grid-template-columns: minmax(0, 1.1fr) minmax(26rem, 1fr);
+      align-items: start;
+    }
+  }
+}
+
+.listColumn {
+  min-width: 0;
+}
+
+.search {
+  flex: 1 1 14rem;
+  max-width: 22rem;
+}
+
+/* Two work areas stacked: what waits for me, then my own requests. */
+.listColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-lg);
+}
+
+.areaHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px var(--mantine-spacing-lg);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.areaIcon {
+  color: var(--mantine-color-brand-6);
+  flex-shrink: 0;
+}
+
+.areaTitle {
+  margin: 0;
+  font-size: var(--mantine-font-size-lg);
+  font-weight: 600;
+  color: var(--app-navy);
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbar {
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  background: var(--app-canvas);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.footer {
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border-top: 1px solid var(--app-border);
+}
+
+/* The table: columns drop away as the preview pane narrows it. */
+.tableWrap {
+  container-type: inline-size;
+  overflow-x: auto;
+}
+
+.table {
+  --table-hover-color: var(--app-canvas);
+
+  & thead th {
+    background: var(--app-surface);
+    color: var(--app-text-muted);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  @container (max-width: 40rem) {
+    & [data-col='priority'] {
+      display: none;
+    }
+  }
+
+  @container (max-width: 34rem) {
+    & [data-col='requester'] {
+      display: none;
+    }
+  }
+
+  @container (max-width: 28rem) {
+    & [data-col='age'] {
+      display: none;
+    }
+  }
+
+  @container (max-width: 40rem) {
+    & [data-col='ask'],
+    & [data-col='state'] {
+      display: none;
+    }
+  }
+}
+
+.tr {
+  cursor: pointer;
+
+  & td:first-child {
+    border-inline-start: 3px solid transparent;
+  }
+
+  &[data-selected] {
+    background: var(--mantine-primary-color-light);
+
+    & td:first-child {
+      border-inline-start-color: var(--mantine-primary-color-filled);
+    }
+  }
+}
+
+.numberLink {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  color: var(--mantine-color-anchor);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
+.requestCell {
+  min-width: 13rem;
+  max-width: 26rem;
+}
+
+/* Ring, then number (with type and stage) over the subject. */
+.requestCellInner {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  min-width: 0;
+}
+
+.requestText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.numberLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+
+  & > * {
+    flex-shrink: 0;
+  }
+
+  & > :last-child {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+}
+
+/* "Act now" and the rest: a quiet band across the table. */
+.bandRow td {
+  padding-block: 6px;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  background: var(--app-canvas);
+  color: var(--app-text-muted);
+}
+
+.bandRow[data-band='urgent'] td {
+  background: color-mix(in srgb, var(--app-danger) 8%, var(--app-surface));
+  color: var(--app-danger);
+}
+
+/* The four figures; on a phone they scroll sideways. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
+  margin-bottom: var(--mantine-spacing-lg);
+
+  @media (max-width: 62em) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 36em) {
+    grid-template-columns: repeat(4, 82%);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding: 4px 6px 12px;
+    margin: -4px -6px var(--mantine-spacing-md);
+
+    & > * {
+      scroll-snap-align: start;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 4px;
+    border-radius: var(--mantine-radius-md);
+  }
+}
+
+/* The latest overdue decision, named in the Overdue figure. */
+.lateCallout {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: var(--mantine-radius-sm);
+  background: color-mix(in srgb, var(--app-danger) 8%, var(--app-surface));
+  color: var(--mantine-color-text);
+  text-decoration: none;
+  font-size: var(--mantine-font-size-sm);
+  min-width: 0;
+
+  &:hover {
+    background: color-mix(in srgb, var(--app-danger) 13%, var(--app-surface));
+  }
+}
+
+.lateDot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--app-danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-danger) 20%, transparent);
+}
+
+.lateText {
+  display: grid;
+  min-width: 0;
+
+  & > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.lateNumber {
+  font-family: var(--mantine-font-family-monospace);
+  font-weight: 600;
+  color: var(--mantine-color-anchor);
+}
+
+.ellipsis {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.ageCell {
+  white-space: nowrap;
+}
+
+.kindDot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--mantine-primary-color-filled);
+
+  &[data-kind='task'] {
+    background: var(--mantine-color-blue-6);
+  }
+}
+
+.priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--mantine-font-size-sm);
+  white-space: nowrap;
+}
+
+.priorityDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--mantine-color-sand-4);
+
+  [data-p='1'] > & {
+    background: var(--mantine-color-red-7);
+  }
+
+  [data-p='2'] > & {
+    background: var(--mantine-color-orange-6);
+  }
+
+  [data-p='3'] > & {
+    background: var(--mantine-color-yellow-5);
+  }
+
+  [data-p='4'] > & {
+    background: var(--mantine-color-green-6);
+  }
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item + .item {
+  border-top: 1px solid var(--app-border);
+}
+
+.row {
+  display: flex;
+  gap: var(--mantine-spacing-md);
+  align-items: flex-start;
+  width: 100%;
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
+  border-inline-start: 3px solid transparent;
+  color: inherit;
+  text-decoration: none;
+
+  @mixin hover {
+    background: var(--app-canvas);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: -2px;
+  }
+
+  &[aria-current] {
+    background: var(--mantine-primary-color-light);
+    border-inline-start-color: var(--mantine-primary-color-filled);
+  }
+}
+
+.kind {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  margin-top: 2px;
+
+  &[data-kind='approval'] {
+    background: var(--mantine-primary-color-light);
+    color: var(--mantine-primary-color-filled);
+  }
+
+  &[data-kind='task'] {
+    background: var(--mantine-color-blue-light);
+    color: var(--mantine-color-blue-filled);
+  }
+
+  &[data-kind='mine'] {
+    background: var(--mantine-color-sand-1);
+    color: var(--mantine-color-sand-7);
+  }
+}
+
+.main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.titleLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--mantine-spacing-sm);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.title {
+  flex: 1 1 9rem;
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.age {
+  flex-shrink: 0;
+  color: var(--app-text-muted);
+  white-space: nowrap;
+
+  &[data-long] {
+    color: var(--mantine-color-yellow-9);
+    font-weight: 600;
+  }
+}
+
+.metaLine,
+.askLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--mantine-spacing-sm);
+  align-items: center;
+}
+
+.number {
+  color: var(--mantine-color-text);
+}
+
+/* The preview stays in view while the list scrolls, with its own scroll for long requests. */
+.pane {
+  @media (min-width: 75em) {
+    position: sticky;
+    top: calc(var(--app-header-height) + var(--mantine-spacing-md));
+    max-height: calc(100dvh - var(--app-header-height) - 2 * var(--mantine-spacing-md));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  background: var(--app-canvas);
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  padding: var(--mantine-spacing-lg);
+}
+
+/* A file open in the preview: the pane takes most of the width so the file can be read. */
+@media (min-width: 75em) {
+  .layout[data-pane]:has([data-viewing]) {
+    grid-template-columns: minmax(18rem, 0.7fr) minmax(26rem, 1.3fr);
+  }
+}
+
+/* Summary tiles above the list. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
+  margin-bottom: var(--mantine-spacing-lg);
+
+  @media (max-width: 48em) {
+    grid-template-columns: repeat(3, minmax(9rem, 1fr));
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 4px;
+
+    & > * {
+      scroll-snap-align: start;
+    }
+  }
+}
+
+.tile {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.tileNumber {
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+
+  &[data-bad] {
+    color: var(--app-danger);
+  }
+}
+
+.stack {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--app-border);
+
+  & i {
+    display: block;
+    background: var(--mantine-color-brand-6);
+  }
+
+  & i[data-type='approval'] {
+    background: var(--app-gold);
+  }
+
+  & i[data-type='case_fulfilment'] {
+    background: var(--app-navy);
+  }
+}
+
+/* Type filter chips: one per kind of item, counts beside. */
+.typeChip {
+  height: 32px;
+  border-radius: 16px;
+  border: 1px solid var(--app-border-strong);
+  padding-inline: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--app-text-muted);
+  background: var(--app-surface);
+
+  &:hover {
+    color: var(--mantine-color-text);
+  }
+
+  &[data-on] {
+    background: var(--app-navy);
+    border-color: var(--app-navy);
+    color: #fff;
+  }
+}
+
+.typeCount {
+  font-size: 12.5px;
+  font-weight: 600;
+  border-radius: 9px;
+  padding: 0 6px;
+  background: rgba(15, 42, 92, 0.07);
+
+  [data-on] & {
+    background: rgba(255, 255, 255, 0.18);
+  }
+}
+
+.typeDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mantine-color-brand-6);
+
+  &[data-type='approval'] {
+    background: var(--app-gold);
+  }
+
+  &[data-type='case_fulfilment'] {
+    background: var(--app-navy);
+  }
+
+  [data-on] & {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5);
+  }
+}
+
+.typeBadge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  border-radius: 10px;
+  padding-inline: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-inline-end: 8px;
+  white-space: nowrap;
+  vertical-align: middle;
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-7);
+
+  &[data-type='approval'] {
+    background: var(--mantine-color-gold-0);
+    color: var(--mantine-color-gold-8);
+  }
+
+  &[data-type='case_fulfilment'] {
+    background: var(--app-navy);
+    color: #fff;
+  }
+}
+
+/* Bulk bar. */
+.bulk {
+  padding: 8px var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.tr[data-checked] {
+  background: var(--app-row-selected);
+}
+
+/* A row just decided (the row itself comes from quick.module.css). */
+.doneRow td {
+  padding: 0 !important;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+}
+
+.item > .row {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  overflow: hidden;
+  outline-offset: -2px;
+}
+
+.rowQuick {
+  flex-shrink: 0;
+  padding-inline-end: var(--mantine-spacing-md);
+}
+
+@media (max-width: 48em) {
+  .bulk {
+    display: none;
+  }
+}
+
+.keys kbd {
+  font: inherit;
+  font-size: 12px;
+  border: 1px solid var(--app-border-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-inline-end: 2px;
+}
+
+.tiles:focus-visible {
+  outline: 2px solid var(--mantine-color-brand-6);
+  outline-offset: 4px;
+  border-radius: var(--mantine-radius-md);
+}
+
+/* Today's date beside the greeting. */
+.today {
+  color: var(--app-text-muted);
+  font-size: var(--mantine-font-size-sm);
+  white-space: nowrap;
+}

@@ -1,0 +1,53 @@
+{
+  "format": "unified-portal/studio-package",
+  "formatVersion": 1,
+  "app": "cw",
+  "source": { "environment": "git" },
+  "forms": [
+    {
+      "code": "annual-leave-form",
+      "name": "Annual leave",
+      "schema": {
+        "fields": [
+          { "key": "firstDay", "type": "date", "label": { "en": "First day of leave", "ar": "أول يوم في الإجازة" }, "required": true },
+          { "key": "lastDay", "type": "date", "label": { "en": "Last day of leave", "ar": "آخر يوم في الإجازة" }, "required": true },
+          {
+            "key": "standIn", "type": "user", "label": { "en": "Who approves for you while you are away", "ar": "من يوافق نيابة عنك أثناء غيابك" },
+            "help": { "en": "Leave empty and your manager will.", "ar": "اتركه فارغاً ليتولى ذلك مديرك." }
+          },
+          { "key": "notes", "type": "textarea", "label": { "en": "Notes", "ar": "ملاحظات" }, "maxLength": 1000 }
+        ]
+      }
+    }
+  ],
+  "workflows": [
+    {
+      "code": "annual-leave-flow",
+      "name": "Annual leave approval",
+      "spec": {
+        "stages": [
+          { "key": "manager", "name": "Line manager", "nameAr": "المدير المباشر", "approvers": [{ "type": "manager_of_requester" }], "slaMinutes": 960 }
+        ]
+      }
+    }
+  ],
+  "services": [
+    {
+      "code": "annual-leave",
+      "sysClassName": "workflow_case",
+      "name": "Annual leave",
+      "nameAr": "إجازة سنوية",
+      "description": "Book annual leave. Once approved, your approvals pass to your stand-in for those days.",
+      "descriptionAr": "احجز إجازتك السنوية. بعد الموافقة تنتقل موافقاتك إلى البديل خلال أيام الإجازة.",
+      "category": "HR",
+      "categoryAr": "الموارد البشرية",
+      "keywords": { "en": ["leave", "vacation", "holiday", "time off"], "ar": ["إجازة", "عطلة", "غياب"] },
+      "form": "annual-leave-form",
+      "workflow": "annual-leave-flow",
+      "defaultPriority": 4,
+      "typeSettings": { "absence": { "fromField": "firstDay", "toField": "lastDay", "delegateField": "standIn" } },
+      "audience": [{ "kind": "everyone" }],
+      "active": true
+    }
+  ]
+}

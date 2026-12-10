@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import type { PoolClient } from 'pg';
 import { currentDbContext, currentTx } from '../shared/database/request-context';
 import { emitEvent, isPgError } from '../shared/database/sql';
 import { conflict, invalid, notFound } from '../shared/errors/domain-error';
@@ -43,6 +44,53 @@ export class DelegationService {
       throw e;
     }
   }
+
+  /**
+   * Worker side: delegates a requester's approvals for an approved absence (its first
+   * and last day, inclusive, in the tenant's time zone). The delegate defaults to the
+   * requester's manager. Returns the delegation id, or null when nothing was created:
+   * no delegate, the same person, already created for this request, or the requester
+   * already has a delegation over those days (theirs is kept).
+   */
+  async createForAbsence(
+    tx: PoolClient,
+    tenantId: string,
+    input: { taskId: string; requesterId: string; delegateId: string | null; from: string; to: string; reason: string },
+  ): Promise<string | null> {
+    const done = await tx.query(`SELECT id FROM app.delegation WHERE tenant_id = $1 AND source_task_id = $2`, [tenantId, input.taskId]);
+    if (done.rows[0]) return null;
+    let delegateId = input.delegateId;
+    if (!delegateId) {
+      const m = await tx.query<{ manager_id: string | null }>(`SELECT manager_id FROM app.app_user WHERE tenant_id = $1 AND id = $2`, [tenantId, input.requesterId]);
+      delegateId = m.rows[0]?.manager_id ?? null;
+    }
+    if (!delegateId || delegateId === input.requesterId) return null;
+    await tx.query('SAVEPOINT absence_delegation');
+    try {
+      const { rows } = await tx.query<{ id: string; valid_from: Date; valid_to: Date }>(
+        `INSERT INTO app.delegation (tenant_id, delegator_id, delegate_id, valid, reason, source_task_id)
+         SELECT $1, $2, $3, tstzrange(greatest(now(), ($4::date)::timestamp AT TIME ZONE z), (($5::date + 1)::timestamp AT TIME ZONE z), '[)'), $6, $7
+           FROM (SELECT app.tenant_timezone($1) AS z) tz
+          WHERE (($5::date + 1)::timestamp AT TIME ZONE z) > now()
+         RETURNING id`,
+        [tenantId, input.requesterId, delegateId, input.from, input.to, input.reason.slice(0, 500), input.taskId],
+      );
+      await tx.query('RELEASE SAVEPOINT absence_delegation');
+      const id = rows[0]?.id;
+      if (!id) return null;
+      await emitEvent(tx, 'delegation.changed.v1', 'delegation', id, tenantId, { delegation_id: id, action: 'created', source_task_id: input.taskId });
+      return id;
+    } catch (e) {
+      await tx.query('ROLLBACK TO SAVEPOINT absence_delegation');
+      if (isPgError(e, '23P01', 'delegation_no_overlap') || isPgError(e, '23514', 'delegation_max_length_ck') || isPgError(e, '23514', 'delegation_range_ck')) {
+        this.log.warn(`absence ${input.taskId}: no delegation created (${(e as { constraint?: string }).constraint})`);
+        return null;
+      }
+      throw e;
+    }
+  }
+
+  private readonly log = new Logger(DelegationService.name);
 
   async revoke(id: string): Promise<void> {
     const tx = currentTx();

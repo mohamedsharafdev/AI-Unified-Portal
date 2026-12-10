@@ -1,0 +1,284 @@
+.panel {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+}
+
+.answers {
+  margin: 0;
+  display: grid;
+  gap: var(--mantine-spacing-md);
+}
+
+.answer {
+  display: grid;
+  gap: 2px;
+
+  & dt {
+    font-size: var(--mantine-font-size-sm);
+    color: var(--app-text-muted);
+    font-weight: 500;
+  }
+
+  & dd {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    grid-template-columns: minmax(10rem, 1fr) 2fr;
+    gap: var(--mantine-spacing-md);
+  }
+}
+
+/* Something waits for this user (returned request). */
+.attention {
+  background: var(--app-surface);
+  border-color: var(--mantine-color-yellow-4);
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+.attentionIcon {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--mantine-color-yellow-8);
+}
+
+.decision {
+  background: var(--app-surface);
+  border-color: var(--mantine-color-brand-2);
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+.fitButton {
+  align-self: stretch;
+
+  @media (min-width: $mantine-breakpoint-xs) {
+    align-self: flex-start;
+  }
+}
+
+.send {
+  [dir='rtl'] & {
+    transform: scaleX(-1);
+  }
+}
+
+.plainList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fulfilmentRow {
+  padding-bottom: var(--mantine-spacing-sm);
+  border-bottom: 1px solid var(--app-border);
+
+  &:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+}
+
+.comment {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--app-canvas);
+  border-inline-start: 3px solid var(--mantine-color-brand-2);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  border-radius: var(--mantine-radius-xs);
+}
+
+/* The full page: the request on the left, who asked and what happened on the right (below on narrow screens). */
+.layout {
+  display: grid;
+  gap: var(--mantine-spacing-lg);
+  align-items: start;
+
+  @media (min-width: $mantine-breakpoint-lg) {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+}
+
+.main,
+.aside {
+  min-width: 0;
+}
+
+.aside {
+  @media (min-width: $mantine-breakpoint-lg) {
+    position: sticky;
+    top: calc(var(--app-header-height, 64px) + var(--mantine-spacing-md));
+  }
+}
+
+/* One card, banded: details, files, decision, path. */
+.sheet {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  box-shadow: var(--mantine-shadow-sm);
+  overflow: hidden;
+}
+
+.section {
+  padding: var(--mantine-spacing-lg);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    padding: var(--mantine-spacing-xl);
+  }
+
+  & + & {
+    border-top: 1px solid var(--app-border);
+  }
+
+  & > h2:first-child {
+    margin-bottom: var(--mantine-spacing-md);
+  }
+}
+
+.sectionHead {
+  margin-bottom: var(--mantine-spacing-lg);
+}
+
+/* Short answers three to a row, long text across the whole row. */
+.answerGrid {
+  margin: 0;
+  display: grid;
+  gap: var(--mantine-spacing-lg) var(--mantine-spacing-xl);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+
+  & .answer {
+    gap: 4px;
+    grid-template-columns: none;
+  }
+
+  & dd {
+    font-weight: 600;
+  }
+
+  & [data-wide] {
+    grid-column: 1 / -1;
+
+    & dd {
+      font-weight: 400;
+    }
+  }
+}
+
+/* Files: a short list of rows; the open one is outlined. */
+.fileRows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--mantine-spacing-xs);
+  max-width: 30rem;
+}
+
+.fileRow {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  width: 100%;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-surface);
+  text-align: start;
+  transition: border-color var(--app-dur-1, 120ms) ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--mantine-color-brand-2);
+  }
+
+  &[data-active] {
+    border-color: var(--mantine-color-brand-6);
+    box-shadow: 0 0 0 1px var(--mantine-color-brand-6);
+  }
+
+  &:disabled {
+    opacity: 0.7;
+    cursor: default;
+  }
+}
+
+.fileIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--app-canvas);
+  color: var(--mantine-color-brand-6);
+}
+
+.fileText {
+  display: grid;
+  min-width: 0;
+}
+
+/* The open file in the side panel's place: it shares the row with the request (about half
+   each) and stays in view while the request scrolls. */
+.quick {
+  position: sticky;
+  top: calc(var(--app-header-height, 64px) + var(--mantine-spacing-md));
+  height: calc(100dvh - var(--app-header-height, 64px) - 2 * var(--mantine-spacing-md));
+  display: flex;
+  flex-direction: column;
+
+  /* Below the large screen: over the page, under the header, the request a click away. */
+  &[data-overlay] {
+    position: fixed;
+    inset: calc(var(--app-header-height, 64px) + var(--mantine-spacing-xs)) var(--mantine-spacing-xs) var(--mantine-spacing-xs);
+    height: auto;
+    z-index: 300;
+    box-shadow: var(--mantine-shadow-xl);
+    border-radius: var(--mantine-radius-md);
+  }
+}
+
+.closeHint {
+  position: absolute;
+  bottom: var(--mantine-spacing-sm);
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--mantine-spacing-md));
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border);
+  background: color-mix(in srgb, var(--app-surface) 92%, transparent);
+  color: var(--app-text-muted);
+  pointer-events: none;
+}
+
+.layout[data-viewing] {
+  @media (min-width: $mantine-breakpoint-lg) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+}
+
+@media print {
+  .noPrint {
+    display: none;
+  }
+
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The preview's head: ring, number with the time left, subject, who and when. */
+.paneHead {
+  padding-bottom: var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.paneDeadline {
+  color: var(--mantine-color-yellow-9);
+
+  &[data-late] {
+    color: var(--app-danger);
+  }
+}

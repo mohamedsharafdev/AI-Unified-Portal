@@ -69,8 +69,8 @@ jobs:
       TEST_ADMIN_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
       TEST_REDIS_URL: redis://localhost:6379/15
       TEST_S3_ENDPOINT: http://localhost:9000
-      TEST_S3_ACCESS_KEY: ci-minio
-      TEST_S3_SECRET_KEY: ci-minio-secret
+      TEST_S3_ACCESS_KEY: ci-s3
+      TEST_S3_SECRET_KEY: ci-s3-secret
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -83,12 +83,12 @@ jobs:
           docker exec ${{ job.services.postgres.id }} psql -U postgres -c "ALTER SYSTEM SET max_connections = 300"
           docker restart ${{ job.services.postgres.id }}
           for i in $(seq 1 30); do pg_isready -h localhost -U postgres && break; sleep 1; done
-      # Service containers cannot pass a command, and MinIO needs 'server /data'.
-      - name: Start MinIO (S3 API for attachment tests)
+      # S3 API for attachment tests. MinIO no longer publishes images on Docker Hub, so CI uses
+      # moto's S3 server (the same one used for local testing).
+      - name: Start moto (S3 API for attachment tests)
         run: |
-          docker run -d --name minio -p 9000:9000 -e MINIO_ROOT_USER=ci-minio -e MINIO_ROOT_PASSWORD=ci-minio-secret \
-            minio/minio:RELEASE.2025-04-22T22-12-26Z server /data
-          for i in $(seq 1 30); do curl -sf http://localhost:9000/minio/health/live && break; sleep 1; done
+          docker run -d --name s3 -p 9000:5000 motoserver/moto:5.2.7
+          for i in $(seq 1 30); do curl -sf http://localhost:9000/moto-api/ >/dev/null && break; sleep 1; done
       - name: Migrations are reversible (up, down, up)
         env:
           ADMIN_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
@@ -103,3 +103,87 @@ jobs:
           DATABASE_URL=postgres://app_migrator:ci-migrator@localhost:5432/portal_ci node scripts/check-reversible.mjs
       - name: Tests (DB gate, HTTP, events, engines)
         run: npm test
+
+  web:
+    name: Portal web app (lint, types, tests, build, size budget)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx prettier --check src e2e
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: First-load JavaScript under 300 KB gzip
+        run: npm run budget
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    name: Browser gate (request from portal to closure, en/ar, desktop/phone)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs: [web]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
+      # The end-to-end scenario reads the emails the portal sends from Mailpit.
+      mailpit:
+        image: axllent/mailpit:v1.34
+        ports: ['1025:1025', '8025:8025']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Start the stack (test IdP, demo tenant, API, worker, production web build)
+        env:
+          ADMIN_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+          REDIS_URL: redis://localhost:6379/3
+          APP_DB_NAME: portal_e2e
+          WEB_MODE: preview
+        run: scripts/dev/portal-stack.sh
+      - name: Gate tests
+        run: npx playwright test
+        working-directory: web
+        env:
+          MAILPIT_URL: http://127.0.0.1:8025
+      - name: Keep the report and server logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          retention-days: 7
+          path: |
+            web/playwright-report
+            web/test-results
+            .tmp/stack/*.log

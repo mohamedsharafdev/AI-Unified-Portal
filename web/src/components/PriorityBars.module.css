@@ -1,0 +1,41 @@
+.bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+  flex-shrink: 0;
+
+  & b {
+    width: 4px;
+    border-radius: 1px;
+    background: var(--app-border-strong);
+  }
+
+  & b:nth-child(1) {
+    height: 7px;
+  }
+
+  & b:nth-child(2) {
+    height: 12px;
+  }
+
+  & b:nth-child(3) {
+    height: 18px;
+  }
+
+  &[data-level='1'] b:nth-child(1) {
+    background: var(--mantine-color-brand-6);
+  }
+
+  &[data-level='2'] b:nth-child(-n + 2) {
+    background: var(--app-gold);
+  }
+
+  &[data-level='3'] b {
+    background: var(--app-danger);
+  }
+
+  @media (max-width: 36em) {
+    display: none;
+  }
+}

@@ -1,0 +1,52 @@
+.backRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding-inline: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--app-border-strong);
+  background: var(--app-surface);
+  color: var(--mantine-color-text);
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(15, 42, 92, 0.06);
+  transition:
+    background-color var(--app-dur-1) var(--app-ease),
+    transform var(--app-dur-1) var(--app-ease);
+
+  &:hover {
+    background: var(--app-row-hover);
+  }
+
+  &:active {
+    transform: translateX(-2px);
+  }
+
+  :global([dir='rtl']) &:active {
+    transform: translateX(2px);
+  }
+}
+
+.backText {
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eyebrow {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--app-text-muted);
+  font-weight: 500;
+  min-width: 0;
+}

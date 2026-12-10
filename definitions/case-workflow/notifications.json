@@ -1,0 +1,91 @@
+{
+  "$comment": "Default Case Workflow notifications (loaded into new tenants; edited afterwards in the Studio under Notifications). Variables: {{task.number}}, {{task.short_description}}, {{task.link}}, {{recipient.display_name}} and the event's fields as {{event.<field>}}.",
+  "templates": [
+    {
+      "code": "cw.received",
+      "name": "Request received",
+      "nameAr": "تم استلام الطلب",
+      "description": "Tells the requester their request was submitted and is with the first approver.",
+      "eventType": "approval.started.v1",
+      "sysClassName": "workflow_case",
+      "channel": "email",
+      "recipients": ["requester"],
+      "bodies": [
+        { "locale": "en", "subject": "We received your request {{task.number}}", "body": "<p>Dear {{recipient.display_name}},</p><p>We received your request <strong>{{task.number}}</strong>: {{task.short_description}}. It is now with the approvers; we will tell you when it is decided.</p><p><a href=\"{{task.link}}\">Open the request</a></p>" },
+        { "locale": "ar", "subject": "تم استلام طلبك {{task.number}}", "body": "<div dir=\"rtl\"><p>عزيزي/عزيزتي {{recipient.display_name}}،</p><p>تم استلام طلبك <strong>{{task.number}}</strong>: {{task.short_description}}. الطلب الآن لدى المعتمدين، وسنبلغك عند البت فيه.</p><p><a href=\"{{task.link}}\">فتح الطلب</a></p></div>" }
+      ]
+    },
+    {
+      "code": "cw.approval-needed",
+      "name": "Approval needed",
+      "nameAr": "مطلوب اعتماد",
+      "description": "Tells approvers a request is waiting for their decision.",
+      "eventType": "approval.step_opened.v1",
+      "sysClassName": "workflow_case",
+      "channel": "email",
+      "recipients": ["approvers"],
+      "bodies": [
+        { "locale": "en", "subject": "Approval needed: {{task.number}}", "body": "<p>Dear {{recipient.display_name}},</p><p>Request <strong>{{task.number}}</strong> ({{task.short_description}}) is waiting for your decision as <em>{{event.stage_name}}</em>.</p><p><a href=\"{{task.link}}\">Review the request</a></p>" },
+        { "locale": "ar", "subject": "مطلوب اعتمادك: {{task.number}}", "body": "<div dir=\"rtl\"><p>عزيزي/عزيزتي {{recipient.display_name}}،</p><p>الطلب <strong>{{task.number}}</strong> ({{task.short_description}}) بانتظار قرارك بصفتك <em>{{event.stage_name_ar}}</em>.</p><p><a href=\"{{task.link}}\">مراجعة الطلب</a></p></div>" }
+      ]
+    },
+    {
+      "code": "cw.approval-needed-teams",
+      "name": "Approval needed (Teams)",
+      "nameAr": "مطلوب اعتماد (Teams)",
+      "description": "The same reminder in Microsoft Teams.",
+      "eventType": "approval.step_opened.v1",
+      "sysClassName": "workflow_case",
+      "channel": "teams",
+      "recipients": ["approvers"],
+      "bodies": [
+        { "locale": "en", "body": "{{task.number}} ({{task.short_description}}) is waiting for your decision as {{event.stage_name}}: {{task.link}}" },
+        { "locale": "ar", "body": "الطلب {{task.number}} ({{task.short_description}}) بانتظار قرارك بصفتك {{event.stage_name_ar}}: {{task.link}}" }
+      ]
+    },
+    {
+      "code": "cw.approved",
+      "name": "Request approved",
+      "nameAr": "تم اعتماد الطلب",
+      "description": "Tells the requester every approver agreed.",
+      "eventType": "approval.completed.v1",
+      "sysClassName": "workflow_case",
+      "channel": "email",
+      "condition": "outcome == 'approved'",
+      "recipients": ["requester"],
+      "bodies": [
+        { "locale": "en", "subject": "Your request {{task.number}} was approved", "body": "<p>Dear {{recipient.display_name}},</p><p>Your request <strong>{{task.number}}</strong> ({{task.short_description}}) was approved.</p><p><a href=\"{{task.link}}\">Open the request</a></p>" },
+        { "locale": "ar", "subject": "تم اعتماد طلبك {{task.number}}", "body": "<div dir=\"rtl\"><p>عزيزي/عزيزتي {{recipient.display_name}}،</p><p>تم اعتماد طلبك <strong>{{task.number}}</strong> ({{task.short_description}}).</p><p><a href=\"{{task.link}}\">فتح الطلب</a></p></div>" }
+      ]
+    },
+    {
+      "code": "cw.rejected",
+      "name": "Request rejected",
+      "nameAr": "تم رفض الطلب",
+      "description": "Tells the requester an approver rejected the request.",
+      "eventType": "approval.completed.v1",
+      "sysClassName": "workflow_case",
+      "channel": "email",
+      "condition": "outcome == 'rejected'",
+      "recipients": ["requester"],
+      "bodies": [
+        { "locale": "en", "subject": "Your request {{task.number}} was rejected", "body": "<p>Dear {{recipient.display_name}},</p><p>Your request <strong>{{task.number}}</strong> ({{task.short_description}}) was rejected. The request page shows the approver's comment.</p><p><a href=\"{{task.link}}\">Open the request</a></p>" },
+        { "locale": "ar", "subject": "تم رفض طلبك {{task.number}}", "body": "<div dir=\"rtl\"><p>عزيزي/عزيزتي {{recipient.display_name}}،</p><p>تم رفض طلبك <strong>{{task.number}}</strong> ({{task.short_description}}). تجد تعليق المعتمد في صفحة الطلب.</p><p><a href=\"{{task.link}}\">فتح الطلب</a></p></div>" }
+      ]
+    },
+    {
+      "code": "cw.returned",
+      "name": "Request returned for changes",
+      "nameAr": "تمت إعادة الطلب للتعديل",
+      "description": "Tells the requester an approver sent the request back for changes.",
+      "eventType": "approval.returned.v1",
+      "sysClassName": "workflow_case",
+      "channel": "email",
+      "recipients": ["requester"],
+      "bodies": [
+        { "locale": "en", "subject": "Your request {{task.number}} needs changes", "body": "<p>Dear {{recipient.display_name}},</p><p>{{event.stage_name}} sent your request <strong>{{task.number}}</strong> back for changes. Update it and send it again.</p><p><a href=\"{{task.link}}\">Open the request</a></p>" },
+        { "locale": "ar", "subject": "طلبك {{task.number}} يحتاج إلى تعديل", "body": "<div dir=\"rtl\"><p>عزيزي/عزيزتي {{recipient.display_name}}،</p><p>أعاد {{event.stage_name_ar}} طلبك <strong>{{task.number}}</strong> للتعديل. عدّل الطلب ثم أرسله مجددًا.</p><p><a href=\"{{task.link}}\">فتح الطلب</a></p></div>" }
+      ]
+    }
+  ]
+}

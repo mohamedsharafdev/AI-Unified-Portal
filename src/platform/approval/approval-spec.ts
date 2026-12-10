@@ -8,15 +8,40 @@ export const approverRuleSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('group'), groupId: uuid }),
   z.object({ type: z.literal('role'), role: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/) }),
   z.object({ type: z.literal('manager_of_requester') }),
+  /** Head of the requester's department (from the directory, or set by hand in the Studio); the unit above when the requester heads it. */
+  z.object({ type: z.literal('department_head') }),
   /** A user picked in the form (e.g. "line manager" field). */
   z.object({ type: z.literal('field_user'), field: z.string().regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/) }),
 ]);
 export type ApproverRule = z.infer<typeof approverRuleSchema>;
 
+/**
+ * A routing rule: when its condition holds for the request, these approvers take the
+ * stage instead of the stage's own (which then act as "Otherwise"). Rules are tried in
+ * order and the first match wins. `when` is the expression the engine runs; `match` is
+ * the plain "field / operator / values" the Studio built it from, kept so it can be edited.
+ */
+export const routeSchema = z.object({
+  when: z.string().min(1).max(2000),
+  match: z
+    .object({
+      field: z.string().regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/),
+      op: z.enum(['in', 'not_in', 'eq', 'gt', 'gte', 'lt', 'lte', 'contains']),
+      values: z.array(z.union([z.string().max(300), z.number()])).min(1).max(100),
+    })
+    .optional(),
+  approvers: z.array(approverRuleSchema).min(1),
+});
+export type RouteSpec = z.infer<typeof routeSchema>;
+
 export const stageSchema = z.object({
   key: z.string().regex(/^[a-z][a-z0-9_]{0,62}$/),
   name: z.string().min(1).max(200),
+  /** Arabic name, shown to Arabic users (English name otherwise). */
+  nameAr: z.string().min(1).max(200).optional(),
   approvers: z.array(approverRuleSchema).min(1),
+  /** Routing rules tried before `approvers` (see routeSchema); `approvers` is the "Otherwise". */
+  routes: z.array(routeSchema).max(30).optional(),
   /** any: first approval closes the stage; all: every approver must approve. */
   rule: z.enum(['any', 'all']).default('any'),
   /** Safe expression over the request context; the stage is skipped when false. */
@@ -49,6 +74,13 @@ export const approvalSpecSchema = z
           ctx.addIssue({ code: 'custom', path: ['stages', i, 'condition'], message: (e as ExpressionError).message });
         }
       }
+      (s.routes ?? []).forEach((r, j) => {
+        try {
+          compileCached(r.when);
+        } catch (e) {
+          ctx.addIssue({ code: 'custom', path: ['stages', i, 'routes', j, 'when'], message: (e as ExpressionError).message });
+        }
+      });
     });
     if (spec.stages.every((s) => s.condition)) {
       ctx.addIssue({
@@ -81,7 +113,12 @@ export function validateSpec(raw: unknown, formFieldKeys?: ReadonlySet<string>):
           }
         }
       }
-      for (const [j, a] of [...s.approvers, ...(s.escalation?.approvers ?? [])].entries()) {
+      (s.routes ?? []).forEach((r, j) => {
+        for (const f of compileCached(r.when).fields) {
+          if (!formFieldKeys.has(f) && !CONTEXT_BUILTINS.has(f)) issues.push({ path: `stages.${i}.routes.${j}.when`, message: `field '${f}' is not on the form` });
+        }
+      });
+      for (const [j, a] of [...s.approvers, ...(s.routes ?? []).flatMap((r) => r.approvers), ...(s.escalation?.approvers ?? [])].entries()) {
         if (a.type === 'field_user' && !formFieldKeys.has(a.field)) {
           issues.push({ path: `stages.${i}.approvers.${j}`, message: `field '${a.field}' is not on the form` });
         }
@@ -89,6 +126,22 @@ export function validateSpec(raw: unknown, formFieldKeys?: ReadonlySet<string>):
     });
   }
   return issues.length ? { issues } : { spec: parsed.data, issues };
+}
+
+/**
+ * Which approvers take a stage for this request: the first routing rule whose condition
+ * holds (route = its index), or the stage's own approvers (route = null, "Otherwise").
+ * A rule whose condition cannot be evaluated (e.g. a missing number) does not match.
+ */
+export function routeFor(stage: StageSpec, context: Record<string, unknown>): { route: number | null; approvers: ApproverRule[] } {
+  for (const [i, r] of (stage.routes ?? []).entries()) {
+    try {
+      if (compileCached(r.when).test(context)) return { route: i, approvers: r.approvers };
+    } catch {
+      // not a match
+    }
+  }
+  return { route: null, approvers: stage.approvers };
 }
 
 /** Names always available to conditions besides form fields. */
@@ -99,6 +152,7 @@ export interface SnapshotStage {
   index: number;
   key: string;
   name: string;
+  nameAr?: string;
   rule: 'any' | 'all';
   approvers: string[];
   escalationApprovers: string[];

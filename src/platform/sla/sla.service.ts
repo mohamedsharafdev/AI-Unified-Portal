@@ -61,6 +61,68 @@ export class SlaService {
     return id;
   }
 
+  /** The tenant's default calendar (working week, time zone, holidays), or null when none is set up. */
+  async defaultCalendar(): Promise<{ id: string; timezone: string; workingHours: WorkingHours; holidays: { day: string; name: string }[] } | null> {
+    const tx = currentTx();
+    const { tenantId } = currentDbContext();
+    const { rows } = await tx.query<{ id: string; timezone: string; working_hours: WorkingHours }>(
+      `SELECT id, timezone, working_hours FROM app.business_calendar WHERE tenant_id = $1 AND is_default`,
+      [tenantId],
+    );
+    const c = rows[0];
+    if (!c) return null;
+    const h = await tx.query<{ day: string; name: string }>(
+      `SELECT to_char(day, 'YYYY-MM-DD') AS day, name FROM app.calendar_holiday WHERE tenant_id = $1 AND calendar_id = $2 ORDER BY day`,
+      [tenantId, c.id],
+    );
+    return { id: c.id, timezone: c.timezone, workingHours: c.working_hours, holidays: h.rows };
+  }
+
+  /**
+   * Sets the default calendar's time zone and working week (creating the calendar when
+   * the tenant has none). Running timers keep their due times; new timers use the new week.
+   */
+  async setDefaultCalendar(input: { timezone: string; workingHours: WorkingHours }): Promise<void> {
+    const tx = currentTx();
+    const { tenantId } = currentDbContext();
+    const wh = workingHoursSchema.safeParse(input.workingHours);
+    if (!wh.success) throw invalid('calendar_invalid', 'Working hours are not valid', wh.error.issues);
+    try {
+      new BusinessCalendar(input.timezone, wh.data, new Set());
+    } catch {
+      throw invalid('calendar_timezone', 'Unknown time zone');
+    }
+    const r = await tx.query(`UPDATE app.business_calendar SET timezone = $2, working_hours = $3 WHERE tenant_id = $1 AND is_default`, [
+      tenantId,
+      input.timezone,
+      JSON.stringify(wh.data),
+    ]);
+    if (!r.rowCount) await this.createCalendar({ code: 'default', name: 'Working week', timezone: input.timezone, workingHours: wh.data, isDefault: true });
+  }
+
+  /** Adds (or renames) a holiday on the default calendar. */
+  async setHoliday(day: string, name: string): Promise<void> {
+    const tx = currentTx();
+    const { tenantId } = currentDbContext();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) throw invalid('holiday_day', 'Holiday date is not valid');
+    const label = name.trim();
+    if (!label || label.length > 200) throw invalid('holiday_name', 'Give the holiday a name (up to 200 characters)');
+    const id = await this.defaultCalendarId(tx, tenantId);
+    if (!id) throw invalid('calendar_missing', 'Set up the working week first');
+    await tx.query(
+      `INSERT INTO app.calendar_holiday (tenant_id, calendar_id, day, name) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (tenant_id, calendar_id, day) DO UPDATE SET name = EXCLUDED.name`,
+      [tenantId, id, day, label],
+    );
+  }
+
+  async removeHoliday(day: string): Promise<void> {
+    const tx = currentTx();
+    const { tenantId } = currentDbContext();
+    const id = await this.defaultCalendarId(tx, tenantId);
+    if (id) await tx.query(`DELETE FROM app.calendar_holiday WHERE tenant_id = $1 AND calendar_id = $2 AND day = $3`, [tenantId, id, day]);
+  }
+
   async createDefinition(input: { code: string; name: string; targetMinutes: number; warningPercent?: number; calendarId: string; pauseStates?: string[] }): Promise<string> {
     const tx = currentTx();
     const { tenantId } = currentDbContext();

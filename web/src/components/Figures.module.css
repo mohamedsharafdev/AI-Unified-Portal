@@ -1,0 +1,154 @@
+.tile {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    box-shadow var(--app-dur-1) var(--app-ease),
+    transform var(--app-dur-1) var(--app-ease);
+
+  &[data-link] {
+    @mixin hover {
+      transform: translateY(-1px);
+      box-shadow: var(--mantine-shadow-md);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 2px;
+  }
+}
+
+.label {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--app-text-muted);
+}
+
+.value {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--app-navy);
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 400;
+  color: var(--app-text-muted);
+}
+
+.stack {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--app-border);
+
+  & i {
+    display: block;
+    flex-basis: 0;
+  }
+}
+
+[data-tone='bad'] {
+  background: var(--app-danger);
+}
+
+[data-tone='warn'] {
+  background: var(--app-gold);
+}
+
+[data-tone='brand'] {
+  background: var(--mantine-color-brand-6);
+}
+
+[data-tone='muted'] {
+  background: var(--app-border-strong);
+}
+
+.meter {
+  position: relative;
+  display: block;
+  height: 8px;
+  margin: 12px 0 2px;
+  border-radius: 4px;
+  background: var(--app-border);
+
+  & i {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--mantine-color-brand-6);
+    transition: inline-size var(--app-dur-3) var(--app-ease);
+  }
+
+  & i[data-below] {
+    background: var(--app-gold);
+  }
+
+  & b {
+    position: absolute;
+    top: -4px;
+    width: 2px;
+    height: 16px;
+    margin-inline-start: -1px;
+    background: var(--app-navy);
+  }
+}
+
+.cols {
+  display: flex;
+  gap: 5px;
+  align-items: flex-end;
+  height: 38px;
+  margin-top: 4px;
+
+  & i {
+    flex: 1;
+    display: block;
+    border-radius: 3px 3px 0 0;
+    background: var(--mantine-color-brand-0);
+  }
+
+  & i[data-last] {
+    background: var(--mantine-color-brand-6);
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: var(--mantine-font-size-xs);
+  color: var(--app-text-muted);
+
+  & span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  & i {
+    display: block;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+  }
+
+  &[data-spread] {
+    justify-content: space-between;
+  }
+}
+
+.value[data-tone='bad'] {
+  color: var(--app-danger);
+}

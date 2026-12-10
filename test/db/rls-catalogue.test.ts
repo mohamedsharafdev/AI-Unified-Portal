@@ -10,7 +10,7 @@ describe('RLS catalogue', () => {
   const m = () => pool('app_migrator');
   const RUNTIME = ['app_rw', 'app_worker', 'app_ro'];
   /** Global, tenant-less tables: lookups and the class registry. Runtime roles may only read them. */
-  const GLOBAL = ['class_registry', 'task_state', 'task_priority'];
+  const GLOBAL = ['class_registry', 'task_state', 'task_priority', 'app_registry', 'studio_role'];
   /** Tenant tables reached only through SECURITY DEFINER functions: no runtime grants at all. */
   const FUNCTION_ONLY = ['number_sequence'];
 

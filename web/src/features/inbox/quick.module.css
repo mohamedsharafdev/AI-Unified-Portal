@@ -1,0 +1,89 @@
+/* Quick ✓ / ✗: outlined circles that fill on hover. */
+.qYes,
+.qNo {
+  border-width: 1.5px;
+  background: var(--app-surface);
+  transition:
+    background-color var(--app-dur-1) var(--app-ease),
+    color var(--app-dur-1) var(--app-ease),
+    transform var(--app-dur-1) var(--app-ease);
+
+  &:active {
+    transform: scale(0.92);
+  }
+}
+
+.qYes {
+  color: var(--mantine-color-brand-6);
+  border-color: var(--mantine-color-brand-2);
+
+  &:hover {
+    background: var(--mantine-color-brand-6);
+    border-color: var(--mantine-color-brand-6);
+    color: #fff;
+  }
+}
+
+.qNo {
+  color: var(--app-danger);
+  border-color: #efc3c3;
+
+  &:hover {
+    background: var(--app-danger);
+    border-color: var(--app-danger);
+    color: #fff;
+  }
+}
+
+/* A row just decided, with Undo and a bar that runs out when it is sent. */
+.done {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px var(--mantine-spacing-md);
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-7);
+  animation: app-enter var(--app-dur-2) var(--app-ease) both;
+  overflow: hidden;
+
+  [data-decision='reject'] & {
+    background: rgba(194, 58, 58, 0.07);
+    color: var(--app-danger);
+  }
+}
+
+.doneIcon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--mantine-color-brand-6);
+  color: #fff;
+  flex-shrink: 0;
+
+  &[data-decision='reject'] {
+    background: var(--app-danger);
+  }
+}
+
+@keyframes undo-run {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.undoBar {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 2px;
+  background: currentColor;
+  opacity: 0.4;
+  transform-origin: inline-start;
+  animation: undo-run linear both;
+}

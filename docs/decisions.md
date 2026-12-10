@@ -59,3 +59,45 @@ Each decision names its trade-off. "Change" marks a difference from PROJECT_PROM
 - **Search order is newest first**, not relevance: relevance cannot be keyset-paged stably and users mostly look for recent requests. Number search needs the prefix and at least 3 digits.
 - **Approver visibility** on `task` is `id IN (SELECT app.approver_task_ids())`: computed once per query and probed through a hash, instead of a function call per row (19 s to under 1 s on 1M tasks before the search change above).
 - **Change (Phase 0 fix):** `app.uuid_v7()` had a `SET search_path` clause, which made it fail inside parallel queries ("cannot start commands during a parallel operation"). Migration 0108 removes the clause and schema-qualifies every call instead, so it is also inlined. Writes were never affected (INSERT plans are not parallel).
+
+## Phase 2: portal
+
+- **Browser app, same origin as the API.** React 19 + Mantine 9 + TanStack Query, built by Vite to static files. Same origin means no CORS for the API and cookies are not needed at all.
+- **Tokens in memory only.** Authorization code flow with PKCE (oidc-client-ts); access and refresh tokens never reach localStorage or sessionStorage, so an XSS cannot lift a stored token. Cost: a full page reload signs in again (silent when the IdP session is alive).
+- **Users created at first sign-in, groups synced from the IdP** (approved data model change). Only groups that carry an IdP id are synced; groups made in the portal are left alone. A missing groups claim changes nothing.
+- **`workflow_case` closes when its approval ends** (approved data model change). Approved or rejected closes the request; the outcome is kept on the case.
+- **One form runtime for browser and server.** `src/platform/shared/form-runtime` runs in both, so what the form shows and requires is what the API accepts. A dependency-cruiser rule keeps that folder free of server imports.
+- **Native date inputs** instead of a date picker library: about 40 KB less on first load; the cost is that the picker follows the browser's language.
+- **Design system approved 8 Dec 2026** ("Services Portal design system" artifact); tokens live in `web/src/theme/theme.ts` and screens never pick colours or sizes themselves.
+
+## Phase 3: Studio
+
+- **Design-time roles are separate from run-time roles** (admin, designer, publisher, auditor), always time-limited, scoped to an app or a service, and reach the request context only as Studio roles. A Studio role never grants access to anyone's requests.
+- **Every change is a change request** (a reviewed set of draft versions). The author cannot publish their own change (maker-checker in the database), and every Studio action is in `studio_audit`.
+- **Modules register their own Studio editors** (`registerStudioModule` on the web, `TypeSettingsRegistry` on the server), so the Studio edits everything configurable in every module without knowing the modules. No free scripting.
+- **Packages** (`unified-portal/studio-package`, format 1) move definitions between environments as a new change request, so production only changes through review.
+
+## Phase 4: Case Workflow
+
+- **Approved decision 1:** `case_type_id` dropped. The service version already pins form and workflow; per-type settings live in `service_version.type_settings`.
+- **Approved decision 2:** fulfilment child tasks are created when a request is approved (`case_fulfilment`).
+- One `case_task` row per approval stage occurrence, so returns and resubmits keep their history.
+- **Separation of duties:** your own requests never appear as approval work, even through a delegation.
+- **One catalog on Home** is the only place to start a request; services are grouped by module, then category, and found by names, descriptions and keywords in both languages (migration 0402).
+
+## Phase 5: people, notifications, insights, settings, freeze
+
+- **Directory sync reads Microsoft Graph with one multi-tenant app registration** (client credentials per customer tenant, after their admin consents). No per-tenant secrets are stored. A department or manager corrected by hand survives syncs (source column `manual`). People removed from the directory are deactivated, never deleted, so their history stays.
+- **Department head rule** walks up the org tree to the first department with a head who is not the requester.
+- **Delegation during leave** is a Case Workflow setting (`typeSettings.absence`) naming the form's first-day, last-day and stand-in fields. It is created on approval for whole days in the tenant's time zone, falls back to the manager, and skips (does not overwrite) an overlapping delegation.
+- **Notification templates** have a condition (same expression language) so one event can send different messages (for example approved vs rejected). Teams goes through a bot webhook; without it Teams messages are visibly `skipped`.
+- **Dashboard and reports read tenant-wide on the worker pool in read-only transactions** (`readTenantWide`) instead of widening `app_rw`'s policies. Readers are tenant-wide Studio admins and auditors only.
+- **Reports are module-owned** (`ReportRegistry`): the insights area never reads module tables; it calls functions the owners provide.
+- **Activity log** combines audit rows with approval decisions, limited to an allowlist of tables and summary keys in SQL, so no internal or sensitive columns leak.
+- **Tenant branding** picks from the design system's validated accents (contrast checked) rather than any colour, so a tenant cannot make the portal unreadable. Logos are checked by their bytes, at most 256 KB, served with a sandbox CSP.
+- **Custom domain** needs a DNS TXT proof before the host resolves to the tenant; TLS and routing for the host stay an operations step.
+- **Freeze performance work:** dashboard, overdue and report queries rewritten with partial indexes (migration 0504) after the 1.2M-task review; `app.task_is_late()` has no SET clause so it is inlined. The yearly report takes about 1 s at 1M tasks (budget 2 s).
+- **Monitoring** through `app.ops_health()` (counts only, `app_ro` only) and an exit-code script any monitoring system can run, instead of adding a metrics endpoint to the public API.
+- **Autovacuum** tuned per table for the high-churn tables (migration 0507).
+- **Audit hash chain:** not built (decided at the freeze). Partitions are append-only and no runtime role writes `sys_audit`; revisit only if an auditor requires it.
+- **Shared contracts declared v1** ([contracts-v1.md](contracts-v1.md)), pinned by a test.

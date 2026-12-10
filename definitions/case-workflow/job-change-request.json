@@ -1,0 +1,126 @@
+{
+  "format": "unified-portal/studio-package",
+  "formatVersion": 1,
+  "app": "cw",
+  "source": { "environment": "git" },
+  "forms": [
+    {
+      "code": "job-change-form",
+      "name": "Job change request",
+      "schema": {
+        "fields": [
+          { "key": "requesterName", "type": "text", "label": { "en": "Employee name", "ar": "اسم الموظف" }, "readOnly": true, "prefill": "requester.displayName" },
+          { "key": "employeeId", "type": "text", "label": { "en": "Employee ID", "ar": "الرقم الوظيفي" }, "readOnly": true, "prefill": "requester.employeeId" },
+          { "key": "department", "type": "text", "label": { "en": "Current department", "ar": "الإدارة الحالية" }, "readOnly": true, "prefill": "requester.department" },
+          { "key": "currentJobTitle", "type": "text", "label": { "en": "Current job title", "ar": "المسمى الوظيفي الحالي" }, "readOnly": true, "prefill": "requester.jobTitle" },
+          {
+            "key": "changeType", "type": "select", "label": { "en": "Type of change", "ar": "نوع التغيير" }, "required": true,
+            "options": [
+              { "value": "promotion", "label": { "en": "Promotion", "ar": "ترقية" } },
+              { "value": "transfer", "label": { "en": "Transfer to another department", "ar": "نقل إلى إدارة أخرى" } },
+              { "value": "title_change", "label": { "en": "Job title change", "ar": "تغيير المسمى الوظيفي" } }
+            ]
+          },
+          { "key": "proposedJobTitle", "type": "text", "label": { "en": "Proposed job title", "ar": "المسمى الوظيفي المقترح" }, "required": true, "maxLength": 200 },
+          {
+            "key": "proposedDepartment", "type": "text", "label": { "en": "New department", "ar": "الإدارة الجديدة" }, "maxLength": 200,
+            "visibleWhen": "changeType == 'transfer'", "requiredWhen": "changeType == 'transfer'"
+          },
+          { "key": "effectiveDate", "type": "date", "label": { "en": "Effective date", "ar": "تاريخ السريان" }, "required": true },
+          {
+            "key": "justification", "type": "textarea", "label": { "en": "Justification", "ar": "المبررات" }, "required": true, "maxLength": 2000,
+            "help": { "en": "Why this change, and why now.", "ar": "سبب التغيير وتوقيته." }
+          },
+          {
+            "key": "supportingDocuments", "type": "attachment", "label": { "en": "Supporting documents", "ar": "المستندات الداعمة" }, "required": true, "maxFiles": 5,
+            "help": { "en": "For example the new job description or an appraisal.", "ar": "مثل الوصف الوظيفي الجديد أو تقييم الأداء." }
+          },
+          {
+            "key": "managerRecommendation", "type": "select", "label": { "en": "Manager recommendation", "ar": "توصية المدير" },
+            "options": [
+              { "value": "strongly_support", "label": { "en": "Strongly support", "ar": "أؤيد بشدة" } },
+              { "value": "support", "label": { "en": "Support", "ar": "أؤيد" } },
+              { "value": "support_with_conditions", "label": { "en": "Support with conditions", "ar": "أؤيد بشروط" } }
+            ]
+          },
+          {
+            "key": "hrGrade", "type": "select", "label": { "en": "New grade", "ar": "الدرجة الجديدة" },
+            "options": [
+              { "value": "G4", "label": { "en": "Grade 4", "ar": "الدرجة 4" } },
+              { "value": "G5", "label": { "en": "Grade 5", "ar": "الدرجة 5" } },
+              { "value": "G6", "label": { "en": "Grade 6", "ar": "الدرجة 6" } },
+              { "value": "G7", "label": { "en": "Grade 7", "ar": "الدرجة 7" } },
+              { "value": "G8", "label": { "en": "Grade 8", "ar": "الدرجة 8" } }
+            ]
+          },
+          { "key": "proposedSalary", "type": "number", "label": { "en": "Proposed monthly salary", "ar": "الراتب الشهري المقترح" }, "min": 0 },
+          { "key": "hrNotes", "type": "textarea", "label": { "en": "HR notes", "ar": "ملاحظات الموارد البشرية" }, "maxLength": 2000 }
+        ],
+        "access": {
+          "submit": { "hidden": ["managerRecommendation", "hrGrade", "proposedSalary", "hrNotes"] },
+          "stages": {
+            "manager": { "editable": ["managerRecommendation"], "required": ["managerRecommendation"] },
+            "hr": { "editable": ["hrGrade", "proposedSalary", "hrNotes"], "required": ["hrGrade"] }
+          },
+          "roles": { "proposedSalary": ["hr.compensation"] }
+        }
+      }
+    }
+  ],
+  "workflows": [
+    {
+      "code": "job-change-flow",
+      "name": "Job change approval",
+      "spec": {
+        "stages": [
+          {
+            "key": "manager", "name": "Line manager", "nameAr": "المدير المباشر", "approvers": [{ "type": "manager_of_requester" }],
+            "slaMinutes": 960, "onReturn": "restart", "pauseSlaOnReturn": true,
+            "escalation": { "approvers": [{ "type": "group", "group": "HR business partners" }] }
+          },
+          {
+            "key": "hr", "name": "HR business partner", "nameAr": "شريك الموارد البشرية", "approvers": [{ "type": "group", "group": "HR business partners" }],
+            "slaMinutes": 1440, "onReturn": "resume", "pauseSlaOnReturn": true
+          },
+          {
+            "key": "director", "name": "Executive committee", "nameAr": "اللجنة التنفيذية", "condition": "changeType == 'promotion'",
+            "approvers": [{ "type": "group", "group": "Executive committee" }], "slaMinutes": 960,
+            "commentRequired": { "approve": true, "reject": true, "return": true }
+          }
+        ]
+      }
+    }
+  ],
+  "services": [
+    {
+      "code": "job-change",
+      "sysClassName": "workflow_case",
+      "name": "Job change request",
+      "nameAr": "طلب تغيير وظيفي",
+      "description": "Request a promotion, a transfer to another department, or a job title change.",
+      "descriptionAr": "اطلب ترقية أو نقلاً إلى إدارة أخرى أو تغيير المسمى الوظيفي.",
+      "category": "HR",
+      "categoryAr": "الموارد البشرية",
+      "keywords": { "en": ["promotion", "transfer", "job title", "career", "move department"], "ar": ["ترقية", "نقل", "مسمى وظيفي", "تغيير وظيفة", "انتقال لإدارة أخرى"] },
+      "form": "job-change-form",
+      "workflow": "job-change-flow",
+      "defaultPriority": 4,
+      "typeSettings": {
+        "fulfilment": [
+          {
+            "key": "hr_record", "title": { "en": "Update the employee record", "ar": "تحديث سجل الموظف" },
+            "instructions": { "en": "Apply the new title, grade and salary from the effective date.", "ar": "طبّق المسمى والدرجة والراتب الجديدة من تاريخ السريان." },
+            "assignToGroup": "HR operations"
+          },
+          {
+            "key": "it_access", "title": { "en": "Update system access", "ar": "تحديث صلاحيات الأنظمة" },
+            "instructions": { "en": "Move the employee's access to the new department.", "ar": "انقل صلاحيات الموظف إلى الإدارة الجديدة." },
+            "assignToGroup": "IT service desk", "condition": "changeType == 'transfer'"
+          }
+        ]
+      },
+      "audience": [{ "kind": "everyone" }],
+      "active": true
+    }
+  ]
+}

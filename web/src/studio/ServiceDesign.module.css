@@ -1,0 +1,143 @@
+/* The guided service page: the steps on one line (numbers joined by a rule), the step's editor, then Back / Continue. */
+.panel {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+}
+
+.nav {
+  margin-bottom: var(--mantine-spacing-xl);
+}
+
+/* Phones see "Step 2 of 6" above the numbered steps. */
+.counter {
+  margin-bottom: var(--mantine-spacing-xs);
+
+  @media (min-width: $mantine-breakpoint-md) {
+    display: none;
+  }
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-width: 0;
+
+  /* The rule joining a step to the one before it. */
+  &:not(:first-child)::before {
+    content: '';
+    flex: 1 1 auto;
+    min-width: var(--mantine-spacing-sm);
+    height: 1px;
+    background: var(--app-border);
+  }
+
+  &:not(:first-child) {
+    flex: 1 1 0;
+  }
+
+  &[data-state='done']:not(:first-child)::before,
+  &[data-state='current']:not(:first-child)::before {
+    background: var(--mantine-primary-color-filled);
+  }
+}
+
+.stepButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--app-text-muted);
+  cursor: pointer;
+  border-radius: var(--mantine-radius-sm);
+  white-space: nowrap;
+  min-width: 0;
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+  }
+
+  @mixin hover {
+    color: var(--mantine-color-text);
+  }
+
+  [data-state='current'] > & {
+    color: var(--mantine-color-text);
+    font-weight: 600;
+  }
+}
+
+.marker {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--app-border);
+  background: var(--app-surface);
+  font-size: var(--mantine-font-size-sm);
+  font-variant-numeric: tabular-nums;
+
+  [data-state='done'] & {
+    border-color: transparent;
+    background: var(--mantine-primary-color-light);
+    color: var(--mantine-primary-color-light-color);
+  }
+
+  [data-state='current'] & {
+    border-color: transparent;
+    background: var(--mantine-primary-color-filled);
+    color: var(--mantine-primary-color-contrast);
+  }
+}
+
+.label {
+  font-size: var(--mantine-font-size-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  /* Phones: numbers only (the counter and the step's heading name the current one); the
+     label stays for screen readers as the button's name. */
+  @media (max-width: $mantine-breakpoint-md) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.summary {
+  padding-inline-start: var(--mantine-spacing-md);
+}
+
+.footer {
+  padding-top: var(--mantine-spacing-md);
+  border-top: 1px solid var(--app-border);
+}
+
+.fit {
+  align-self: flex-start;
+}
+
+.flipRtl {
+  [dir='rtl'] & {
+    transform: scaleX(-1);
+  }
+}

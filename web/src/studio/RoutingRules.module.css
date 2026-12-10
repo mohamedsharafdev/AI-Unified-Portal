@@ -1,0 +1,110 @@
+/* Routing rules: an ordered list of "If … send to …" cards, then "Otherwise", then a tester. */
+.rules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--mantine-spacing-sm);
+}
+
+.rule {
+  display: grid;
+  gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md) var(--mantine-spacing-md);
+  border: 1px solid var(--app-card-border, var(--app-border));
+  border-inline-start: 3px solid var(--mantine-color-brand-6);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-surface);
+  box-shadow: var(--mantine-shadow-xs);
+  transition:
+    border-color var(--app-dur-2) var(--app-ease),
+    box-shadow var(--app-dur-2) var(--app-ease),
+    transform var(--app-dur-2) var(--app-ease);
+  animation: app-pop var(--app-dur-3) var(--app-ease);
+}
+
+.rule[data-otherwise] {
+  border-style: dashed;
+  border-inline-start: 3px solid var(--app-text-muted, var(--mantine-color-gray-6));
+  background: var(--app-canvas);
+  box-shadow: none;
+}
+
+/* The rule the tester's answers go to. */
+.rule[data-hit] {
+  border-color: var(--app-gold);
+  border-inline-start-color: var(--app-gold);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--app-gold) 22%, transparent),
+    var(--mantine-shadow-sm);
+}
+
+.ruleHead {
+  min-height: 2rem;
+}
+
+.num {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--app-navy, var(--mantine-color-brand-9));
+  color: #fff;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 700;
+  flex: none;
+}
+
+.rule[data-otherwise] .num {
+  background: var(--mantine-color-gray-5);
+}
+
+.when {
+  display: grid;
+  gap: var(--mantine-spacing-xs);
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    grid-template-columns: minmax(9rem, 1.1fr) minmax(8rem, 0.9fr) minmax(10rem, 1.6fr);
+  }
+}
+
+.whenValues {
+  min-width: 0;
+}
+
+.add {
+  align-self: flex-start;
+}
+
+.hit {
+  background: var(--app-gold);
+  color: var(--app-navy, #0f2a5c);
+  text-transform: none;
+}
+
+.tryIt {
+  padding: var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-md);
+  background: color-mix(in srgb, var(--app-gold) 9%, var(--app-surface));
+  border: 1px solid color-mix(in srgb, var(--app-gold) 40%, transparent);
+}
+
+.tryIcon {
+  color: var(--app-gold-ink);
+}
+
+.tryGrid {
+  display: grid;
+  gap: var(--mantine-spacing-sm);
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+}
+
+.verdict {
+  font-weight: 600;
+}
+
+.mode {
+  align-self: flex-start;
+}

@@ -1,0 +1,122 @@
+{
+  "format": "unified-portal/studio-package",
+  "formatVersion": 1,
+  "app": "cw",
+  "source": { "environment": "git" },
+  "forms": [
+    {
+      "code": "fish-quotation-form",
+      "name": "Fish quotation",
+      "schema": {
+        "fields": [
+          { "key": "requesterName", "type": "text", "label": { "en": "Requested by", "ar": "مقدم الطلب" }, "readOnly": true, "prefill": "requester.displayName" },
+          { "key": "branch", "type": "text", "label": { "en": "Branch", "ar": "الفرع" }, "readOnly": true, "prefill": "requester.branch" },
+          { "key": "supplier", "type": "text", "label": { "en": "Supplier", "ar": "المورد" }, "required": true, "maxLength": 200 },
+          {
+            "key": "species", "type": "select", "label": { "en": "Species", "ar": "النوع" }, "required": true,
+            "options": [
+              { "value": "hamour", "label": { "en": "Hamour", "ar": "هامور" } },
+              { "value": "sea_bream", "label": { "en": "Sea bream", "ar": "دنيس" } },
+              { "value": "sea_bass", "label": { "en": "Sea bass", "ar": "قاروص" } },
+              { "value": "salmon", "label": { "en": "Salmon", "ar": "سلمون" } },
+              { "value": "shrimp", "label": { "en": "Shrimp", "ar": "جمبري" } },
+              { "value": "other", "label": { "en": "Other", "ar": "أخرى" } }
+            ]
+          },
+          {
+            "key": "speciesOther", "type": "text", "label": { "en": "Which species?", "ar": "ما النوع؟" }, "maxLength": 200,
+            "visibleWhen": "species == 'other'", "requiredWhen": "species == 'other'"
+          },
+          {
+            "key": "condition", "type": "select", "label": { "en": "Condition", "ar": "الحالة" }, "required": true,
+            "options": [
+              { "value": "fresh", "label": { "en": "Fresh (chilled)", "ar": "طازج (مبرد)" } },
+              { "value": "frozen", "label": { "en": "Frozen", "ar": "مجمد" } }
+            ]
+          },
+          { "key": "quantityKg", "type": "number", "label": { "en": "Quantity (kg)", "ar": "الكمية (كجم)" }, "required": true, "min": 1, "max": 1000000 },
+          { "key": "pricePerKg", "type": "number", "label": { "en": "Quoted price per kg", "ar": "السعر المعروض للكيلو" }, "required": true, "min": 0.01 },
+          {
+            "key": "currency", "type": "select", "label": { "en": "Currency", "ar": "العملة" }, "required": true,
+            "options": [
+              { "value": "SAR", "label": { "en": "Saudi riyal", "ar": "ريال سعودي" } },
+              { "value": "AED", "label": { "en": "UAE dirham", "ar": "درهم إماراتي" } },
+              { "value": "EGP", "label": { "en": "Egyptian pound", "ar": "جنيه مصري" } },
+              { "value": "USD", "label": { "en": "US dollar", "ar": "دولار أمريكي" } }
+            ]
+          },
+          { "key": "deliveryDate", "type": "date", "label": { "en": "Delivery date", "ar": "تاريخ التوريد" }, "required": true },
+          { "key": "quotationFile", "type": "attachment", "label": { "en": "Supplier quotation", "ar": "عرض سعر المورد" }, "required": true, "maxFiles": 3 },
+          { "key": "negotiatedPricePerKg", "type": "number", "label": { "en": "Negotiated price per kg", "ar": "السعر بعد التفاوض للكيلو" }, "min": 0.01 },
+          { "key": "procurementNotes", "type": "textarea", "label": { "en": "Procurement notes", "ar": "ملاحظات المشتريات" }, "maxLength": 2000 },
+          {
+            "key": "budgetCode", "type": "text", "label": { "en": "Budget code", "ar": "رمز الميزانية" }, "maxLength": 20, "pattern": "[A-Z]{2}-[0-9]{4}",
+            "help": { "en": "Format XX-0000", "ar": "الصيغة XX-0000" }
+          }
+        ],
+        "access": {
+          "submit": { "hidden": ["negotiatedPricePerKg", "procurementNotes", "budgetCode"] },
+          "stages": {
+            "procurement": { "editable": ["negotiatedPricePerKg", "procurementNotes"], "required": ["negotiatedPricePerKg"] },
+            "finance": { "editable": ["budgetCode"], "required": ["budgetCode"] }
+          }
+        }
+      }
+    }
+  ],
+  "workflows": [
+    {
+      "code": "fish-quotation-flow",
+      "name": "Fish quotation approval",
+      "spec": {
+        "stages": [
+          {
+            "key": "branch_manager", "name": "Branch manager", "nameAr": "مدير الفرع", "approvers": [{ "type": "manager_of_requester" }],
+            "slaMinutes": 240, "onReturn": "restart", "pauseSlaOnReturn": true,
+            "escalation": { "approvers": [{ "type": "group", "group": "Procurement" }] }
+          },
+          {
+            "key": "procurement", "name": "Procurement", "nameAr": "المشتريات", "approvers": [{ "type": "group", "group": "Procurement" }],
+            "slaMinutes": 480, "onReturn": "resume", "pauseSlaOnReturn": false
+          },
+          {
+            "key": "finance", "name": "Finance", "nameAr": "المالية", "condition": "quantityKg * pricePerKg > 50000",
+            "approvers": [{ "type": "group", "group": "Finance" }], "slaMinutes": 480
+          }
+        ]
+      }
+    }
+  ],
+  "services": [
+    {
+      "code": "fish-quotation",
+      "sysClassName": "workflow_case",
+      "name": "Fish quotation",
+      "nameAr": "عرض سعر أسماك",
+      "description": "Get a supplier's fish quotation approved before ordering.",
+      "descriptionAr": "احصل على اعتماد عرض سعر المورد للأسماك قبل الطلب.",
+      "category": "Procurement",
+      "categoryAr": "المشتريات",
+      "keywords": { "en": ["fish", "seafood", "supplier quote", "price offer", "purchase"], "ar": ["أسماك", "سمك", "عرض سعر", "مورد", "مشتريات", "مأكولات بحرية"] },
+      "form": "fish-quotation-form",
+      "workflow": "fish-quotation-flow",
+      "defaultPriority": 3,
+      "typeSettings": {
+        "fulfilment": [
+          {
+            "key": "purchase_order", "title": { "en": "Issue the purchase order", "ar": "إصدار أمر الشراء" },
+            "instructions": { "en": "Use the negotiated price if there is one.", "ar": "استخدم السعر بعد التفاوض إن وجد." },
+            "assignToGroup": "Procurement"
+          },
+          {
+            "key": "receive_delivery", "title": { "en": "Receive and inspect the delivery", "ar": "استلام الشحنة وفحصها" },
+            "instructions": { "en": "Check temperature and weight on arrival.", "ar": "افحص الحرارة والوزن عند الوصول." },
+            "assignToGroup": "Logistics"
+          }
+        ]
+      },
+      "audience": [{ "kind": "everyone" }],
+      "active": true
+    }
+  ]
+}

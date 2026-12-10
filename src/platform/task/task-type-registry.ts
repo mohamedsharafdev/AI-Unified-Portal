@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
+import type { FormSchema } from '../renderer/public-api';
 
 /** What a request created from the catalog carries into its type's extension row. */
 export interface RequestData {
@@ -27,6 +28,11 @@ export interface TaskTypeHandler {
   loadRequest(tx: PoolClient, key: TaskKey): Promise<RequestData | null>;
   /** Type-specific fields for the task detail view. */
   detail(tx: PoolClient, key: TaskKey): Promise<Record<string, unknown>>;
+  /**
+   * Optional checks on submit that need the stored task (e.g. attached files belong to
+   * the request and passed the virus scan). Returns field errors; empty means fine.
+   */
+  validateSubmit?(tx: PoolClient, key: TaskKey, request: RequestData, form: FormSchema): Promise<{ field: string; code: string; message: string }[]>;
 }
 
 @Injectable()

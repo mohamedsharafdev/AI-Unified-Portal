@@ -1,0 +1,54 @@
+.card {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  max-width: 44rem;
+}
+
+/* Phones: full-width buttons stacked, primary on top; tablets and up: inline, primary last. */
+.buttons {
+  width: 100%;
+  flex-direction: column-reverse;
+  align-items: stretch;
+
+  @media (min-width: $mantine-breakpoint-xs) {
+    width: auto;
+    flex-direction: row;
+  }
+}
+
+.send {
+  [dir='rtl'] & {
+    transform: scaleX(-1);
+  }
+}
+
+/* What is still missing before the request can be sent; empty (and silent) once it can. */
+.needs {
+  margin-top: calc(var(--mantine-spacing-xs) * -1);
+  text-align: end;
+
+  &:empty {
+    display: none;
+  }
+}
+
+/* Scan to fill: how much the AI read, and what still needs a look. */
+.scanHead {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  flex-wrap: wrap;
+  margin: calc(-1 * var(--card-padding)) calc(-1 * var(--card-padding)) 0;
+  padding: var(--mantine-spacing-md) var(--card-padding);
+  border-bottom: 1px solid var(--app-border);
+  background: color-mix(in srgb, var(--mantine-color-brand-0) 45%, var(--app-surface));
+
+  &[data-low] {
+    background: color-mix(in srgb, var(--app-gold) 9%, var(--app-surface));
+  }
+}
+
+.scanText {
+  flex: 1 1 14rem;
+  min-width: 0;
+}

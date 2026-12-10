@@ -12,7 +12,9 @@
     "app_group_member",
     "app_user_company",
     "app_role_grant",
-    "class_config"
+    "class_config",
+    "app_registry",
+    "org_unit"
   ],
   "owners": {
     "platform/shared": [
@@ -62,7 +64,29 @@
       "task_search"
     ],
     "modules/case-workflow": [
-      "workflow_case"
+      "workflow_case",
+      "case_task",
+      "case_fulfilment"
+    ],
+    "platform/studio": [
+      "studio_role",
+      "studio_role_assignment",
+      "studio_change_request",
+      "studio_change_item",
+      "studio_audit"
+    ],
+    "platform/people": [
+      "directory_sync_run",
+      "access_review",
+      "user_photo"
+    ],
+    "platform/tenant-settings": [
+      "tenant_settings",
+      "tenant_logo"
+    ],
+    "platform/ai": [
+      "ai_settings",
+      "service_scan_settings"
     ]
   }
 }

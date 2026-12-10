@@ -1,10 +1,11 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { ApprovalConsumer } from './approval.consumer';
 import { ApprovalController } from './approval.controller';
-import { ApprovalService } from './approval.service';
+import { ApprovalService, DecisionGuardRegistry } from './approval.service';
 
 /** The service alone, for modules that call the approval engine (catalog, task). One instance per app. */
-@Module({ providers: [ApprovalService], exports: [ApprovalService] })
+@Global()
+@Module({ providers: [ApprovalService, DecisionGuardRegistry], exports: [ApprovalService, DecisionGuardRegistry] })
 export class ApprovalCoreModule {}
 
 /** HTTP side. Consumers run only in the worker process. */

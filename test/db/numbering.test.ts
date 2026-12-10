@@ -37,6 +37,31 @@ describe('task numbering', () => {
     expect(b.number).toBe('TSO0000001');
   });
 
+  it('numbers a department-service prefix (HR-LV) by year: HR-LV-2026-00001', async () => {
+    const rw = pool('app_rw');
+    const ctx = userCtx(t2, t2.alice);
+    const next = (prefix: string) =>
+      inTx(rw, ctx, async (c) => (await c.query(`SELECT app.next_number($1, $2) AS n`, [t2.tenantId, prefix])).rows[0].n as string);
+    const year = new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Dubai' }).format(new Date());
+    expect(await next('HR-LV')).toBe(`HR-LV-${year}-00001`);
+    expect(await next('HR-LV')).toBe(`HR-LV-${year}-00002`);
+    expect(await next('HR-IT')).toBe(`HR-IT-${year}-00001`);
+    expect(await next('LV')).toBe('LV0000001');
+    await expect(next('HR-L')).rejects.toSatisfy((e) => pgConstraint(e) === 'number_sequence_prefix_ck');
+  });
+
+  it('starts the yearly counter again when the year changes (Dubai time)', async () => {
+    const rw = pool('app_rw');
+    const ctx = userCtx(t2, t2.alice);
+    const at = (prefix: string, when: string) =>
+      inTx(rw, ctx, async (c) => (await c.query(`SELECT app.next_number($1, $2, $3::timestamptz) AS n`, [t2.tenantId, prefix, when])).rows[0].n as string);
+    expect(await at('FN-PO', '2026-12-31T23:58:00+04:00')).toBe('FN-PO-2026-00001');
+    expect(await at('FN-PO', '2026-12-31T23:59:00+04:00')).toBe('FN-PO-2026-00002');
+    // 20:30 UTC on 31 December is already 1 January in Dubai.
+    expect(await at('FN-PO', '2026-12-31T20:30:00Z')).toBe('FN-PO-2027-00001');
+    expect(await at('FN-PO', '2027-01-02T09:00:00+04:00')).toBe('FN-PO-2027-00002');
+  });
+
   it('rolls back the counter with the transaction (no gaps)', async () => {
     const rw = pool('app_rw');
     const ctx = userCtx(t2, t2.alice);

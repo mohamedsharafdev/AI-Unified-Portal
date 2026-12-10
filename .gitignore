@@ -6,3 +6,8 @@ coverage/
 !.env.example
 *.log
 dump.rdb
+.tmp/
+web/.tmp/
+web/test-results/
+web/playwright-report/
+web/public/ocr/
