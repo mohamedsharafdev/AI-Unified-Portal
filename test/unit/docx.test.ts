@@ -20,8 +20,7 @@ const table = (rows: SignatureTable['rows'], rtl = false): SignatureTable => ({
   rtl,
   title: rtl ? 'التوقيعات' : 'Signatures',
   columns: { name: 'Name', department: 'Department', date: 'Date', time: 'Time' },
-  alt: { signature: 'Signature', stamp: 'Stamp' },
-  withImages: true,
+  signatureAlt: 'Signature',
   rows,
   empty: 'No signatures',
 });
@@ -52,8 +51,8 @@ describe('docx engine', () => {
 
   it('appends the signature table before the section properties, with images and relationships', () => {
     const out = renderDocx(minimalDocx(['Body']), {}, table([
-      { stage: 'Manager', name: 'Omar Haddad', department: 'Sales', date: '10 Dec 2026', time: '09:15', signature: { data: PNG, contentType: 'image/png' }, stamp: { data: PNG, contentType: 'image/png' } },
-      { stage: 'Finance', name: 'Sara Khalil', department: 'Finance', date: '10 Dec 2026', time: '10:00' },
+      { stage: 'Manager', name: 'Omar Haddad', department: 'Sales', date: '10 Dec 2026', time: '09:15', signature: { data: PNG, contentType: 'image/png' } },
+      { stage: 'Finance', name: 'Sara Khalil', department: 'Finance', date: '10 Dec 2026', time: '10:00', signature: { data: PNG, contentType: 'image/png' } },
     ]));
     const files = unzipSync(out);
     const xml = strFromU8(files['word/document.xml']!);
@@ -63,16 +62,9 @@ describe('docx engine', () => {
     expect(Object.keys(files).filter((f) => f.startsWith('word/media/'))).toHaveLength(2);
     expect(strFromU8(files['word/_rels/document.xml.rels']!)).toContain('Target="media/rIdSig1.png"');
     expect(strFromU8(files['[Content_Types].xml']!)).toContain('Extension="png"');
-    // Four columns only: name (with the signature), department (with the stamp), date, time.
+    // Four columns only: name (with the signature under it), department, date, time.
     expect(xml.match(/<w:gridCol /g)).toHaveLength(4);
     expect(xml).not.toContain('Manager');
-  });
-
-  it('leaves the images out when the template turns them off', () => {
-    const t = { ...table([{ stage: 'Manager', name: 'Omar Haddad', department: 'Sales', date: '10 Dec 2026', time: '09:15', signature: { data: PNG, contentType: 'image/png' } }]), withImages: false };
-    const files = unzipSync(renderDocx(minimalDocx(['Body']), {}, t));
-    expect(strFromU8(files['word/document.xml']!)).not.toContain('r:embed');
-    expect(Object.keys(files).filter((f) => f.startsWith('word/media/'))).toHaveLength(0);
   });
 
   it('lays the table out right to left for Arabic and shows a row when nobody signed', () => {

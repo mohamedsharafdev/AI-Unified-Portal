@@ -5,8 +5,8 @@ import { expect, type Page, test } from '@playwright/test';
 import { expectAccessible, go, signIn } from './support/portal';
 
 /**
- * Word documents with signatures and stamps:
- *  Omar draws his signatures and makes the Sales stamp; Huda adds an Arabic Word letter to the
+ * Word documents with signatures:
+ *  Omar draws his Arabic and English signatures; Huda adds an Arabic Word letter to the
  *  Leave request service and maps its tags; Sara publishes it; Layla asks for leave, Omar approves,
  *  and the request shows the signed letter, which downloads as a Word file.
  */
@@ -40,7 +40,7 @@ async function sign(page: Page, pad: ReturnType<Page['locator']>, seed: number) 
 
 test.describe.configure({ mode: 'serial' });
 
-test('Omar keeps his signatures and the Sales stamp', async ({ browser }, info) => {
+test('Omar keeps his Arabic and English signatures', async ({ browser }, info) => {
   test.skip(info.project.name === 'phone', 'set-up runs once');
   const omar = await signIn(browser, 'omar', 'en');
   await go(omar, '/signature');
@@ -62,17 +62,6 @@ test('Omar keeps his signatures and the Sales stamp', async ({ browser }, info) 
   await shot(omar, 'd01-signature-en');
   await expectAccessible(omar, 'signature page');
 
-  await go(omar, '/studio/departments');
-  await omar
-    .getByRole('link', { name: /^Sales/ })
-    .first()
-    .click();
-  const modal = omar.getByRole('dialog');
-  await modal.getByRole('button', { name: /^Make (again )?from the name/ }).click();
-  await expect(modal.getByAltText(/Stamp of/)).toBeVisible();
-  await shot(omar, 'd02-stamp-preview-en');
-  await modal.getByRole('button', { name: 'Use this stamp' }).click();
-  await expect(omar.getByText('Stamp saved')).toBeVisible();
   await omar.context().close();
 });
 

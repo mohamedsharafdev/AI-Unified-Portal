@@ -1,15 +1,9 @@
-/** Documents API shapes (signatures, stamps, Word templates, a request's documents). */
+/** Documents API shapes (signatures, Word templates, a request's documents). */
 export type DocLocale = 'ar' | 'en';
 
 export interface SignatureInfo {
   locale: DocLocale;
   source: 'drawn' | 'uploaded';
-  updatedAt: string;
-}
-
-export interface StampInfo {
-  orgUnitId: string;
-  source: 'generated' | 'uploaded';
   updatedAt: string;
 }
 
@@ -21,7 +15,6 @@ export interface SignerSnapshot {
   onBehalfOf: string | null;
   signedAt: string;
   signature: boolean;
-  stamp: boolean;
 }
 
 export interface GeneratedDocument {
@@ -45,7 +38,6 @@ export interface TemplateVersion {
   placeholders: string[];
   mapping: Record<string, string>;
   signatureTable: boolean;
-  stamps: boolean;
   createdBy: string;
   createdAt: string;
   publishedBy: string | null;

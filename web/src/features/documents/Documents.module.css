@@ -48,15 +48,6 @@
   max-height: 110px;
 }
 
-.stampPreview {
-  composes: preview;
-  min-height: 140px;
-}
-
-.stampPreview img {
-  max-height: 128px;
-}
-
 .docRow {
   display: flex;
   align-items: center;
@@ -171,17 +162,6 @@
   font-family: 'Segoe Script', 'Brush Script MT', cursive;
   font-size: 15px;
   color: #1b2f6b;
-}
-
-.stampDot {
-  display: block;
-  margin: 4px auto 0;
-  width: 26px;
-  height: 26px;
-  border: 2px solid #1b5fa8;
-  border-radius: 50%;
-  vertical-align: middle;
-  opacity: 0.8;
 }
 
 .facts {

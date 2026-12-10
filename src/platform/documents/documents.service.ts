@@ -39,7 +39,6 @@ const draftInput = z
     locale: locale.optional(),
     mapping: z.record(z.string().max(64), z.string().regex(SOURCE_PATTERN, 'not a known source')).optional(),
     signatureTable: z.boolean().optional(),
-    stamps: z.boolean().optional(),
   })
   .strict();
 const fileName = z
@@ -59,7 +58,6 @@ export interface TemplateVersionView {
   placeholders: string[];
   mapping: Record<string, string>;
   signatureTable: boolean;
-  stamps: boolean;
   createdBy: string;
   createdAt: string;
   publishedBy: string | null;
@@ -98,16 +96,14 @@ export interface SignerSnapshot {
   onBehalfOf: string | null;
   signedAt: string;
   signature: boolean;
-  stamp: boolean;
 }
 
-const LABELS: Record<Locale, SignatureTable['columns'] & SignatureTable['alt'] & { title: string; empty: string; onBehalf: string }> = {
+const LABELS: Record<Locale, SignatureTable['columns'] & { signature: string; title: string; empty: string; onBehalf: string }> = {
   en: {
     title: 'Approvals and signatures',
     name: 'Name',
     department: 'Department',
     signature: 'Signature',
-    stamp: 'Stamp',
     date: 'Date',
     time: 'Time',
     empty: 'Approved without an approval step',
@@ -118,7 +114,6 @@ const LABELS: Record<Locale, SignatureTable['columns'] & SignatureTable['alt'] &
     name: 'الاسم',
     department: 'الإدارة',
     signature: 'التوقيع',
-    stamp: 'الختم',
     date: 'التاريخ',
     time: 'الوقت',
     empty: 'اعتُمد الطلب دون مرحلة اعتماد',
@@ -137,7 +132,6 @@ interface VersionRow {
   placeholders: string[];
   mapping: Record<string, string>;
   signature_table: boolean;
-  stamps: boolean;
   created_by: string;
   created_at: Date;
   published_by: string | null;
@@ -164,12 +158,12 @@ interface PersonRow {
 
 /**
  * Documents: a shared platform area any module can use.
- *  - People keep their signature (Arabic and English); people admins keep department stamps.
+ *  - People keep their signature (Arabic and English).
  *  - The Studio attaches Word templates to a service and maps each {{placeholder}} to a form
  *    field or a fact about the request. A template version is published by someone other than
  *    its author, and frozen from then on.
  *  - When a request is approved the worker fills every active template of its service, appends a
- *    table of who approved (name, department, signature, stamp, date and time) and stores the
+ *    table of who approved (name with their signature, department, date and time) and stores the
  *    document with the request. Whoever can see the request can download it; downloads are audited.
  */
 @Injectable()
@@ -239,45 +233,7 @@ export class DocumentsService {
     ]);
   }
 
-  // ------------------------------------------------------------------ stamps
 
-  async stamps(): Promise<{ orgUnitId: string; source: string; updatedAt: string }[]> {
-    await this.requirePeopleAdmin();
-    const { rows } = await currentTx().query(
-      `SELECT org_unit_id, source, updated_at FROM app.org_unit_stamp WHERE tenant_id = (SELECT app.ctx_tenant())`,
-    );
-    return rows.map((r) => ({ orgUnitId: r.org_unit_id, source: r.source, updatedAt: r.updated_at.toISOString() }));
-  }
-
-  async setStamp(unitId: string, source: unknown, data: Buffer): Promise<{ orgUnitId: string; source: string; updatedAt: string }[]> {
-    this.parse(z.uuid(), unitId);
-    const s = this.parse(z.enum(['generated', 'uploaded']), source ?? 'uploaded');
-    await this.requirePeopleAdmin();
-    const type = this.image(data);
-    const { tenantId, userId } = this.user();
-    const unit = await currentTx().query(`SELECT 1 FROM app.org_unit WHERE tenant_id = $1 AND id = $2`, [tenantId, unitId]);
-    if (!unit.rowCount) throw notFound('Department');
-    const blob = await this.putBlob(type, data);
-    await currentTx().query(
-      `INSERT INTO app.org_unit_stamp (tenant_id, org_unit_id, blob_id, source, updated_by) VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (tenant_id, org_unit_id) DO UPDATE SET blob_id = EXCLUDED.blob_id, source = EXCLUDED.source, updated_by = EXCLUDED.updated_by`,
-      [tenantId, unitId, blob, s, userId],
-    );
-    return this.stamps();
-  }
-
-  async removeStamp(unitId: string): Promise<void> {
-    this.parse(z.uuid(), unitId);
-    await this.requirePeopleAdmin();
-    await currentTx().query(`DELETE FROM app.org_unit_stamp WHERE tenant_id = (SELECT app.ctx_tenant()) AND org_unit_id = $1`, [unitId]);
-  }
-
-  async stampImage(unitId: string): Promise<SignatureImage> {
-    this.parse(z.uuid(), unitId);
-    const img = await this.stampOf(currentTx(), currentDbContext().tenantId, unitId);
-    if (!img) throw notFound('Stamp');
-    return img;
-  }
 
   // ------------------------------------------------------------------ templates (Studio)
 
@@ -353,9 +309,9 @@ export class DocumentsService {
       const startLocale = loc ? this.parse(locale, loc) : (base?.locale ?? detectLanguage(data));
       await tx.query(
         `INSERT INTO app.document_template_version (tenant_id, template_id, version_no, locale, file_name, blob_id, placeholders, mapping,
-                                                    signature_table, stamps, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-        [tenantId, id, (versions.rows[0]?.version_no ?? 0) + 1, startLocale, file, blob, placeholders, JSON.stringify(mapping), base?.signature_table ?? true, base?.stamps ?? true, userId],
+                                                    signature_table, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [tenantId, id, (versions.rows[0]?.version_no ?? 0) + 1, startLocale, file, blob, placeholders, JSON.stringify(mapping), base?.signature_table ?? true, userId],
       );
     }
     return this.template(id);
@@ -376,9 +332,9 @@ export class DocumentsService {
     if (!p) throw conflict('template_no_file', 'Upload the Word file first');
     await tx.query(
       `INSERT INTO app.document_template_version (tenant_id, template_id, version_no, locale, file_name, blob_id, placeholders, mapping,
-                                                  signature_table, stamps, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-      [tenantId, id, versions.rows[0]!.version_no + 1, p.locale, p.file_name, p.blob_id, p.placeholders, JSON.stringify(p.mapping), p.signature_table, p.stamps, userId],
+                                                  signature_table, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [tenantId, id, versions.rows[0]!.version_no + 1, p.locale, p.file_name, p.blob_id, p.placeholders, JSON.stringify(p.mapping), p.signature_table, userId],
     );
     return this.template(id);
   }
@@ -396,7 +352,7 @@ export class DocumentsService {
         [tenantId, id, d.name ?? null, d.nameAr ?? null],
       );
     }
-    if (d.mapping || d.locale || d.signatureTable !== undefined || d.stamps !== undefined) {
+    if (d.mapping || d.locale || d.signatureTable !== undefined) {
       const draft = await this.draftOf(id);
       if (!draft) throw conflict('template_no_draft', 'Upload the Word file first');
       if (d.mapping) {
@@ -410,9 +366,9 @@ export class DocumentsService {
       await tx.query(
         `UPDATE app.document_template_version
             SET mapping = coalesce($3, mapping), locale = coalesce($4, locale), signature_table = coalesce($5, signature_table),
-                stamps = coalesce($6, stamps), created_by = $7
+                created_by = $6
           WHERE tenant_id = $1 AND id = $2`,
-        [tenantId, draft.id, d.mapping ? JSON.stringify({ ...draft.mapping, ...d.mapping }) : null, d.locale ?? null, d.signatureTable ?? null, d.stamps ?? null, userId],
+        [tenantId, draft.id, d.mapping ? JSON.stringify({ ...draft.mapping, ...d.mapping }) : null, d.locale ?? null, d.signatureTable ?? null, userId],
       );
     }
     return this.template(id);
@@ -463,8 +419,8 @@ export class DocumentsService {
   }
 
   /**
-   * The template filled with sample answers and the caller as the approver (their own signature
-   * and, for people admins, their department's stamp), so the designer sees the result before publishing.
+   * The template filled with sample answers and the caller as the approver (with their own
+   * signature), so the designer sees the result before publishing.
    */
   async sample(versionId: string): Promise<{ fileName: string; data: Buffer }> {
     const v = await this.versionScope(versionId);
@@ -518,11 +474,10 @@ export class DocumentsService {
             date: formatDate(now, l, tz),
             time: formatTime(now, l, tz),
             signature: await this.signatureOf(tx, tenantId, userId, l, true),
-            stamp: v.row.stamps && me.org_unit_id ? await this.stampOf(tx, tenantId, me.org_unit_id) : null,
           },
         ]
       : [];
-    const data = renderDocx(await this.blob(tx, v.row.blob_id), values, v.row.signature_table ? this.table(l, v.row.stamps, rows) : undefined);
+    const data = renderDocx(await this.blob(tx, v.row.blob_id), values, v.row.signature_table ? this.table(l, rows) : undefined);
     return { fileName: `${v.row.file_name.replace(/\.docx$/i, '')} (${l === 'ar' ? 'نموذج' : 'sample'}).docx`, data: Buffer.from(data) };
   }
 
@@ -641,7 +596,6 @@ export class DocumentsService {
           const who = people.get(s.actorId);
           const behalf = s.onBehalfOf ? people.get(s.onBehalfOf) : undefined;
           const signature = await this.signatureOf(tx, tenantId, s.actorId, l, true);
-          const stamp = v.stamps && who?.org_unit_id ? await this.stampOf(tx, tenantId, who.org_unit_id) : null;
           const name = who?.display_name ?? '';
           const department = who ? this.unitName(who, l) : '';
           rows.push({
@@ -651,7 +605,6 @@ export class DocumentsService {
             date: formatDate(s.at, l, tz),
             time: formatTime(s.at, l, tz),
             signature,
-            stamp,
           });
           snapshots.push({
             userId: s.actorId,
@@ -661,10 +614,9 @@ export class DocumentsService {
             onBehalfOf: s.onBehalfOf,
             signedAt: s.at.toISOString(),
             signature: !!signature,
-            stamp: !!stamp,
           });
         }
-        const data = Buffer.from(renderDocx(await this.blob(tx, v.blob_id), values, v.signature_table ? this.table(l, v.stamps, rows) : undefined));
+        const data = Buffer.from(renderDocx(await this.blob(tx, v.blob_id), values, v.signature_table ? this.table(l, rows) : undefined));
         if (data.length > 10 * 1024 * 1024) throw new DocxError('docx_too_large', 'The document is larger than 10 MB');
         const blob = await this.putBlob(DOCX_TYPE, data, null);
         await tx.query(
@@ -689,10 +641,10 @@ export class DocumentsService {
 
   // ------------------------------------------------------------------ helpers
 
-  private table(l: Locale, images: boolean, rows: SignerRow[]): SignatureTable {
+  private table(l: Locale, rows: SignerRow[]): SignatureTable {
     const t = LABELS[l];
     const columns = { name: t.name, department: t.department, date: t.date, time: t.time };
-    return { rtl: l === 'ar', title: t.title, columns, alt: { signature: t.signature, stamp: t.stamp }, withImages: images, rows, empty: t.empty };
+    return { rtl: l === 'ar', title: t.title, columns, signatureAlt: t.signature, rows, empty: t.empty };
   }
 
   private sourceValue(src: string, facts: Record<string, string>): string {
@@ -747,15 +699,6 @@ export class DocumentsService {
         WHERE s.tenant_id = $1 AND s.user_id = $2 AND ($4 OR s.locale = $3)
         ORDER BY (s.locale = $3) DESC LIMIT 1`,
       [tenantId, userId, l, fallback],
-    );
-    return rows[0] ? { contentType: rows[0].content_type, data: rows[0].data } : null;
-  }
-
-  private async stampOf(tx: PoolClient, tenantId: string, unitId: string): Promise<SignatureImage | null> {
-    const { rows } = await tx.query<{ content_type: ImageType; data: Buffer }>(
-      `SELECT b.content_type, b.data FROM app.org_unit_stamp s JOIN app.document_blob b ON b.tenant_id = s.tenant_id AND b.id = s.blob_id
-        WHERE s.tenant_id = $1 AND s.org_unit_id = $2`,
-      [tenantId, unitId],
     );
     return rows[0] ? { contentType: rows[0].content_type, data: rows[0].data } : null;
   }
@@ -864,7 +807,7 @@ export class DocumentsService {
 
   private async requirePeopleAdmin(): Promise<void> {
     const { rows } = await currentTx().query<{ ok: boolean }>(`SELECT app.ctx_is_people_admin() AS ok`);
-    if (!rows[0]?.ok) throw forbidden('people_admin_only', 'Only Studio admins can change department stamps');
+    if (!rows[0]?.ok) throw forbidden('people_admin_only', 'Only Studio admins can do this');
   }
 
   private user(): { tenantId: string; userId: string } {
@@ -890,7 +833,6 @@ function versionView(v: VersionRow): TemplateVersionView {
     placeholders: v.placeholders,
     mapping: v.mapping,
     signatureTable: v.signature_table,
-    stamps: v.stamps,
     createdBy: v.created_by,
     createdAt: v.created_at.toISOString(),
     publishedBy: v.published_by,

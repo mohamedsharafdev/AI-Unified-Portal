@@ -5,8 +5,8 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
  *  - finds {{placeholders}} in the body, headers and footers (also when Word split them over
  *    several runs while the author typed),
  *  - replaces them with plain text (line breaks kept),
- *  - appends a signature table at the end of the body (name with signature, department with stamp,
- *    date and time), right to left for Arabic.
+ *  - appends a signature table at the end of the body (name with the signature under it,
+ *    department, date and time), right to left for Arabic.
  * The document's own styles, fonts, headers, footers and page setup are left as they are.
  */
 
@@ -162,7 +162,6 @@ export interface SignerRow {
   date: string;
   time: string;
   signature?: SignatureImage | null;
-  stamp?: SignatureImage | null;
 }
 
 export interface SignatureTable {
@@ -170,10 +169,8 @@ export interface SignatureTable {
   title: string;
   /** Column titles: name, department, date, time. */
   columns: { name: string; department: string; date: string; time: string };
-  /** Alt text for the images: signature, stamp. */
-  alt: { signature: string; stamp: string };
-  /** Show the signer's signature under the name and the department stamp under the department. */
-  withImages: boolean;
+  /** Alt text of a signature image (shown under the signer's name). */
+  signatureAlt: string;
   rows: SignerRow[];
   /** Shown in one row when nobody signed (e.g. a request approved without approvers). */
   empty: string;
@@ -264,11 +261,10 @@ function signatureTableXml(t: SignatureTable, media: Media): string {
   const rows = t.rows.length
     ? t.rows
         .map((r) => {
-          const signature = t.withImages && r.signature ? para(media.drawing(r.signature, 130, 48, `${t.alt.signature}: ${r.name}`), true) : '';
-          const stamp = t.withImages && r.stamp ? para(media.drawing(r.stamp, 64, 64, `${t.alt.stamp}: ${r.department}`), true) : '';
+          const signature = r.signature ? para(media.drawing(r.signature, 130, 48, `${t.signatureAlt}: ${r.name}`), true) : '';
           const content: Record<Col['key'], string> = {
             name: para(run(r.name, true), true) + signature,
-            department: para(run(r.department), true) + stamp,
+            department: para(run(r.department), true),
             date: para(run(r.date), true),
             time: para(run(r.time), true),
           };

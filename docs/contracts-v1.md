@@ -8,7 +8,7 @@ The full list is machine-checked: `contracts/v1.json`, pinned by `test/contracts
 
 | Contract | v1 surface | Rule |
 | --- | --- | --- |
-| HTTP API | 154 routes under `/api/v1` | Additive only: new routes, new optional request fields, new response fields. Never remove or rename a route or field, never make an optional field required, never change a field's type. A breaking change ships as `/api/v2/...` next to v1. |
+| HTTP API | 150 routes under `/api/v1` | Additive only: new routes, new optional request fields, new response fields. Never remove or rename a route or field, never make an optional field required, never change a field's type. A breaking change ships as `/api/v2/...` next to v1. |
 | Events | 17 event types (`task.*`, `approval.*`, `sla.*`, `attachment.*`, `delegation.changed.v1`) in the envelope `DomainEvent` (id, seq, tenantId, type, aggregate, payload, headers, occurredAt) | Payload fields may be added, never removed or renamed. A breaking payload change is a new type (`*.v2`), published next to v1 until every consumer has moved. Consumers ignore fields they do not know. Delivery is at least once; consumers must be idempotent (`processed_event`). |
 | Area public APIs | What each `src/**/public-api.ts` exports (16 areas) | Other areas import only these (dependency-cruiser). Removing an export is breaking. |
 | Tables | `db/table-ownership.json` | An area reads and writes only its own tables and the common ones. Anything else goes through the owner's public API or an owner-provided SQL function (for example `app.task_is_late`, `app.service_label`, `app.department_head_of`). |
@@ -35,7 +35,7 @@ A new module (for example Phase 7's) plugs into the platform through these, and 
 | Notifiable events | `NOTIFIABLE_EVENTS` (notification) | Templates can be attached to these 11 events, with conditions over the payload. |
 | Event consumers | Subscription registry (shared events) | A named consumer per event type; it runs inside a worker transaction with deduplication. |
 | Dashboard signals | `overdueTasks`, `notificationHealth`, `directoryHealth` | Owner-provided readers the dashboard calls; a module adds its own signal the same way (a function in its public API). |
-| Word documents | `DocumentsService` (documents) | Nothing: any service of any app can get Word templates in the Studio, and a document is made when its request is approved. A module that needs the same data reads it through the public API: `signaturesOf(userId)` for a person's Arabic and English signatures, `stamps()` for department stamps, `forTask(taskId)` for the documents of a request. |
+| Word documents | `DocumentsService` (documents) | Nothing: any service of any app can get Word templates in the Studio, and a document is made when its request is approved. A module that needs the same data reads it through the public API: `signaturesOf(userId)` for a person's Arabic and English signatures, `forTask(taskId)` for the documents of a request. |
 | Studio packages | `definitions/<module>/*.json` | Definitions in Git, imported through the Studio (validated and reviewed like any change). |
 
 ### Studio (web)

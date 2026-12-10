@@ -50,7 +50,7 @@ export class SignatureController {
   }
 }
 
-/** Studio: Word templates of a service, department stamps, people's signatures (/api/v1/studio/documents). */
+/** Studio: Word templates of a service, people's signatures (/api/v1/studio/documents). */
 @Controller('studio')
 export class StudioDocumentsController {
   constructor(private readonly documents: DocumentsService) {}
@@ -113,30 +113,6 @@ export class StudioDocumentsController {
   @Header('Cache-Control', 'private, no-store')
   async sample(@Param('id') id: string) {
     return word(await this.documents.sample(id));
-  }
-
-  @Get('documents/stamps')
-  stamps() {
-    return this.documents.stamps();
-  }
-
-  /** Body: the PNG or JPEG itself. ?source=generated|uploaded */
-  @Put('documents/stamps/:unitId')
-  async setStamp(@Param('unitId') unitId: string, @Query('source') source: string | undefined, @Req() req: Request) {
-    return this.documents.setStamp(unitId, source, await readBody(req, IMAGE_MAX_BYTES, 'The image must be 256 KB or smaller'));
-  }
-
-  @Delete('documents/stamps/:unitId')
-  @HttpCode(204)
-  async removeStamp(@Param('unitId') unitId: string) {
-    await this.documents.removeStamp(unitId);
-  }
-
-  @Get('documents/stamps/:unitId/image')
-  @Header('Cache-Control', 'private, no-store')
-  @Header('Content-Security-Policy', "default-src 'none'; sandbox")
-  async stampImage(@Param('unitId') unitId: string) {
-    return image(await this.documents.stampImage(unitId));
   }
 
   @Get('people/:userId/signatures')

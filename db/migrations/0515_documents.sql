@@ -1,14 +1,13 @@
 -- Up Migration
 -- Documents (shared platform area, usable by every module): Word templates per service,
--- people's signatures, department stamps, and the documents generated when a request is approved.
+-- people's signatures, and the documents generated when a request is approved.
 --
---   document_blob              file bytes (Word templates, signature and stamp images, generated
+--   document_blob              file bytes (Word templates, signature images, generated
 --                              documents); immutable, never audited (the rows that point at them are)
 --   user_signature             a person's signature, one per language (ar, en), linked to app_user
---   org_unit_stamp             a department's stamp, linked to org_unit
 --   document_template          a Word document a service produces (name in both languages)
 --   document_template_version  the uploaded .docx, its placeholders and how each is filled (mapping),
---                              language, signature table and stamps; draft -> published (by another
+--                              language and signature table; draft -> published (by another
 --                              person) -> retired. Published versions are frozen.
 --   generated_document         one per request and template version, made when the request is
 --                              approved; records the signers it printed
@@ -56,23 +55,6 @@ CREATE TABLE app.user_signature (
 );
 CREATE INDEX user_signature_blob_idx ON app.user_signature (tenant_id, blob_id);
 
-CREATE TABLE app.org_unit_stamp (
-  tenant_id    uuid        NOT NULL,
-  org_unit_id  uuid        NOT NULL,
-  blob_id      uuid        NOT NULL,
-  -- 'generated' from the department's name in the Studio, or 'uploaded' (a scanned stamp).
-  source       text        NOT NULL,
-  updated_by   uuid        NOT NULL,
-  version      integer     NOT NULL DEFAULT 1,
-  created_at   timestamptz NOT NULL DEFAULT now(),
-  updated_at   timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT org_unit_stamp_pkey PRIMARY KEY (tenant_id, org_unit_id),
-  CONSTRAINT org_unit_stamp_source_ck CHECK (source IN ('generated', 'uploaded')),
-  CONSTRAINT org_unit_stamp_unit_fk FOREIGN KEY (tenant_id, org_unit_id) REFERENCES app.org_unit (tenant_id, id) ON DELETE CASCADE,
-  CONSTRAINT org_unit_stamp_blob_fk FOREIGN KEY (tenant_id, blob_id) REFERENCES app.document_blob (tenant_id, id) ON DELETE RESTRICT
-);
-CREATE INDEX org_unit_stamp_blob_idx ON app.org_unit_stamp (tenant_id, blob_id);
-
 CREATE TABLE app.document_template (
   id          uuid        NOT NULL DEFAULT app.uuid_v7(),
   tenant_id   uuid        NOT NULL,
@@ -110,7 +92,6 @@ CREATE TABLE app.document_template_version (
   -- {"placeholder": "field:<key>" | "request.number" | "requester.name" | ... }
   mapping          jsonb       NOT NULL DEFAULT '{}'::jsonb,
   signature_table  boolean     NOT NULL DEFAULT true,
-  stamps           boolean     NOT NULL DEFAULT true,
   created_by       uuid        NOT NULL,
   published_by     uuid,
   published_at     timestamptz,
@@ -167,7 +148,7 @@ CREATE TABLE app.generated_document (
   blob_id              uuid,
   file_name            text        NOT NULL,
   locale               text        NOT NULL,
-  -- [{ "userId", "name", "department", "stage", "onBehalfOf", "signedAt", "signature": bool, "stamp": bool }]
+  -- [{ "userId", "name", "department", "stage", "onBehalfOf", "signedAt", "signature": bool }]
   signers              jsonb       NOT NULL DEFAULT '[]'::jsonb,
   -- Why it failed (empty when ready).
   error                text        NOT NULL DEFAULT '',
@@ -192,18 +173,17 @@ DECLARE
   t text;
   k text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['user_signature', 'org_unit_stamp', 'document_template', 'document_template_version', 'generated_document'] LOOP
+  FOREACH t IN ARRAY ARRAY['user_signature', 'document_template', 'document_template_version', 'generated_document'] LOOP
     EXECUTE format('CREATE TRIGGER %I BEFORE INSERT OR UPDATE ON app.%I FOR EACH ROW EXECUTE FUNCTION app.tg_timestamps()', t || '_timestamps', t);
     EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE ON app.%I FOR EACH ROW EXECUTE FUNCTION app.tg_version()', t || '_version', t);
     k := CASE t WHEN 'user_signature' THEN $k$'tenant_id', 'user_id', 'locale'$k$
-                WHEN 'org_unit_stamp' THEN $k$'tenant_id', 'org_unit_id'$k$
                 ELSE $k$'tenant_id', 'id'$k$ END;
     EXECUTE format('CREATE TRIGGER %I AFTER INSERT OR UPDATE OR DELETE ON app.%I FOR EACH ROW EXECUTE FUNCTION app.tg_audit(%s)', t || '_audit', t, k);
   END LOOP;
 END
 $$;
 
--- A replaced or removed signature or stamp takes its image with it (nothing else points at it:
+-- A replaced or removed signature takes its image with it (nothing else points at it:
 -- generated documents carry their own copy inside the file).
 CREATE OR REPLACE FUNCTION app.tg_document_image_cleanup() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, app AS $$
@@ -212,7 +192,6 @@ BEGIN
     DELETE FROM app.document_blob b
      WHERE b.tenant_id = OLD.tenant_id AND b.id = OLD.blob_id
        AND NOT EXISTS (SELECT 1 FROM app.user_signature s WHERE s.tenant_id = b.tenant_id AND s.blob_id = b.id)
-       AND NOT EXISTS (SELECT 1 FROM app.org_unit_stamp s WHERE s.tenant_id = b.tenant_id AND s.blob_id = b.id)
        AND NOT EXISTS (SELECT 1 FROM app.document_template_version v WHERE v.tenant_id = b.tenant_id AND v.blob_id = b.id)
        AND NOT EXISTS (SELECT 1 FROM app.generated_document g WHERE g.tenant_id = b.tenant_id AND g.blob_id = b.id);
   END IF;
@@ -220,8 +199,6 @@ BEGIN
 END
 $$;
 CREATE TRIGGER user_signature_image_cleanup AFTER UPDATE OR DELETE ON app.user_signature
-  FOR EACH ROW EXECUTE FUNCTION app.tg_document_image_cleanup();
-CREATE TRIGGER org_unit_stamp_image_cleanup AFTER UPDATE OR DELETE ON app.org_unit_stamp
   FOR EACH ROW EXECUTE FUNCTION app.tg_document_image_cleanup();
 CREATE TRIGGER document_template_version_file_cleanup AFTER UPDATE OR DELETE ON app.document_template_version
   FOR EACH ROW EXECUTE FUNCTION app.tg_document_image_cleanup();
@@ -233,7 +210,7 @@ DO $$
 DECLARE
   t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['document_blob', 'user_signature', 'org_unit_stamp', 'document_template', 'document_template_version', 'generated_document'] LOOP
+  FOREACH t IN ARRAY ARRAY['document_blob', 'user_signature', 'document_template', 'document_template_version', 'generated_document'] LOOP
     EXECUTE format('ALTER TABLE app.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format($p$CREATE POLICY %I ON app.%I AS RESTRICTIVE FOR ALL TO app_rw, app_worker, app_ro
                      USING (tenant_id = (SELECT app.ctx_tenant())) WITH CHECK (tenant_id = (SELECT app.ctx_tenant()))$p$,
@@ -253,11 +230,6 @@ CREATE POLICY user_signature_own ON app.user_signature FOR ALL TO app_rw
 CREATE POLICY user_signature_admin_read ON app.user_signature FOR SELECT TO app_rw, app_ro USING ((SELECT app.ctx_is_people_admin()));
 CREATE POLICY user_signature_admin_delete ON app.user_signature FOR DELETE TO app_rw USING ((SELECT app.ctx_is_people_admin()));
 GRANT SELECT, INSERT, UPDATE, DELETE ON app.user_signature TO app_rw;
-
--- Stamps: people admins (they keep the departments).
-CREATE POLICY org_unit_stamp_admin ON app.org_unit_stamp FOR ALL TO app_rw
-  USING ((SELECT app.ctx_is_people_admin())) WITH CHECK ((SELECT app.ctx_is_people_admin()));
-GRANT SELECT, INSERT, UPDATE, DELETE ON app.org_unit_stamp TO app_rw;
 
 -- Templates: Studio members read; Studio authors write (scope per app and service is checked
 -- by the API with app.studio_has_role, as for every Studio action).
@@ -279,7 +251,6 @@ GRANT SELECT ON app.generated_document TO app_rw;
 -- (an upload becomes reachable only once a row they may write points at it).
 CREATE POLICY document_blob_follows_owner ON app.document_blob FOR SELECT TO app_rw, app_ro
   USING (EXISTS (SELECT 1 FROM app.user_signature s WHERE s.tenant_id = document_blob.tenant_id AND s.blob_id = document_blob.id)
-      OR EXISTS (SELECT 1 FROM app.org_unit_stamp s WHERE s.tenant_id = document_blob.tenant_id AND s.blob_id = document_blob.id)
       OR EXISTS (SELECT 1 FROM app.document_template_version v WHERE v.tenant_id = document_blob.tenant_id AND v.blob_id = document_blob.id)
       OR EXISTS (SELECT 1 FROM app.generated_document g WHERE g.tenant_id = document_blob.tenant_id AND g.blob_id = document_blob.id)
       OR created_by = (SELECT app.ctx_user()));
@@ -291,7 +262,6 @@ DROP POLICY IF EXISTS document_blob_follows_owner ON app.document_blob;
 DROP TABLE IF EXISTS app.generated_document;
 DROP TABLE IF EXISTS app.document_template_version;
 DROP TABLE IF EXISTS app.document_template;
-DROP TABLE IF EXISTS app.org_unit_stamp;
 DROP TABLE IF EXISTS app.user_signature;
 DROP TABLE IF EXISTS app.document_blob;
 DROP FUNCTION IF EXISTS app.tg_document_image_cleanup();

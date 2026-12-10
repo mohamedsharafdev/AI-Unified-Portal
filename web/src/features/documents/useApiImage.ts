@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSession } from '../../app/session';
 import { imageUrl } from './download';
 
-/** An API image (signature, stamp) as an object URL; refetched when key changes, null when there is none. */
+/** An API image (a signature) as an object URL; refetched when key changes, null when there is none. */
 export function useApiImage(path: string | null, key: string | undefined): string | null {
   const { api } = useSession();
   const want = path && key ? `${path}#${key}` : null;

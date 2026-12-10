@@ -52,7 +52,7 @@ const TEXT = 'text:';
 
 /**
  * A Word template of a service: upload the .docx, choose what fills each {{placeholder}}, and
- * whether the approvals table (name, department, date and time, with signatures and stamps) is added at the end. Someone else publishes it.
+ * whether the approvals table (name with the signature under it, department, date and time) is added at the end. Someone else publishes it.
  */
 export function TemplatePage() {
   const { t } = useTranslation();
@@ -61,7 +61,7 @@ export function TemplatePage() {
   const q = useQuery({ queryKey: ['studio', 'template', id], queryFn: () => api.get<TemplateDetail>(`/studio/documents/templates/${id}`), staleTime: 0 });
   const c = q.data ? (q.data.draft ?? q.data.published) : null;
   // The editor starts again from what was saved whenever the saved version changes.
-  const key = c ? [c.id, c.fileName, c.locale, c.signatureTable, c.stamps, JSON.stringify(c.mapping)].join('|') : 'none';
+  const key = c ? [c.id, c.fileName, c.locale, c.signatureTable, JSON.stringify(c.mapping)].join('|') : 'none';
   return (
     <QueryState isLoading={q.isLoading} error={q.error} retry={() => void q.refetch()} notFound={t('documents.studio.notFound')}>
       {q.data && <TemplateEditor key={key} d={q.data} />}
@@ -83,18 +83,12 @@ function TemplateEditor({ d }: { d: TemplateDetail }) {
 
   const [mapping, setMapping] = useState<Record<string, string>>(current?.mapping ?? {});
   const [signatureTable, setSignatureTable] = useState(current?.signatureTable ?? true);
-  const [stamps, setStamps] = useState(current?.stamps ?? true);
   const [locale, setLocale] = useState<DocLocale>(current?.locale ?? d.locale);
   const [busy, setBusy] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const nameOf = useUserNames(d.history.flatMap((v) => [v.createdBy, v.publishedBy]));
 
-  const dirty =
-    !!draft &&
-    (JSON.stringify(mapping) !== JSON.stringify(draft.mapping) ||
-      signatureTable !== draft.signatureTable ||
-      stamps !== draft.stamps ||
-      locale !== draft.locale);
+  const dirty = !!draft && (JSON.stringify(mapping) !== JSON.stringify(draft.mapping) || signatureTable !== draft.signatureTable || locale !== draft.locale);
   const unmapped = (current?.placeholders ?? []).filter((p) => !mapping[p]);
 
   const set = (next: TemplateDetail) => {
@@ -136,7 +130,7 @@ function TemplateEditor({ d }: { d: TemplateDetail }) {
   const save = () =>
     run(
       'save',
-      async () => set(await api.put<TemplateDetail>(`/studio/documents/templates/${id}/draft`, { mapping, signatureTable, stamps, locale })),
+      async () => set(await api.put<TemplateDetail>(`/studio/documents/templates/${id}/draft`, { mapping, signatureTable, locale })),
       t('documents.studio.saved'),
     );
   const startDraft = () => run('edit', async () => set(await api.post<TemplateDetail>(`/studio/documents/templates/${id}/draft`)));
@@ -376,13 +370,6 @@ function TemplateEditor({ d }: { d: TemplateDetail }) {
                         label={t('documents.studio.signatureTable')}
                         description={t('documents.studio.signatureTableHint')}
                       />
-                      <Switch
-                        checked={stamps && signatureTable}
-                        onChange={(e) => setStamps(e.currentTarget.checked)}
-                        disabled={!editable || !signatureTable}
-                        label={t('documents.studio.stamps')}
-                        description={t('documents.studio.stampsHint')}
-                      />
                     </>
                   ) : (
                     <ul className={classes.facts}>
@@ -390,19 +377,14 @@ function TemplateEditor({ d }: { d: TemplateDetail }) {
                         <IconLanguage size={16} aria-hidden />
                         {t('documents.studio.language')}: <b>{locale === 'ar' ? 'العربية' : 'English'}</b>
                       </li>
-                      {[
-                        [signatureTable, t('documents.studio.signatureTable')],
-                        [signatureTable && stamps, t('documents.studio.stamps')],
-                      ].map(([on, label]) => (
-                        <li key={String(label)} data-off={on ? undefined : true}>
-                          {on ? <IconCheck size={16} aria-hidden /> : <IconX size={16} aria-hidden />}
-                          {label}
-                          <VisuallyHidden>{on ? t('documents.studio.yes') : t('documents.studio.no')}</VisuallyHidden>
-                        </li>
-                      ))}
+                      <li data-off={signatureTable ? undefined : true}>
+                        {signatureTable ? <IconCheck size={16} aria-hidden /> : <IconX size={16} aria-hidden />}
+                        {t('documents.studio.signatureTable')}
+                        <VisuallyHidden>{signatureTable ? t('documents.studio.yes') : t('documents.studio.no')}</VisuallyHidden>
+                      </li>
                     </ul>
                   )}
-                  {signatureTable && <TablePreview locale={locale} images={stamps} />}
+                  {signatureTable && <TablePreview locale={locale} />}
                 </Stack>
               </Card>
             )}
@@ -518,7 +500,7 @@ function TagHelp({ detail }: { detail: TemplateDetail }) {
 }
 
 /** What the approvals table at the end of the document looks like. */
-function TablePreview({ locale, images }: { locale: DocLocale; images: boolean }) {
+function TablePreview({ locale }: { locale: DocLocale }) {
   const { t } = useTranslation();
   const tt = (k: string) => t(`documents.table.${k}`, { lng: locale });
   const cols = ['name', 'department', 'date', 'time'];
@@ -539,12 +521,9 @@ function TablePreview({ locale, images }: { locale: DocLocale; images: boolean }
           <tr>
             <td>
               <b>{tt('sampleName')}</b>
-              {images && <span className={classes.sigCell}>{tt('sampleName').split(' ')[0]}</span>}
+              <span className={classes.sigCell}>{tt('sampleName').split(' ')[0]}</span>
             </td>
-            <td>
-              {tt('sampleDept')}
-              {images && <span className={classes.stampDot} />}
-            </td>
+            <td>{tt('sampleDept')}</td>
             <td>10/12/2026</td>
             <td>09:15</td>
           </tr>

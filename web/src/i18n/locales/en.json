@@ -1763,7 +1763,7 @@
   "documents": {
     "signature": {
       "title": "My signature",
-      "subtitle": "Printed on the documents of requests you approve, with your department's stamp.",
+      "subtitle": "Printed under your name on the documents of requests you approve.",
       "ar": "Arabic signature",
       "en": "English signature",
       "arHint": "Used on documents in Arabic.",
@@ -1792,26 +1792,6 @@
       },
       "privacy": "Only you can see your signature here. It is printed only on documents of requests you approved, and when a document is in a language you have no signature for, your other signature is used."
     },
-    "stamp": {
-      "title": "Department stamp",
-      "hint": "Printed next to the signature of this department's people on approved documents.",
-      "none": "No stamp yet",
-      "make": "Make from the name",
-      "remake": "Make again from the name",
-      "upload": "Upload a scanned stamp",
-      "use": "Use this stamp",
-      "notSaved": "Not saved yet",
-      "remove": "Remove stamp",
-      "removeTitle": "Remove this stamp?",
-      "removeMessage": "Documents made from now on will show no stamp for this department.",
-      "saved": "Stamp saved",
-      "removed": "Stamp removed",
-      "alt": "Stamp of {{name}}",
-      "source": {
-        "generated": "Made from the name",
-        "uploaded": "Scanned stamp"
-      }
-    },
     "request": {
       "title": "Documents",
       "hint": "Made when the request was approved, with the approvers' signatures.",
@@ -1824,7 +1804,7 @@
     },
     "studio": {
       "title": "Word documents",
-      "subtitle": "Made automatically when a request is approved, with a table of who approved it, their signatures and stamps.",
+      "subtitle": "Made automatically when a request is approved, with a table of who approved it and their signatures.",
       "add": "Add Word template",
       "none": "No Word documents yet. Add one to give every approved request a letter or certificate.",
       "off": "Off",
@@ -1877,11 +1857,9 @@
       "groupRequest": "The request",
       "groupRequester": "The requester",
       "groupOther": "Other",
-      "optionsTitle": "Signatures and stamps",
+      "optionsTitle": "Signature table",
       "signatureTable": "Add the approvals table at the end",
       "signatureTableHint": "One row per approver: name, department, date and time.",
-      "stamps": "Show each approver's signature and stamp",
-      "stampsHint": "The signature goes under the name and the department stamp under the department. Stamps are kept on the Departments page.",
       "tablePreview": "How the approvals table looks",
       "discard": "Discard draft",
       "discardTitle": "Discard this draft?",
