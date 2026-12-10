@@ -68,6 +68,13 @@ export async function expectAccessible(page: Page, label: string): Promise<void>
 }
 
 /** Menu item in the navigation; on phones the menu opens first. */
+/** The self portal (what waits for you, your requests) is the logo in the top bar. */
+export async function openPortal(page: Page): Promise<void> {
+  await page.getByRole('banner').locator('a[href="/tasks/inbox"]').first().click();
+  await page.waitForURL(/\/tasks\/inbox/);
+  await page.waitForLoadState('networkidle');
+}
+
 /** Every service is behind New request in the top bar (a button on desktop, an icon on phones). */
 export async function openServices(page: Page): Promise<void> {
   await page

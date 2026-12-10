@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectAccessible, go, openMenuItem, signIn, openServices } from './support/portal';
+import { expectAccessible, go, openMenuItem, signIn, openServices, openPortal } from './support/portal';
 
 /**
  * Automatic delegation during leave (Phase 5): the Annual leave service hands the
@@ -59,7 +59,7 @@ test('Approved leave hands the requester approvals to the stand-in for those day
     .textContent())!;
 
   const omar = await signIn(browser, 'omar', 'en');
-  await openMenuItem(omar, /Inbox/);
+  await openPortal(omar);
   await omar.getByRole('link', { name: number }).click();
   await omar
     .getByRole('button', { name: /^Approve$/ })

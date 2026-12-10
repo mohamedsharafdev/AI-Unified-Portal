@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectAccessible, go, openMenuItem, signIn, openServices } from './support/portal';
+import { expectAccessible, go, signIn, openServices, openPortal } from './support/portal';
 
 /**
  * Phase 4: a Job Change Request (loaded from its JSON definition through the
@@ -23,7 +23,7 @@ async function openFromInbox(page: Page, number: string) {
   await expect
     .poll(
       async () => {
-        await openMenuItem(page, /Inbox|الوارد/);
+        await openPortal(page);
         return page.getByRole('link', { name: number }).count();
       },
       { timeout: 30_000 },

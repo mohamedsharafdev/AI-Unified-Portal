@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Page, request, test } from '@playwright/test';
-import { expectAccessible, go, openMenuItem, signIn, openServices } from './support/portal';
+import { expectAccessible, go, openMenuItem, signIn, openServices, openPortal } from './support/portal';
 
 /**
  * The owner's end-to-end Case Workflow test (Phase 5), the same steps as
@@ -178,7 +178,7 @@ test('End to end: add an employee, design the service and flow, request, approve
   await expect
     .poll(async () => ((await (await api.get(TEAMS)).json()) as { text: string }[]).some((m) => m.text.includes(number)), { timeout: 30_000 })
     .toBe(true);
-  await openMenuItem(omar, /Inbox/);
+  await openPortal(omar);
   await omar.getByRole('link', { name: number }).click();
   await decide(omar, /^Approve$/);
   await expect(omar.getByText(/Approved/).first()).toBeVisible();
@@ -186,7 +186,7 @@ test('End to end: add an employee, design the service and flow, request, approve
   // Faisal, head of Sales, is next; he rejects with a comment.
   await expectMail(api, 'faisal.alharbi@demo.example', new RegExp(`Approval needed: ${number}`));
   const faisal = await signIn(browser, 'faisal', 'en');
-  await openMenuItem(faisal, /Inbox/);
+  await openPortal(faisal);
   await faisal.getByRole('link', { name: number }).click();
   await expect(faisal.getByText('Department head').first()).toBeVisible();
   await shot(faisal, 'e06-department-head-decision');

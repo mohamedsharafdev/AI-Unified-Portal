@@ -22,7 +22,7 @@
     "home": "Home",
     "myTasks": "My tasks",
     "draft": "Drafts",
-    "inbox": "Inbox",
+    "inbox": "Self portal",
     "todo": "To-Do",
     "myRequests": "My requests",
     "completed": "Completed",
@@ -1606,8 +1606,8 @@
     }
   },
   "inbox": {
-    "title": "Inbox",
-    "hint": "Everything waiting for you, from every service: decisions to make and work assigned to you.",
+    "title": "Self portal",
+    "hint": "Your requests and everything waiting for you, from every service, in one place.",
     "listLabel": "Waiting for you",
     "filterLabel": "Show",
     "filter": {

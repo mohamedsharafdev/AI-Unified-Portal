@@ -79,14 +79,12 @@ export function Layout() {
     refetchInterval: 60_000,
   });
   const c = counters.data;
-  const waiting = (c?.inbox ?? 0) + (c?.todo ?? 0);
 
   const studio = me.roles.some((r) => r.startsWith('studio.'));
   const admin = me.roles.includes('studio.admin');
 
   const links: TopLink[] = [
-    // The inbox is the portal's one place; new requests start from the New request button.
-    { to: '/tasks/inbox', label: t('nav.inbox'), count: waiting, match: ['/requests/', '/tasks/todo', '/tasks/open'] },
+    // No tabs: the self portal (the logo) is the one place, New request starts a request, the bell counts what waits.
   ];
   const isActive = (l: TopLink) =>
     location.pathname === l.to || location.pathname.startsWith(`${l.to}/`) || !!l.match?.some((m) => location.pathname.startsWith(m));
@@ -200,7 +198,8 @@ export function Layout() {
             </span>
           </UnstyledButton>
 
-          <Box component="nav" aria-label={t('nav.main')} className={classes.links} visibleFrom="md">
+          {/* Empty while the top bar has no tabs; kept so the layout's spacing and any future tab stay in place. */}
+          <Box component="div" className={classes.links} visibleFrom="md">
             {links.map((l) => (
               <Link key={l.to} to={l.to} className={classes.link} data-active={isActive(l) || undefined} aria-current={isActive(l) ? 'page' : undefined}>
                 {l.label}

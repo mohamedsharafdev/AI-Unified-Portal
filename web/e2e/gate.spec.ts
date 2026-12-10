@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectAccessible, go, openMenuItem, signIn, openServices } from './support/portal';
+import { expectAccessible, go, openMenuItem, signIn, openServices, openPortal } from './support/portal';
 
 /**
  * Phase 2 gate: a user completes a request from the portal to closure, with no
@@ -19,9 +19,9 @@ async function requestNumber(page: Page): Promise<string> {
   return n!;
 }
 
-/** The approver finds the request in the Inbox, opens it and approves. */
-async function approveFromInbox(page: Page, number: string, labels: { inbox: RegExp; approve: RegExp; done: RegExp }) {
-  await openMenuItem(page, labels.inbox);
+/** The approver finds the request in the self portal, opens it and approves. */
+async function approveFromInbox(page: Page, number: string, labels: { approve: RegExp; done: RegExp }) {
+  await openPortal(page);
   await expectAccessible(page, 'inbox');
   await page.getByRole('link', { name: number }).click();
   await expect(page.getByRole('heading', { level: 2, name: /Your decision|قرارك/ })).toBeVisible();
@@ -84,10 +84,10 @@ test('English: IT equipment request goes through IT and Finance to closure', asy
   await expectAccessible(layla, 'request page');
 
   const omar = await signIn(browser, 'omar', 'en', vp);
-  await approveFromInbox(omar, number, { inbox: /Inbox/, approve: /^Approve$/, done: /^Approved$/ });
+  await approveFromInbox(omar, number, { approve: /^Approve$/, done: /^Approved$/ });
 
   const sara = await signIn(browser, 'sara', 'en', vp);
-  await approveFromInbox(sara, number, { inbox: /Inbox/, approve: /^Approve$/, done: /^Approved$/ });
+  await approveFromInbox(sara, number, { approve: /^Approve$/, done: /^Approved$/ });
 
   await expectClosed(layla, number, /^Closed$/, /Completed/);
   await expectAccessible(layla, 'closed request');
@@ -106,7 +106,7 @@ test('Arabic: leave request is approved by the line manager and closes', async (
   const layla = await signIn(browser, 'layla', 'ar', vp);
   // Signing in opens the inbox, the portal's one place.
   await expect(layla).toHaveURL(/\/tasks\/inbox/);
-  await expect(layla.getByRole('heading', { level: 1, name: 'صندوق الوارد' })).toBeVisible();
+  await expect(layla.getByRole('heading', { level: 1, name: 'الخدمة الذاتية' })).toBeVisible();
   await expectAccessible(layla, 'inbox ar');
 
   await openServices(layla);
@@ -130,7 +130,7 @@ test('Arabic: leave request is approved by the line manager and closes', async (
   const number = await requestNumber(layla);
 
   const omar = await signIn(browser, 'omar', 'ar', vp);
-  await approveFromInbox(omar, number, { inbox: /صندوق الوارد/, approve: /^موافقة$/, done: /^تمت الموافقة$/ });
+  await approveFromInbox(omar, number, { approve: /^موافقة$/, done: /^تمت الموافقة$/ });
 
   await expectClosed(layla, number, /^مغلق$/, /المكتملة/);
   await expectAccessible(layla, 'closed request ar');
@@ -149,7 +149,7 @@ test('A rejected request closes with the outcome shown to the requester', async 
   const number = await requestNumber(layla);
 
   const omar = await signIn(browser, 'omar', 'en');
-  await openMenuItem(omar, /Inbox/);
+  await openPortal(omar);
   await omar.getByRole('link', { name: number }).click();
   await omar.getByRole('button', { name: /^Reject$/ }).click();
   await expect(omar.getByText('A comment is required for this decision.')).toBeVisible();

@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import type { InboxItem, Page, TaskView } from '../api/types';
-import { formatRelative } from '../app/format';
+import { formatNumber, formatRelative } from '../app/format';
 import { useSession } from '../app/session';
 import classes from './NotificationsMenu.module.css';
 import { useUserNames } from './useUserNames';
@@ -92,6 +92,8 @@ export function NotificationsMenu() {
 
   const nameOf = useUserNames(notes.map((n) => n.who));
   const unread = notes.filter((n) => n.at > seen).length;
+  // With no Inbox tab in the top bar, the bell carries how many wait for you (decisions and assigned work).
+  const waiting = notes.filter((n) => n.kind !== 'finished').length;
   const shown = show === 'action' ? notes.filter((n) => n.kind !== 'finished') : notes;
   const today = new Date(now).toDateString();
   const groups: { label: string; items: Note[] }[] = [
@@ -133,14 +135,28 @@ export function NotificationsMenu() {
     >
       <Popover.Target>
         <Tooltip label={t('notifications.title')} disabled={opened}>
-          <Indicator disabled={!unread} color="gold.4" size={9} offset={9} withBorder processing={false}>
+          <Indicator
+            disabled={!waiting && !unread}
+            label={waiting ? formatNumber(waiting, language) : undefined}
+            color={waiting ? 'red.7' : 'gold.4'}
+            size={waiting ? 18 : 9}
+            offset={waiting ? 6 : 9}
+            withBorder
+            processing={false}
+            className={classes.badge}
+          >
             <ActionIcon
               variant="subtle"
               color="gray"
               size={38}
               radius="md"
               onClick={() => setOpened((o) => !o)}
-              aria-label={unread ? t('notifications.titleUnread', { n: unread }) : t('notifications.title')}
+              aria-label={[
+                unread ? t('notifications.titleUnread', { n: unread }) : t('notifications.title'),
+                waiting ? t('nav.waitingCount', { n: waiting }) : '',
+              ]
+                .filter(Boolean)
+                .join(', ')}
               aria-expanded={opened}
               className={classes.bell}
               data-open={opened || undefined}
