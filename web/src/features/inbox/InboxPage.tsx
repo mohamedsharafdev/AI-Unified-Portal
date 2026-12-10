@@ -1,11 +1,11 @@
 import { Avatar, Badge, Button, Card, Checkbox, Group, Popover, Table, Text, Textarea, TextInput, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconCheck, IconChecklist, IconClipboardText, IconSearch, IconSend, IconX } from '@tabler/icons-react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
-import type { InboxItem, Page, TaskView } from '../../api/types';
+import type { InboxItem, MyDecisions, Page, TaskView } from '../../api/types';
 import { formatDateTime } from '../../app/format';
 import { useSession } from '../../app/session';
 import { EmptyState } from '../../components/EmptyState';
@@ -209,13 +209,26 @@ export function InboxPage() {
   const more = moreWaiting;
   const countLabel = (n: number, hasMore: boolean) => (hasMore ? `${n}+` : String(n));
 
+  // By role: someone who decides (work waits for them, or they decided this month) gets the decision
+  // figures and "Waiting for me" first; everyone else sees their own requests first and no empty
+  // decision area. With nothing waiting, an approver's own requests come first too.
+  const tz = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
+  const decided = useQuery({ queryKey: ['my-decisions', tz], queryFn: () => api.get<MyDecisions>('/workflows/my-decisions', { tz }) });
+  const roleKnown = !loading && !decided.isLoading;
+  const approver = waiting.length > 0 || (decided.data?.month.decided ?? 0) > 0;
+  const waitingFirst = !roleKnown || waiting.length > 0;
+  const mine = <MyRequestsCard rows={MINE_ROWS} viewAll="/tasks/open" id="mine-requests" />;
+
   return (
     <>
       <PageHeader title={t('inbox.title')} subtitle={t('inbox.hint')} />
-      {!loading && <InboxFigures approvals={approvals.data?.pages.flat() ?? []} assigned={tasks.data?.pages.flatMap((p) => p.items).length ?? 0} now={now} />}
+      {roleKnown && approver && (
+        <InboxFigures approvals={approvals.data?.pages.flat() ?? []} assigned={tasks.data?.pages.flatMap((p) => p.items).length ?? 0} now={now} />
+      )}
       <div className={classes.layout} data-pane={paneOpen || undefined}>
         <div className={classes.listColumn}>
-          <section aria-labelledby="inbox-waiting">
+          {!waitingFirst && mine}
+          <section aria-labelledby="inbox-waiting" hidden={roleKnown && !approver}>
             <Card className={classes.panel} p={0}>
               <div className={classes.areaHead}>
                 <IconChecklist size={20} aria-hidden className={classes.areaIcon} />
@@ -317,7 +330,7 @@ export function InboxPage() {
               )}
             </Card>
           </section>
-          <MyRequestsCard rows={MINE_ROWS} viewAll="/tasks/open" id="mine-requests" />
+          {waitingFirst && mine}
           <CompletedCard rows={COMPLETED_ROWS} id="inbox-completed" />
         </div>
         {paneOpen && (
