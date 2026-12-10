@@ -1,3 +1,3 @@
 export { ApprovalCoreModule, ApprovalModule, ApprovalWorkerModule } from './approval.module';
-export { ApprovalService, type DecisionGuard, DecisionGuardRegistry, type DecideInput, type Decision, type DefinitionVersionView, type DryRunResult, type InboxItem, type StartApprovalInput } from './approval.service';
+export { ApprovalService, type DecisionGuard, DecisionGuardRegistry, type DecideInput, type Decision, type DefinitionVersionView, type DryRunResult, type InboxItem, type MyDecisions, type StartApprovalInput } from './approval.service';
 export { type ApprovalSpec, type ApproverRule, approvalSpecSchema, CONTEXT_BUILTINS, type SnapshotStage, type SpecIssue, type StageSpec, validateSpec } from './approval-spec';

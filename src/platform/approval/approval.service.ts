@@ -116,6 +116,22 @@ export interface InboxItem {
   /** Who made the request. */
   requestedBy: string;
   priority: number;
+  /** The stage's deadline (stage SLA); all null when the stage has none. */
+  slaStartedAt: string | null;
+  slaWarningAt: string | null;
+  slaDueAt: string | null;
+}
+
+/** The current user's own decisions, for the home page: per day for the last 7 days, and this month's on-time share. */
+export interface MyDecisions {
+  /** Oldest first, 7 entries ending today (in the given time zone). */
+  days: { date: string; count: number }[];
+  month: {
+    decided: number;
+    /** Decisions on a stage with a deadline, and how many of those were made by the deadline. */
+    withDeadline: number;
+    onTime: number;
+  };
 }
 
 /**
@@ -622,10 +638,14 @@ export class ApprovalService {
       user_id: string;
       opened_by: string;
       priority: number;
+      sla_started_at: Date | null;
+      sla_warning_at: Date | null;
+      sla_due_at: Date | null;
     }>(
       `WITH me AS (SELECT $2::uuid AS user_id UNION ALL SELECT unnest(app.delegators_of($1, $2, now())))
        SELECT DISTINCT ON (a.opened_at, a.step_id) a.step_id, a.task_id, t.number, t.short_description, t.sys_class_name, t.opened_by, t.priority,
               s.stage_key, a.opened_at, a.user_id,
+              d.started_at AS sla_started_at, d.warning_at AS sla_warning_at, d.due_at AS sla_due_at,
               (SELECT st ->> 'name' FROM jsonb_array_elements(i.approval_snapshot -> 'stages') st
                 WHERE st ->> 'key' = s.stage_key LIMIT 1) AS stage_name,
               (SELECT st ->> 'nameAr' FROM jsonb_array_elements(i.approval_snapshot -> 'stages') st
@@ -635,6 +655,7 @@ export class ApprovalService {
          JOIN app.approval_step s ON s.tenant_id = a.tenant_id AND s.id = a.step_id
          JOIN app.approval_instance i ON i.tenant_id = s.tenant_id AND i.id = s.instance_id
          JOIN app.task t ON t.tenant_id = a.tenant_id AND t.id = a.task_id AND t.deleted_at IS NULL
+         LEFT JOIN LATERAL app.step_deadline(a.tenant_id, a.step_id) d ON true
         -- Separation of duties: one's own requests never show as work, even through a delegation.
         WHERE a.tenant_id = $1 AND a.pending AND t.opened_by <> $2
           AND ($4::timestamptz IS NULL OR (a.opened_at, a.step_id) < ($4::timestamptz, $5::uuid))
@@ -655,7 +676,61 @@ export class ApprovalService {
       onBehalfOf: r.user_id === userId ? null : r.user_id,
       requestedBy: r.opened_by,
       priority: r.priority,
+      slaStartedAt: r.sla_started_at?.toISOString() ?? null,
+      slaWarningAt: r.sla_warning_at?.toISOString() ?? null,
+      slaDueAt: r.sla_due_at?.toISOString() ?? null,
     }));
+  }
+
+  /** The current user's own requests whose approval was sent back to them for changes (task ids, newest first). */
+  async returnedToMe(): Promise<string[]> {
+    const { tenantId, userId } = this.ctx();
+    const { rows } = await currentTx().query<{ task_id: string }>(
+      `SELECT i.task_id
+         FROM app.approval_instance i
+         JOIN app.task t ON t.tenant_id = i.tenant_id AND t.id = i.task_id AND t.deleted_at IS NULL AND t.closed_at IS NULL
+        WHERE i.tenant_id = $1 AND i.state = 'returned' AND t.opened_by = $2
+        ORDER BY i.updated_at DESC
+        LIMIT 200`,
+      [tenantId, userId],
+    );
+    return rows.map((r) => r.task_id);
+  }
+
+  /**
+   * The current user's approve, reject and return decisions: a count per day for the last 7 days
+   * (days in the given IANA time zone), and for this month how many were made by the stage's deadline.
+   */
+  async myDecisions(timeZone: string): Promise<MyDecisions> {
+    const { tenantId, userId } = this.ctx();
+    const { rows } = await currentTx().query<{ day: string; n: number }>(
+      `SELECT to_char(d.decided_at AT TIME ZONE $3, 'YYYY-MM-DD') AS day, count(*)::int AS n
+         FROM app.approval_decision d
+        WHERE d.tenant_id = $1 AND d.actor_id = $2 AND d.decision IN ('approve', 'reject', 'return')
+          AND d.decided_at >= (date_trunc('day', now() AT TIME ZONE $3) - interval '6 days') AT TIME ZONE $3
+        GROUP BY 1`,
+      [tenantId, userId, timeZone],
+    );
+    const { rows: m } = await currentTx().query<{ decided: number; with_deadline: number; on_time: number }>(
+      `SELECT count(*)::int AS decided,
+              count(dl.due_at)::int AS with_deadline,
+              count(*) FILTER (WHERE dl.due_at IS NOT NULL AND d.decided_at <= dl.due_at)::int AS on_time
+         FROM app.approval_decision d
+         LEFT JOIN LATERAL app.step_deadline(d.tenant_id, d.step_id) dl ON true
+        WHERE d.tenant_id = $1 AND d.actor_id = $2 AND d.decision IN ('approve', 'reject', 'return')
+          AND d.decided_at >= date_trunc('month', now() AT TIME ZONE $3) AT TIME ZONE $3`,
+      [tenantId, userId, timeZone],
+    );
+    const counts = new Map(rows.map((r) => [r.day, r.n]));
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(`${today}T12:00:00Z`);
+      d.setUTCDate(d.getUTCDate() - (6 - i));
+      const date = d.toISOString().slice(0, 10);
+      return { date, count: counts.get(date) ?? 0 };
+    });
+    const r = m[0]!;
+    return { days, month: { decided: r.decided, withDeadline: r.with_deadline, onTime: r.on_time } };
   }
 
   /** The open step of this task waiting for the current user (directly or as a delegate), or null. */

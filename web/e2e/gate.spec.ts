@@ -55,6 +55,7 @@ test('English: IT equipment request goes through IT and Finance to closure', asy
   const layla = await signIn(browser, 'layla', 'en', vp);
   await expectAccessible(layla, 'home');
 
+  await openMenuItem(layla, /^Services$/);
   await layla.getByRole('link', { name: /^IT equipment request/ }).click();
   await expect(layla.getByRole('heading', { level: 1, name: 'IT equipment request' })).toBeVisible();
   await expectAccessible(layla, 'service form');
@@ -103,9 +104,10 @@ test('Arabic: leave request is approved by the line manager and closes', async (
   const phone = info.project.name === 'phone';
   const vp = phone ? { viewport: { width: 412, height: 915 }, isMobile: true } : {};
   const layla = await signIn(browser, 'layla', 'ar', vp);
-  await expect(layla.getByRole('heading', { level: 1 })).toContainText('أهلًا');
+  await expect(layla.getByRole('heading', { level: 1 })).toContainText(/صباح الخير|مساء الخير/);
   await expectAccessible(layla, 'home ar');
 
+  await openMenuItem(layla, /^الخدمات$/);
   await layla.getByRole('link', { name: /^طلب إجازة/ }).click();
   await expect(layla.getByRole('heading', { level: 1, name: 'طلب إجازة' })).toBeVisible();
   await layla.getByRole('combobox', { name: 'نوع الإجازة' }).click();

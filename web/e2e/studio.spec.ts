@@ -5,7 +5,7 @@ import { expectAccessible, go, openMenuItem, signIn } from './support/portal';
  * Phase 4 gate, in the browser: a designer builds a new Case Workflow service in
  * the Studio screens (service, form fields, who sees what per stage, approval
  * flow), checks it and sends it for review; a publisher publishes it; an
- * employee finds it on Home (by an Arabic search word) and opens it.
+ * employee finds it under Services (by an Arabic search word) and opens it.
  */
 const shots = process.env.SHOTS_DIR;
 async function shot(page: Page, name: string) {
@@ -20,7 +20,7 @@ async function pickOption(page: Page, label: string | RegExp, option: string | R
   await page.getByRole('option', { name: option }).first().click();
 }
 
-test('Studio: build, check, review and publish a new service; it appears on Home', async ({ browser }, info) => {
+test('Studio: build, check, review and publish a new service; it appears under Services', async ({ browser }, info) => {
   test.skip(info.project.name === 'phone', 'the phone layout is checked by the Arabic run below');
   const huda = await signIn(browser, 'huda', 'en');
   await openMenuItem(huda, /Studio/);
@@ -108,8 +108,9 @@ test('Studio: build, check, review and publish a new service; it appears on Home
   await sara.getByRole('button', { name: 'Publish' }).click();
   await expect(sara.getByText('Published').first()).toBeVisible();
 
-  // Employee: the new service is on Home, found by an Arabic search word.
+  // Employee: the new service is under Services, found by an Arabic search word.
   const layla = await signIn(browser, 'layla', 'ar');
+  await openMenuItem(layla, /^الخدمات$/);
   await expect(layla.getByRole('heading', { level: 3, name: /سير عمل الطلبات|Case Workflow/ })).toBeVisible();
   await layla.getByRole('searchbox', { name: 'البحث في الخدمات' }).fill('كروت');
   await expect(layla.getByRole('link', { name: new RegExp(`^بطاقات العمل ${stamp}`) })).toBeVisible();

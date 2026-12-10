@@ -113,12 +113,20 @@ describe('approval engine (contract: test_dummy class)', () => {
     const taskId = await newTask();
     const { stepId } = await start(taskId, 100);
     await decide(u.manager!, taskId, stepId, 'return', { comment: 'Attach the quote' });
+    // Home page: the request waits for its requester, and the decision counts for the approver today.
+    expect(await asUser(t, t.alice, () => approvals.returnedToMe())).toContain(taskId);
+    expect(await asUser(t, t.bob, () => approvals.returnedToMe())).not.toContain(taskId);
+    const mine = await asUser(t, u.manager!, () => approvals.myDecisions('Asia/Dubai'));
+    expect(mine.days).toHaveLength(7);
+    expect(mine.days.at(-1)!.count).toBeGreaterThanOrEqual(1);
+    expect(mine.month.decided).toBeGreaterThanOrEqual(mine.days.at(-1)!.count);
     const ev = (await lastEvents(taskId, 'approval.returned')).at(0)!;
     expect(ev.payload).toMatchObject({ pause_sla: true, on_return: 'restart' });
     await expect(asUser(t, t.bob, () => approvals.resubmit(taskId))).rejects.toMatchObject({ response: { code: 'not_requester' } });
     const { stepId: again } = await asUser(t, t.alice, () => approvals.resubmit(taskId));
     const view = await asUser(t, t.alice, () => approvals.forTask(taskId));
     expect(view!.steps.find((s) => s.id === again)).toMatchObject({ stage_key: 'manager', round: 2 });
+    expect(await asUser(t, t.alice, () => approvals.returnedToMe())).not.toContain(taskId);
   });
 
   it('resumes at the returning stage when the definition says so (onReturn = resume)', async () => {

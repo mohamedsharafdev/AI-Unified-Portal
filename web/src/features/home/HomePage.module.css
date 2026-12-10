@@ -1,278 +1,363 @@
-.panel {
-  background: var(--app-surface);
-  border-color: var(--app-border);
+/* Greeting: who, what needs them, and today's date at the far end. */
+.greet {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--mantine-spacing-md);
+  margin-bottom: var(--mantine-spacing-lg);
+  animation: app-enter var(--app-dur-2) var(--app-ease) both;
 }
 
-/* Categories of one module side by side; each lists its services as rows. */
-.categories {
+.greetTitle {
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  line-height: 1.2;
+  color: var(--app-navy);
+}
+
+.greetText {
+  margin-top: 4px;
+  color: var(--app-text-muted);
+}
+
+.today {
+  margin-inline-start: auto;
+  font-size: var(--mantine-font-size-sm);
+  color: var(--app-text-muted);
+  white-space: nowrap;
+
+  @media (max-width: 48em) {
+    display: none;
+  }
+}
+
+/* Four figures in a row; on a phone they scroll sideways so decisions stay near the top. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
+  margin-bottom: var(--mantine-spacing-lg);
+  animation: app-enter var(--app-dur-2) var(--app-ease) both;
+  animation-delay: 40ms;
+
+  @media (max-width: 62em) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 36em) {
+    grid-template-columns: repeat(4, 82%);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding: 4px 6px 12px;
+    margin: -4px -6px var(--mantine-spacing-md);
+
+    & > * {
+      scroll-snap-align: start;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 4px;
+    border-radius: var(--mantine-radius-md);
+  }
+}
+
+/* Decisions on the left, your requests and shortcuts on the right; one column on narrow screens. */
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--mantine-spacing-md);
+  align-items: start;
+  animation: app-enter var(--app-dur-2) var(--app-ease) both;
+  animation-delay: 80ms;
+
+  @media (max-width: 62em) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.side {
   display: grid;
   gap: var(--mantine-spacing-md);
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
-  align-items: start;
 }
 
-.category {
-  background: var(--app-surface);
-  border-color: var(--app-border);
+.card {
   overflow: hidden;
 }
 
-/* A small coloured tile with the service's picture. */
-.serviceIcon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border-radius: var(--mantine-radius-md);
-  background: var(--mantine-color-brand-light);
-  color: var(--mantine-color-brand-7);
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding: 14px var(--mantine-spacing-lg);
+  border-bottom: 1px solid var(--app-border);
 }
 
-.categoryName {
-  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md) 6px;
+.cardTitle {
+  flex: 1;
+  font-size: var(--mantine-font-size-lg);
+  font-weight: 600;
+  color: var(--app-navy);
 }
 
-.serviceList {
+.list {
   list-style: none;
   margin: 0;
-  padding: 0 0 6px;
+  padding: 0;
 
-  & li + li {
+  & > li + li {
     border-top: 1px solid var(--app-border);
   }
 }
 
-.service {
+.item {
   display: flex;
   align-items: center;
-  gap: var(--mantine-spacing-sm);
-  width: 100%;
-  min-height: 56px;
-  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
-  color: inherit;
-  text-decoration: none;
-  transition: background-color 120ms ease;
+  gap: 14px;
+  padding: 12px var(--mantine-spacing-lg);
+  transition: background-color var(--app-dur-1) var(--app-ease);
 
   @mixin hover {
-    background: var(--app-canvas);
+    background: var(--app-row-hover);
   }
 
-  &:focus-visible {
-    outline: 2px solid var(--mantine-primary-color-filled);
-    outline-offset: -2px;
+  @media (max-width: 36em) {
+    gap: 10px;
+    padding-inline: var(--mantine-spacing-md);
   }
 }
 
-.serviceText {
+.doneItem {
+  overflow: hidden;
+}
+
+.itemText {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.arrow {
-  transition: transform 120ms ease;
-
-  [dir='rtl'] & {
-    transform: scaleX(-1);
-  }
-}
-
-.search {
-  flex: 1 1 16rem;
-  max-width: 24rem;
-}
-
-.module {
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--app-border);
-}
-
-.service .arrow {
-  flex-shrink: 0;
-  color: var(--mantine-color-brand-7);
-}
-
-.service:hover .arrow {
-  transform: translateX(3px);
-
-  [dir='rtl'] & {
-    transform: scaleX(-1) translateX(3px);
-  }
-}
-
-.flip {
-  [dir='rtl'] & {
-    transform: scaleX(-1);
-  }
-}
-
-/* The welcome card: the deep frame into the brand colour, greeting on the start side, the rings at the far end. */
-.hero {
-  position: relative;
-  overflow: hidden;
   display: grid;
-  gap: var(--mantine-spacing-xl);
-  padding: var(--mantine-spacing-xl) var(--mantine-spacing-lg);
-  margin-bottom: var(--mantine-spacing-lg);
-  border-radius: var(--mantine-radius-lg);
-  background: var(--app-hero-bg);
-  color: #fff;
-  box-shadow: var(--mantine-shadow-lg);
-  min-height: 15rem;
-  align-content: space-between;
+  gap: 1px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--mantine-radius-sm);
 
-  [dir='rtl'] & {
-    background: var(--app-hero-bg-rtl);
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 3px;
   }
-
-  @media (min-width: $mantine-breakpoint-sm) {
-    padding: var(--mantine-spacing-xl) calc(var(--mantine-spacing-xl) + 4px);
-  }
-}
-
-.heroText,
-.shortcuts {
-  position: relative;
-  max-width: 40rem;
-}
-
-.heroEyebrow,
-.heroLabel {
-  font-size: var(--mantine-font-size-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: rgba(255, 255, 255, 0.72);
-  margin-bottom: 6px;
-}
-
-.heroTitle {
-  color: #fff;
-  font-size: rem(30);
-  line-height: 1.2;
-
-  @media (min-width: $mantine-breakpoint-sm) {
-    font-size: rem(34);
-  }
-}
-
-.heroSubtitle {
-  color: rgba(255, 255, 255, 0.86);
-  margin-top: 6px;
-}
-
-.heroAction {
-  margin-top: var(--mantine-spacing-md);
-  background: var(--mantine-color-gold-4);
-  color: var(--app-navy);
 
   @mixin hover {
-    background: var(--mantine-color-gold-3);
+    & .itemTitle {
+      color: var(--mantine-color-brand-7);
+    }
   }
 }
 
-.shortcut {
-  color: var(--mantine-color-brand-8);
+.ref {
+  font-size: var(--mantine-font-size-xs);
   font-weight: 600;
-  box-shadow: var(--mantine-shadow-sm);
+  letter-spacing: 0.02em;
+  color: var(--mantine-color-brand-7);
+  font-variant-numeric: tabular-nums;
 }
 
-.rings {
-  position: absolute;
-  inset-inline-end: -36px;
-  top: 50%;
-  translate: 0 -50%;
-  width: 300px;
-  height: auto;
-  pointer-events: none;
+.itemTitle {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--app-dur-1) var(--app-ease);
+}
 
-  @media (max-width: $mantine-breakpoint-sm) {
-    width: 200px;
-    inset-inline-end: -60px;
-    top: 30%;
-    opacity: 0.55;
+.meta {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--app-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @media (max-width: 36em) {
+    white-space: normal;
   }
 }
 
-.rings circle {
-  fill: none;
-  stroke-width: 9;
-}
-
-.ringGold {
-  stroke: var(--mantine-color-gold-4);
-  stroke-opacity: 0.75;
-}
-
-.ringWhite {
-  stroke: #fff;
-  stroke-opacity: 0.35;
-}
-
-.ringTeal {
-  stroke: #7599d8;
-  stroke-opacity: 0.6;
-}
-
-/* Four figures under the card. */
-.stat {
+/* A request's approval stages: done in blue, the one sent back to you in gold. */
+.track {
   display: flex;
-  flex-direction: row;
+  gap: 4px;
+  max-width: 220px;
+  margin: 6px 0 3px;
+
+  & i {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--app-border);
+  }
+
+  & i[data-done] {
+    background: var(--mantine-color-brand-6);
+  }
+
+  & i[data-here] {
+    background: var(--app-gold);
+  }
+}
+
+.pri {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+  flex-shrink: 0;
+
+  & b {
+    width: 4px;
+    border-radius: 1px;
+    background: var(--app-border-strong);
+  }
+
+  & b:nth-child(1) {
+    height: 7px;
+  }
+
+  & b:nth-child(2) {
+    height: 12px;
+  }
+
+  & b:nth-child(3) {
+    height: 18px;
+  }
+
+  &[data-level='1'] b:nth-child(1) {
+    background: var(--mantine-color-brand-6);
+  }
+
+  &[data-level='2'] b:nth-child(-n + 2) {
+    background: var(--app-gold);
+  }
+
+  &[data-level='3'] b {
+    background: var(--app-danger);
+  }
+
+  @media (max-width: 36em) {
+    display: none;
+  }
+}
+
+.emptyMine {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
+}
+
+/* Start again: three tiles, and the way to every service. */
+.quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px var(--mantine-spacing-lg) var(--mantine-spacing-lg);
+
+  @media (max-width: 36em) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: var(--mantine-spacing-md);
+  }
+}
+
+.q {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 12px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-md);
   background: var(--app-surface);
-  border-color: var(--app-border);
   color: inherit;
   text-decoration: none;
   transition:
-    box-shadow var(--app-dur-2) var(--app-ease),
-    transform var(--app-dur-2) var(--app-ease);
+    border-color var(--app-dur-1) var(--app-ease),
+    transform var(--app-dur-1) var(--app-ease),
+    box-shadow var(--app-dur-1) var(--app-ease);
 
   @mixin hover {
-    transform: translateY(-2px);
-    box-shadow: var(--mantine-shadow-md);
+    border-color: var(--mantine-color-brand-3);
+    transform: translateY(-1px);
+    box-shadow: var(--mantine-shadow-sm);
   }
 
   &:focus-visible {
-    outline: 2px solid var(--mantine-primary-color-filled);
+    outline: 2px solid var(--mantine-color-brand-6);
     outline-offset: 2px;
   }
+
+  @media (max-width: 36em) {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+
+    & .qIcon {
+      grid-row: span 2;
+    }
+  }
 }
 
-.statIcon {
+.qIcon {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
   background: var(--mantine-color-brand-light);
-  color: var(--mantine-color-brand-text);
+  color: var(--mantine-color-brand-7);
+}
 
-  /* Five colours only: navy, blue, gold (and greys); red is kept for errors. */
-  &[data-tone='teal'] {
-    background: rgba(15, 42, 92, 0.08);
-    color: var(--app-navy);
-  }
+.qName {
+  font-weight: 500;
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.3;
+}
 
-  &[data-tone='yellow'] {
-    background: var(--mantine-color-gold-0);
-    color: var(--mantine-color-gold-7);
-  }
+.qNote {
+  font-size: var(--mantine-font-size-xs);
+  color: var(--app-text-muted);
+}
 
-  &[data-tone='green'] {
-    background: var(--mantine-color-brand-light);
-    color: var(--mantine-color-brand-7);
-  }
+.allServices {
+  grid-column: 1 / -1;
+  justify-self: end;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  color: var(--mantine-color-brand-7);
+  text-decoration: none;
 
-  :global([data-mantine-color-scheme='dark']) &[data-tone='teal'] {
-    background: rgba(117, 153, 216, 0.15);
-    color: #c3cde0;
+  &:hover {
+    text-decoration: underline;
   }
 }
 
-.statValue {
-  font-size: rem(24);
-  font-weight: 700;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
+.skeleton {
+  display: grid;
+  gap: 10px;
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-8);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+
+  & i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
 }

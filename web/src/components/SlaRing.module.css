@@ -1,0 +1,53 @@
+.ring {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+
+  & svg {
+    position: absolute;
+    inset: 0;
+    transform: rotate(-90deg);
+  }
+
+  [dir='rtl'] & svg {
+    transform: rotate(-90deg) scaleY(-1);
+  }
+}
+
+.track {
+  fill: none;
+  stroke: var(--app-border);
+  stroke-width: 3.5;
+}
+
+.arc {
+  fill: none;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke: var(--mantine-color-brand-6);
+  transition: stroke-dasharray var(--app-dur-3) var(--app-ease);
+
+  [data-tone='warn'] & {
+    stroke: var(--app-gold);
+  }
+
+  [data-tone='bad'] & {
+    stroke: var(--app-danger);
+  }
+}
+
+.text {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--app-navy);
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+
+  [data-tone='none'] & {
+    color: var(--app-text-muted);
+    font-weight: 500;
+  }
+}

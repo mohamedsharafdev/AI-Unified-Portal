@@ -10,7 +10,7 @@ import { expectAccessible, go, openMenuItem, signIn } from './support/portal';
  *  2. Omar makes a group for the people allowed to order business cards and puts Noura in it.
  *  3. Huda designs the service (form + flow: line manager, then department head)
  *     and limits it to that group; Sara publishes it.
- *  4. Noura finds it on Home and submits it: "request received" arrives by email.
+ *  4. Noura finds it under Services and submits it: "request received" arrives by email.
  *  5. Omar gets "approval needed" (email and Teams) and approves; Faisal rejects
  *     with a comment: "request rejected" arrives in Noura's inbox.
  *
@@ -154,11 +154,13 @@ test('End to end: add an employee, design the service and flow, request, approve
 
   // Only the group sees it: Khalid (not in the group) does not.
   const khalid = await signIn(browser, 'khalid', 'en');
+  await openMenuItem(khalid, /^Services$/);
   await expect(khalid.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(khalid.getByRole('link', { name: new RegExp(SERVICE) })).toHaveCount(0);
 
   // 4. Noura requests it, in Arabic.
   const noura = await signIn(browser, 'noura', 'ar');
+  await openMenuItem(noura, /^الخدمات$/);
   await noura.getByRole('link', { name: new RegExp(`^${SERVICE_AR}`) }).click();
   await noura.getByLabel(/^التفاصيل/).fill('بطاقات باسمي ومسماي الجديد، فرع جدة.');
   await noura.getByLabel(/عدد العلب/).fill('2');

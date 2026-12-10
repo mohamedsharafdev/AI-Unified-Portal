@@ -67,6 +67,8 @@
     "GET /api/v1/tasks/todo",
     "GET /api/v1/workflows/:taskId",
     "GET /api/v1/workflows/inbox",
+    "GET /api/v1/workflows/my-decisions",
+    "GET /api/v1/workflows/returned-to-me",
     "POST /api/v1/admin/catalog/forms",
     "POST /api/v1/admin/catalog/forms/versions/:id/publish",
     "POST /api/v1/admin/catalog/services",

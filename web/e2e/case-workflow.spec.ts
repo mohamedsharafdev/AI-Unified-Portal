@@ -42,6 +42,7 @@ async function decide(page: Page, decision: RegExp, comment?: string) {
 test('Job change request: stage fields, return and resubmit, fulfilment, closure', async ({ browser }, info) => {
   test.skip(info.project.name === 'phone', 'the phone layout is checked by the Arabic run below');
   const layla = await signIn(browser, 'layla', 'en');
+  await openMenuItem(layla, /^Services$/);
   await layla.getByRole('link', { name: /^Job change request/ }).click();
   await expect(layla.getByRole('heading', { level: 1, name: 'Job change request' })).toBeVisible();
   // Auto-filled from the sign-in (SSO) profile, read-only; approver-only fields are not on the form.
@@ -178,6 +179,7 @@ test('Arabic on a phone: fish quotation with a file, branch manager, procurement
   test.skip(info.project.name !== 'phone', 'phone layout');
   const vp = { viewport: { width: 412, height: 915 }, isMobile: true };
   const layla = await signIn(browser, 'layla', 'ar', vp);
+  await openMenuItem(layla, /^الخدمات$/);
   await layla.getByRole('link', { name: /^عرض سعر أسماك/ }).click();
   await expect(layla.getByLabel('الفرع')).toHaveValue('Jeddah');
   await layla.getByRole('textbox', { name: 'المورد', exact: true }).fill('صيد البحر الأحمر');

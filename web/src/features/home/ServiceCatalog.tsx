@@ -8,7 +8,7 @@ import type { CatalogItem } from '../../api/types';
 import { useSession } from '../../app/session';
 import { EmptyState } from '../../components/EmptyState';
 import { QueryState } from '../../components/QueryState';
-import classes from './HomePage.module.css';
+import classes from './ServiceCatalog.module.css';
 import { serviceIcon } from './serviceIcon';
 
 /** Folds case, Arabic diacritics and letter variants, so "اجازة" finds "إجازة" and "Leave" finds "leave". */

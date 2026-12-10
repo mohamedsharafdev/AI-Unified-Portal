@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { notFound } from '../shared/errors/domain-error';
+import { invalid, notFound } from '../shared/errors/domain-error';
 import { parseBody } from '../shared/http/validation';
 import { ApprovalService } from './approval.service';
 
@@ -12,6 +12,15 @@ const decisionBody = z.object({
 });
 const resubmitBody = z.object({ context: z.record(z.string(), z.unknown()).optional() });
 
+function validTimeZone(tz: string | undefined): string {
+  if (!tz) return 'UTC';
+  try {
+    return new Intl.DateTimeFormat('en', { timeZone: tz }).resolvedOptions().timeZone;
+  } catch {
+    throw invalid('invalid_time_zone', 'tz must be an IANA time zone, such as Asia/Dubai');
+  }
+}
+
 @Controller('workflows')
 export class ApprovalController {
   constructor(private readonly approvals: ApprovalService) {}
@@ -20,6 +29,18 @@ export class ApprovalController {
   inbox(@Query('limit') limit?: string, @Query('afterOpenedAt') afterOpenedAt?: string, @Query('afterStepId') afterStepId?: string) {
     const after = afterOpenedAt && afterStepId ? { openedAt: afterOpenedAt, stepId: afterStepId } : undefined;
     return this.approvals.inbox(limit ? Number(limit) : 50, after);
+  }
+
+  /** The current user's decisions for the home page; tz is an IANA time zone (days are counted in it). */
+  @Get('my-decisions')
+  myDecisions(@Query('tz') tz?: string) {
+    return this.approvals.myDecisions(validTimeZone(tz));
+  }
+
+  /** Ids of the current user's requests that were sent back to them for changes. */
+  @Get('returned-to-me')
+  returnedToMe() {
+    return this.approvals.returnedToMe();
   }
 
   @Get(':taskId')

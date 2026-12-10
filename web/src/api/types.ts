@@ -199,6 +199,16 @@ export interface InboxItem {
   onBehalfOf: string | null;
   requestedBy: string;
   priority: number;
+  /** The stage's deadline (stage SLA); null when the stage has none. */
+  slaStartedAt: string | null;
+  slaWarningAt: string | null;
+  slaDueAt: string | null;
+}
+
+/** The current user's decisions: per day for the last 7 days, and this month's on-time share. */
+export interface MyDecisions {
+  days: { date: string; count: number }[];
+  month: { decided: number; withDeadline: number; onTime: number };
 }
 
 export interface ApprovalStage {

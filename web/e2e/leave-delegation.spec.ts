@@ -40,6 +40,7 @@ test('Studio: the leave setting reads well in English and Arabic', async ({ brow
 test('Approved leave hands the requester approvals to the stand-in for those days', async ({ browser }, info) => {
   test.skip(info.project.name === 'phone', 'one run is enough for the flow');
   const layla = await signIn(browser, 'layla', 'en');
+  await openMenuItem(layla, /^Services$/);
   await layla
     .getByRole('link', { name: /Annual leave/ })
     .first()
