@@ -1,12 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router';
-import type { ServiceDetail, TaskDetail } from '../../api/types';
+import type { ScanResult, ScanSettings, ServiceDetail, TaskDetail } from '../../api/types';
 import type { FormValues } from './SmartForm';
 import { useSession } from '../../app/session';
 import { PageHeader } from '../../components/PageHeader';
 import { QueryState } from '../../components/QueryState';
 import { RequestForm } from './RequestForm';
+import { ScanDocument, ScanStart } from './ScanFill';
+import scanClasses from './ScanFill.module.css';
 
 /** A catalog service: start a new request. */
 export function ServicePage() {
@@ -17,6 +20,16 @@ export function ServicePage() {
     queryKey: ['service', code, language],
     queryFn: () => api.get<ServiceDetail>(`/catalog/services/${encodeURIComponent(code)}`),
   });
+  // Scan to fill, when the Studio turned it on for this service and AI is on.
+  const scanSettings = useQuery({
+    queryKey: ['service', code, 'scan'],
+    queryFn: () => api.get<ScanSettings>(`/catalog/services/${encodeURIComponent(code)}/scan`),
+    staleTime: 60_000,
+  });
+  const scanOn = !!scanSettings.data?.enabled && !!scanSettings.data.aiReady;
+  const [mode, setMode] = useState<'start' | 'manual'>('start');
+  // The document's link is made when it is read and lives as long as the page (one file, released on leaving).
+  const [scanned, setScanned] = useState<{ file: File; url: string; result: ScanResult } | null>(null);
   return (
     <QueryState isLoading={q.isLoading} error={q.error} retry={() => void q.refetch()} notFound={t('service.notFound')}>
       {q.data && (
@@ -25,9 +38,30 @@ export function ServicePage() {
             back={{ to: '/services', label: t('newRequest.title') }}
             eyebrow={q.data.category}
             title={q.data.name}
-            subtitle={<bdi>{q.data.description}</bdi>}
+            subtitle={scanned ? t('form.scan.subtitle') : <bdi>{q.data.description}</bdi>}
           />
-          <RequestForm key={q.data.serviceVersionId} target={{ kind: 'new', serviceCode: code }} form={q.data.form} initial={prefilled(q.data)} />
+          {scanned ? (
+            <div className={scanClasses.review}>
+              <RequestForm
+                key={`${q.data.serviceVersionId}:scan`}
+                target={{ kind: 'new', serviceCode: code }}
+                form={q.data.form}
+                initial={{ ...prefilled(q.data), ...Object.fromEntries(Object.entries(scanned.result.fields).map(([k, v]) => [k, v.value])) }}
+                scan={scanned}
+              />
+              <ScanDocument file={scanned.file} url={scanned.url} />
+            </div>
+          ) : scanOn && mode === 'start' ? (
+            <ScanStart
+              serviceCode={code}
+              onRead={(file, result) => setScanned({ file, url: URL.createObjectURL(file), result })}
+              onManual={() => setMode('manual')}
+            />
+          ) : (
+            !scanSettings.isLoading && (
+              <RequestForm key={q.data.serviceVersionId} target={{ kind: 'new', serviceCode: code }} form={q.data.form} initial={prefilled(q.data)} />
+            )
+          )}
         </>
       )}
     </QueryState>

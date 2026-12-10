@@ -31,3 +31,24 @@
     display: none;
   }
 }
+
+/* Scan to fill: how much the AI read, and what still needs a look. */
+.scanHead {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  flex-wrap: wrap;
+  margin: calc(-1 * var(--card-padding)) calc(-1 * var(--card-padding)) 0;
+  padding: var(--mantine-spacing-md) var(--card-padding);
+  border-bottom: 1px solid var(--app-border);
+  background: color-mix(in srgb, var(--mantine-color-brand-0) 45%, var(--app-surface));
+
+  &[data-low] {
+    background: color-mix(in srgb, var(--app-gold) 9%, var(--app-surface));
+  }
+}
+
+.scanText {
+  flex: 1 1 14rem;
+  min-width: 0;
+}

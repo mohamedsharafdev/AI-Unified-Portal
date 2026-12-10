@@ -1,16 +1,17 @@
-import { Alert, Button, Card, Divider, Group, Select, Stack, Text, TextInput } from '@mantine/core';
-import { IconAlertCircle, IconDeviceFloppy, IconSend } from '@tabler/icons-react';
+import { Alert, Button, Card, Divider, Group, RingProgress, Select, Stack, Text, TextInput } from '@mantine/core';
+import { IconAlertCircle, IconDeviceFloppy, IconEye, IconSend } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ApiError } from '../../api/client';
-import type { FormSchema, TaskDetail } from '../../api/types';
+import type { FormSchema, ScanResult, TaskDetail } from '../../api/types';
 import { notify } from '../../app/notify';
 import { useSession } from '../../app/session';
 import { errorMessage } from '../../components/QueryState';
 import classes from './RequestForm.module.css';
-import { type FormValues, missingRequired, SmartForm, submittableValues } from './SmartForm';
+import { uploadFile } from './AttachmentField';
+import { type FormValues, missingRequired, SCAN_SURE, type ScanMarks, SmartForm, submittableValues } from './SmartForm';
 
 type Target = { kind: 'new'; serviceCode: string } | { kind: 'draft'; taskId: string };
 
@@ -19,7 +20,20 @@ type Target = { kind: 'new'; serviceCode: string } | { kind: 'draft'; taskId: st
  * more than one, and Save draft / Submit. Used for a new request and for
  * continuing a draft.
  */
-export function RequestForm({ target, form, initial, companyId: fixedCompany }: { target: Target; form: FormSchema; initial: FormValues; companyId?: string }) {
+export function RequestForm({
+  target,
+  form,
+  initial,
+  companyId: fixedCompany,
+  scan,
+}: {
+  target: Target;
+  form: FormSchema;
+  initial: FormValues;
+  companyId?: string;
+  /** What the AI read from a scanned document, and the document (attached to the request when the form has a file field). */
+  scan?: { result: ScanResult; file: File };
+}) {
   const { t, i18n } = useTranslation();
   const { api, me } = useSession();
   const navigate = useNavigate();
@@ -56,6 +70,55 @@ export function RequestForm({ target, form, initial, companyId: fixedCompany }: 
     return creating.current;
   };
 
+  // Scan to fill: unsure values wait for the requester's check; the document joins the request's files.
+  const [confirmed, setConfirmed] = useState<Set<string>>(() => new Set());
+  const scanMarks: ScanMarks | undefined = scan && {
+    fields: scan.result.fields,
+    confirmed,
+    onConfirm: (key) => setConfirmed((c) => (c.has(key) ? c : new Set(c).add(key))),
+  };
+  const toCheck = scan
+    ? Object.entries(scan.result.fields)
+        .filter(([k, v]) => v.confidence < SCAN_SURE && !confirmed.has(k))
+        .map(([k]) => k)
+    : [];
+  const fileField = form.fields.find((f) => f.type === 'attachment' && !f.readOnly);
+  const [attaching, setAttaching] = useState(() => !!scan && !!fileField && target.kind === 'new');
+  const attached = useRef(false);
+  const autoSent = useRef(false);
+  const [sendNow, setSendNow] = useState(false);
+  useEffect(() => {
+    if (!scan || attached.current) return;
+    attached.current = true;
+    const send = () => {
+      if (scan.result.autoSend) setSendNow(true);
+    };
+    if (!fileField || target.kind !== 'new') {
+      if (scan.result.autoSend) queueMicrotask(send);
+      return;
+    }
+    ensureDraft()
+      .then((taskId) => uploadFile(api, scan.file, taskId))
+      .then((id) => {
+        setValues((v) => ({ ...v, [fileField.key]: [...(Array.isArray(v[fileField.key]) ? (v[fileField.key] as string[]) : []), id] }));
+        void qc.invalidateQueries({ queryKey: ['attachments'] });
+      })
+      .catch(() => notify(t('form.scan.attachFailed'), 'yellow'))
+      .finally(() => {
+        setAttaching(false);
+        // Let the new value reach the form before sending.
+        setTimeout(send, 0);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the scanned form first shows
+  }, []);
+  const reviewNext = () => {
+    const key = toCheck[0];
+    if (!key) return;
+    const el = document.querySelector(`[data-scan-low="${key}"]`);
+    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    document.getElementById(`field-${key}`)?.focus({ preventScroll: true });
+  };
+
   const change = (next: FormValues) => {
     keyRef.current = crypto.randomUUID();
     setValues(next);
@@ -65,7 +128,7 @@ export function RequestForm({ target, form, initial, companyId: fixedCompany }: 
   // Submit stays off until every required field (as the form's rules show it now) has a value.
   const missingNow = useMemo(() => missingRequired(form, values, (label) => label, i18n.language), [form, values, i18n.language]);
   const missingLabels = Object.values(missingNow);
-  const blocked = missingLabels.length > 0 || (target.kind === 'new' && !companyId);
+  const blocked = missingLabels.length > 0 || (target.kind === 'new' && !companyId) || toCheck.length > 0 || attaching;
 
   const run = async (mode: 'draft' | 'submit') => {
     setFormError(null);
@@ -127,6 +190,17 @@ export function RequestForm({ target, form, initial, companyId: fixedCompany }: 
     }
   };
 
+  // Auto-send (the Studio option): once the document is attached and every value is sure.
+  useEffect(() => {
+    if (!sendNow || autoSent.current) return;
+    autoSent.current = true;
+    notify(t('form.scan.autoSent'));
+    void run('submit');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once when sending becomes due
+  }, [sendNow]);
+  const read = scan ? Object.values(scan.result.fields) : [];
+  const sure = read.length ? Math.round((read.reduce((a, v) => a + v.confidence, 0) / read.length) * 100) : 0;
+
   return (
     <Card
       className={classes.card}
@@ -138,6 +212,33 @@ export function RequestForm({ target, form, initial, companyId: fixedCompany }: 
       }}
     >
       <Stack gap="lg">
+        {scan && (
+          <div className={classes.scanHead} data-low={toCheck.length > 0 || undefined}>
+            <RingProgress
+              size={64}
+              thickness={6}
+              roundCaps
+              sections={[{ value: sure, color: toCheck.length ? 'yellow' : 'brand' }]}
+              label={
+                <Text ta="center" size="xs" fw={700}>
+                  {sure}%
+                </Text>
+              }
+              aria-hidden
+            />
+            <div className={classes.scanText}>
+              <Text fw={700}>{t('form.scan.filled', { count: read.length, total: scan.result.asked })}</Text>
+              <Text size="sm" c="var(--app-text-muted)">
+                {toCheck.length ? t('form.scan.toCheck', { count: toCheck.length }) : t('form.scan.allSure')}
+              </Text>
+            </div>
+            {toCheck.length > 0 && (
+              <Button variant="default" leftSection={<IconEye size={18} />} onClick={reviewNext}>
+                {t('form.scan.reviewAll', { count: toCheck.length })}
+              </Button>
+            )}
+          </div>
+        )}
         {target.kind === 'new' && me.companies.length > 1 && (
           <Select
             label={t('service.company')}
@@ -155,6 +256,7 @@ export function RequestForm({ target, form, initial, companyId: fixedCompany }: 
           errors={errors}
           disabled={!!busy}
           files={target.kind === 'draft' ? { taskId: target.taskId } : { taskId: draftId, ensureTask: ensureDraft }}
+          scan={scanMarks}
         />
         {target.kind === 'new' && (
           <TextInput
@@ -196,17 +298,19 @@ export function RequestForm({ target, form, initial, companyId: fixedCompany }: 
               disabled={!!busy || blocked}
               aria-describedby={blocked ? 'submit-needs' : undefined}
             >
-              {t('service.submit')}
+              {scan ? t('form.scan.confirmSend') : t('service.submit')}
             </Button>
           </Group>
         </Group>
         <Text id="submit-needs" size="sm" c="var(--app-text-muted)" aria-live="polite" className={classes.needs}>
-          {missingLabels.length > 0
-            ? t('service.fillToSubmit', {
-                count: missingLabels.length,
-                fields: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(missingLabels),
-              })
-            : ''}
+          {toCheck.length > 0
+            ? t('form.scan.checkToSend', { count: toCheck.length })
+            : missingLabels.length > 0
+              ? t('service.fillToSubmit', {
+                  count: missingLabels.length,
+                  fields: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(missingLabels),
+                })
+              : ''}
         </Text>
       </Stack>
     </Card>

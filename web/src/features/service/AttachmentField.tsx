@@ -3,6 +3,7 @@ import { IconDownload, IconPaperclip, IconTrash } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { ApiClient } from '../../api/client';
 import type { AttachmentView } from '../../api/types';
 import { formatNumber } from '../../app/format';
 import { useSession } from '../../app/session';
@@ -37,6 +38,21 @@ function size(bytes: number, lng: string): string {
   if (bytes < 1024) return `${formatNumber(bytes, lng)} B`;
   if (bytes < 1024 * 1024) return `${formatNumber(Math.round(bytes / 1024), lng)} KB`;
   return `${formatNumber(Math.round((bytes / 1024 / 1024) * 10) / 10, lng)} MB`;
+}
+
+/** Uploads one file to a saved request: register, PUT to storage, complete. Returns the attachment id. */
+export async function uploadFile(api: ApiClient, file: File, taskId: string): Promise<string> {
+  const contentType = /^[a-z]+\/[a-z0-9.+-]+$/.test(file.type) ? file.type : 'application/octet-stream';
+  const req = await api.post<{ attachment: AttachmentView; uploadUrl: string }>(`/tasks/${taskId}/attachments`, {
+    fileName: file.name,
+    contentType,
+    sizeBytes: file.size,
+    sha256: await sha256Hex(file),
+  });
+  const put = await fetch(req.uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': contentType } });
+  if (!put.ok) throw new Error(`upload ${put.status}`);
+  await api.post(`/attachments/${req.attachment.id}/complete`);
+  return req.attachment.id;
 }
 
 /**
@@ -83,19 +99,7 @@ export function AttachmentField({
 
   const room = Math.max(0, maxFiles - value.length);
 
-  async function upload(file: File, taskId: string): Promise<string> {
-    const contentType = /^[a-z]+\/[a-z0-9.+-]+$/.test(file.type) ? file.type : 'application/octet-stream';
-    const req = await api.post<{ attachment: AttachmentView; uploadUrl: string }>(`/tasks/${taskId}/attachments`, {
-      fileName: file.name,
-      contentType,
-      sizeBytes: file.size,
-      sha256: await sha256Hex(file),
-    });
-    const put = await fetch(req.uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': contentType } });
-    if (!put.ok) throw new Error(`upload ${put.status}`);
-    await api.post(`/attachments/${req.attachment.id}/complete`);
-    return req.attachment.id;
-  }
+  const upload = (file: File, taskId: string) => uploadFile(api, file, taskId);
 
   // Several files in one go, one after another (each is checked and scanned on its own).
   const uploadAll = async (picked: File[]) => {

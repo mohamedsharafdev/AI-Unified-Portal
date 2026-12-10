@@ -165,6 +165,38 @@
       "check_other": "Check the {{count}} highlighted fields.",
       "field": "From the invoice",
       "fieldLow": "From the invoice: please check"
+    },
+    "scan": {
+      "title": "Drop the document here, or take a photo of it",
+      "hint": "PDF, JPEG or PNG up to 10 MB. Arabic and English documents are read, and the form fills itself.",
+      "upload": "Upload a file",
+      "camera": "Scan with camera",
+      "or": "or",
+      "byHand": "fill the form by hand",
+      "reading": "Reading {{name}}…",
+      "readingHint": "This usually takes a few seconds.",
+      "badType": "Upload a PDF or a photo (JPEG, PNG or WebP).",
+      "tooLarge": "The document must be 10 MB or smaller.",
+      "nothing": "Nothing on this document matches the form. Try a clearer photo, or fill the form by hand.",
+      "subtitle": "Check what the AI read from your document, then send.",
+      "document": "Document: {{name}}",
+      "filled": "AI filled {{count}} of {{total}} fields",
+      "toCheck_one": "1 field needs your check. Fields read by AI are marked.",
+      "toCheck_other": "{{count}} fields need your check. Fields read by AI are marked.",
+      "allSure": "Everything was read clearly. Look it over, then send.",
+      "reviewAll": "Review all ({{count}})",
+      "read": "Read by AI",
+      "checked": "Checked",
+      "check": "Check this · {{pct}}%",
+      "readAs": "Read as “{{quote}}”",
+      "readAsCheck": "Read as “{{quote}}”. Is it right?",
+      "unsure": "The AI was not sure about this value.",
+      "looksRight": "Looks right",
+      "confirmSend": "Confirm and send",
+      "checkToSend_one": "Check the highlighted field to send.",
+      "checkToSend_other": "Check the {{count}} highlighted fields to send.",
+      "autoSent": "Every field was read clearly, so the request is being sent for you.",
+      "attachFailed": "The document could not be added to the request's files. You can add it yourself."
     }
   },
   "lists": {
@@ -1618,6 +1650,16 @@
       "mostReturned": "Most returns come from {{name}} ({{n}}).",
       "noData": "No requests in this period.",
       "table": "{{name}}: the numbers"
+    },
+    "scan": {
+      "title": "Scan to fill",
+      "aiOff": "AI is off for the organisation",
+      "enabled": "Offer scan to fill",
+      "enabledHelp": "Requesters upload or photograph a document and the AI fills this service's form. They review every value before sending.",
+      "autoSend": "Send automatically when every field is read with high confidence",
+      "autoSendHelp": "Off: the requester always reviews and confirms. On: when every value read is 90% sure or more and every required field was read, the request goes straight to approval; anything less waits for the requester.",
+      "adminOnly": "Only tenant-wide Studio admins change this.",
+      "saved": "Scan to fill saved"
     }
   },
   "cw": {

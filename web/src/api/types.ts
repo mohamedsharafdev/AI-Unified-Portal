@@ -303,3 +303,23 @@ export interface AskResult {
   filters: { words: string | null; state: 'open' | 'closed' | 'draft' | null; requester: string | null; from: string | null; to: string | null };
   tasks: TaskView[];
 }
+
+export interface ScanSettings {
+  serviceCode: string;
+  enabled: boolean;
+  autoSend: boolean;
+  aiReady: boolean;
+  version: number;
+}
+
+export interface ScannedField {
+  value: string | number | boolean;
+  confidence: number;
+  quote: string | null;
+}
+
+export interface ScanResult {
+  fields: Record<string, ScannedField>;
+  asked: number;
+  autoSend: boolean;
+}

@@ -1,0 +1,90 @@
+.start {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+.drop {
+  display: grid;
+  place-items: center;
+  min-height: 15rem;
+  padding: var(--mantine-spacing-xl) var(--mantine-spacing-md);
+  border: 2px dashed var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-canvas);
+  transition: border-color var(--app-dur-1, 120ms) ease;
+
+  &[data-over] {
+    border-color: var(--mantine-color-brand-6);
+    background: color-mix(in srgb, var(--mantine-color-brand-0) 50%, var(--app-surface));
+  }
+}
+
+.icon {
+  color: var(--mantine-color-brand-6);
+}
+
+/* The camera opens on phones and tablets; on a computer the file picker covers it. */
+.camera {
+  @media (min-width: $mantine-breakpoint-md) {
+    display: none;
+  }
+}
+
+/* The document beside the form: sticky, as tall as the screen allows. */
+.doc {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  box-shadow: var(--mantine-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  @media (min-width: $mantine-breakpoint-lg) {
+    position: sticky;
+    top: calc(var(--app-header-height, 64px) + var(--mantine-spacing-md));
+    height: calc(100dvh - var(--app-header-height, 64px) - 2 * var(--mantine-spacing-md));
+  }
+}
+
+.docBar {
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.docBody {
+  flex: 1;
+  min-height: 22rem;
+  display: flex;
+  background: var(--app-canvas);
+}
+
+.frame {
+  flex: 1;
+  border: 0;
+  width: 100%;
+}
+
+.image {
+  display: block;
+  margin: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  padding: var(--mantine-spacing-md);
+}
+
+/* Form and document side by side from the large screen; the document under the form below that. */
+.review {
+  display: grid;
+  gap: var(--mantine-spacing-lg);
+  align-items: start;
+
+  @media (min-width: $mantine-breakpoint-lg) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  & > :first-child {
+    min-width: 0;
+  }
+}

@@ -53,3 +53,43 @@
     animation: none;
   }
 }
+
+/* Scan to fill: values the AI read wear a small mark; unsure ones are gold until checked. */
+.scan {
+  position: relative;
+
+  & :global(.mantine-Input-input) {
+    background: color-mix(in srgb, var(--mantine-color-brand-0) 55%, var(--app-surface));
+    border-color: var(--mantine-color-brand-2);
+  }
+
+  &[data-low] :global(.mantine-Input-input) {
+    background: color-mix(in srgb, var(--app-gold) 12%, var(--app-surface));
+    border-color: var(--app-gold);
+  }
+}
+
+.scanBadge {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--mantine-color-brand-0);
+  color: var(--mantine-color-brand-7);
+
+  &[data-low] {
+    background: color-mix(in srgb, var(--app-gold) 22%, var(--app-surface));
+    color: var(--mantine-color-yellow-9);
+  }
+}
+
+.scanNote {
+  color: var(--mantine-color-yellow-9);
+}

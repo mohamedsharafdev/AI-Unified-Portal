@@ -1,9 +1,9 @@
-import { Box, Checkbox, Group, Loader, MultiSelect, NumberInput, Select, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
+import { Box, Button, Checkbox, Group, Loader, MultiSelect, NumberInput, Select, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
 import { evaluateForm, isEmptyValue } from '@shared/form-runtime/form-runtime';
-import { IconAlertTriangle, IconLock, IconScan } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCheck, IconLock, IconScan, IconSparkles } from '@tabler/icons-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { FieldSpec, FormSchema } from '../../api/types';
+import type { FieldSpec, FormSchema, ScannedField } from '../../api/types';
 import { localized } from '../../app/format';
 import { AttachmentField } from './AttachmentField';
 import { type FilledValue, type InvoiceTarget, LOW_CONFIDENCE, type Source } from './invoice/invoiceParse';
@@ -25,6 +25,7 @@ export function SmartForm({
   errors,
   disabled,
   files,
+  scan,
 }: {
   form: FormSchema;
   values: FormValues;
@@ -33,6 +34,8 @@ export function SmartForm({
   disabled?: boolean;
   /** Where attachment fields upload to: the saved request, or how to save it first. */
   files?: FilesTarget;
+  /** Values the AI read from a scanned document: marked, and the unsure ones held for a check. */
+  scan?: ScanMarks;
 }) {
   const { i18n } = useTranslation();
   const lng = i18n.language;
@@ -45,29 +48,86 @@ export function SmartForm({
       {form.fields.map((f, i) => {
         const st = state.fields[i]!;
         if (!st.visible) return null;
+        const read = scan?.fields[f.key];
+        const control = (
+          <FieldControl
+            field={f}
+            label={localized(f.label, lng)}
+            description={f.help ? localized(f.help, lng) : undefined}
+            required={st.required}
+            value={f.readOnly ? st.value : values[f.key]}
+            error={errors[f.key]}
+            disabled={disabled}
+            files={files}
+            onChange={(v) => {
+              invoice.touched(f.key);
+              if (read) scan!.onConfirm(f.key);
+              onChange({ ...values, [f.key]: v });
+            }}
+            autofill={read ? undefined : invoice.filled[f.key]}
+            onFile={invoice.reads(f.key) ? (file) => invoice.read(f.key, file) : undefined}
+            note={invoice.note(f.key)}
+          />
+        );
         return (
           <div key={f.key} data-field={f.key}>
-            <FieldControl
-              field={f}
-              label={localized(f.label, lng)}
-              description={f.help ? localized(f.help, lng) : undefined}
-              required={st.required}
-              value={f.readOnly ? st.value : values[f.key]}
-              error={errors[f.key]}
-              disabled={disabled}
-              files={files}
-              onChange={(v) => {
-                invoice.touched(f.key);
-                onChange({ ...values, [f.key]: v });
-              }}
-              autofill={invoice.filled[f.key]}
-              onFile={invoice.reads(f.key) ? (file) => invoice.read(f.key, file) : undefined}
-              note={invoice.note(f.key)}
-            />
+            {read ? (
+              <ScanMark fieldKey={f.key} read={read} confirmed={scan!.confirmed.has(f.key)} onConfirm={() => scan!.onConfirm(f.key)}>
+                {control}
+              </ScanMark>
+            ) : (
+              control
+            )}
           </div>
         );
       })}
     </Stack>
+  );
+}
+
+export interface ScanMarks {
+  fields: Record<string, ScannedField>;
+  /** Unsure values the requester has checked (or changed). */
+  confirmed: Set<string>;
+  onConfirm: (key: string) => void;
+}
+
+/** Below this the AI's reading waits for the requester's check. */
+export const SCAN_SURE = 0.9;
+
+/** A field the AI filled: a "Read by AI" mark, and for an unsure value what was read and a check. */
+function ScanMark({
+  fieldKey,
+  read,
+  confirmed,
+  onConfirm,
+  children,
+}: {
+  fieldKey: string;
+  read: ScannedField;
+  confirmed: boolean;
+  onConfirm: () => void;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const low = read.confidence < SCAN_SURE && !confirmed;
+  const pct = Math.round(read.confidence * 100);
+  return (
+    <Box className={classes.scan} data-low={low || undefined} data-scan-low={low ? fieldKey : undefined}>
+      <span className={classes.scanBadge} data-low={low || undefined} title={read.quote ? t('form.scan.readAs', { quote: read.quote }) : undefined}>
+        {low ? <IconAlertTriangle size={12} aria-hidden /> : <IconSparkles size={12} aria-hidden />}
+        {low ? t('form.scan.check', { pct }) : confirmed && read.confidence < SCAN_SURE ? t('form.scan.checked') : t('form.scan.read')}
+      </span>
+      {children}
+      {low && (
+        <Group gap="xs" mt={6} wrap="wrap" className={classes.scanNote}>
+          <Text size="xs">{read.quote ? t('form.scan.readAsCheck', { quote: read.quote }) : t('form.scan.unsure')}</Text>
+          <Button size="compact-xs" variant="light" color="yellow" leftSection={<IconCheck size={12} />} onClick={onConfirm}>
+            {t('form.scan.looksRight')}
+          </Button>
+        </Group>
+      )}
+    </Box>
   );
 }
 

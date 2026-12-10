@@ -56,6 +56,11 @@ export class ApiClient {
     return this.request<T>('PUT', path, file);
   }
 
+  /** POSTs a file as the request body (e.g. a document to read). */
+  postFile<T>(path: string, file: Blob, idempotencyKey: string = crypto.randomUUID()): Promise<T> {
+    return this.request<T>('POST', path, file, idempotencyKey);
+  }
+
   delete(path: string): Promise<void> {
     return this.request<void>('DELETE', path);
   }

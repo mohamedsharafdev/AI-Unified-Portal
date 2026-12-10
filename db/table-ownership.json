@@ -85,7 +85,8 @@
       "tenant_logo"
     ],
     "platform/ai": [
-      "ai_settings"
+      "ai_settings",
+      "service_scan_settings"
     ]
   }
 }

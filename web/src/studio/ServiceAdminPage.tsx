@@ -15,6 +15,7 @@ import { type Audience, can, type ChangeRequest, type ServiceDetailAdmin } from 
 import { useGroups, VersionBadge } from './components';
 import { changeRef } from './AppPage';
 import { designPath } from './ChangePage';
+import { ScanSettingsCard } from './ScanSettingsCard';
 import { useStudioMe } from './StudioHome';
 import classes from './Studio.module.css';
 
@@ -151,6 +152,7 @@ export function ServiceAdminPage() {
                 />
               </Group>
             </Card>
+            <ScanSettingsCard code={code} canEdit={can(me.data, 'admin')} />
             <Card className={classes.panel} padding={0}>
               <Title order={2} size="h3" p="lg" pb="sm">
                 {t('studio.service.history')}
