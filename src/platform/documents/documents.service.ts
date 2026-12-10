@@ -71,6 +71,7 @@ export interface TemplateView {
   serviceId: string;
   name: string;
   nameAr: string | null;
+  locale: Locale;
   active: boolean;
   createdAt: string;
   published: TemplateVersionView | null;
@@ -150,6 +151,7 @@ interface TemplateRow {
   service_id: string;
   name: string;
   name_ar: string | null;
+  locale: Locale;
   active: boolean;
   created_at: Date;
 }
@@ -285,7 +287,7 @@ export class DocumentsService {
     const svc = await this.serviceInApp(appCode, serviceCode);
     await this.requireAny(appCode, serviceCode);
     const { rows } = await currentTx().query<TemplateRow>(
-      `SELECT id, service_id, name, name_ar, active, created_at FROM app.document_template
+      `SELECT id, service_id, name, name_ar, locale, active, created_at FROM app.document_template
         WHERE tenant_id = (SELECT app.ctx_tenant()) AND service_id = $1 ORDER BY created_at, id`,
       [svc.id],
     );
@@ -298,12 +300,10 @@ export class DocumentsService {
     const t = this.parse(templateInput, input);
     const { tenantId, userId } = this.user();
     const { rows } = await currentTx().query<TemplateRow>(
-      `INSERT INTO app.document_template (tenant_id, service_id, name, name_ar, created_by) VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, service_id, name, name_ar, active, created_at`,
-      [tenantId, svc.id, t.name, t.nameAr ?? null, userId],
+      `INSERT INTO app.document_template (tenant_id, service_id, name, name_ar, locale, created_by) VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, service_id, name, name_ar, locale, active, created_at`,
+      [tenantId, svc.id, t.name, t.nameAr ?? null, t.locale, userId],
     );
-    // The locale is kept on the first draft, made when the Word file arrives.
-    await currentTx().query(`SELECT set_config('documents.locale_' || replace($1::text, '-', '_'), $2, true)`, [rows[0]!.id, t.locale]);
     return this.templateView(rows[0]!);
   }
 
@@ -320,7 +320,7 @@ export class DocumentsService {
 
   /** The Word file of the draft (a new draft when there is none). The mapping carries over; new placeholders get a suggestion. */
   async uploadDraft(id: string, name: unknown, data: Buffer, loc?: unknown): Promise<TemplateView> {
-    const { appCode, serviceCode } = await this.templateScope(id);
+    const { row, appCode, serviceCode } = await this.templateScope(id);
     await this.require('designer', appCode, serviceCode);
     const file = this.parse(fileName, name);
     if (data.length === 0) throw invalid('docx_empty', 'Choose a Word file');
@@ -351,7 +351,7 @@ export class DocumentsService {
         [tenantId, draft.id, file, blob, placeholders, JSON.stringify(mapping), userId, loc ? this.parse(locale, loc) : null],
       );
     } else {
-      const startLocale = loc ? this.parse(locale, loc) : (base?.locale ?? (await this.pendingLocale(id)));
+      const startLocale = loc ? this.parse(locale, loc) : (base?.locale ?? row.locale);
       await tx.query(
         `INSERT INTO app.document_template_version (tenant_id, template_id, version_no, locale, file_name, blob_id, placeholders, mapping,
                                                     signature_table, stamps, created_by)
@@ -594,7 +594,7 @@ export class DocumentsService {
         const facts = await this.facts(tx, tenantId, {
           number: task.number ?? '',
           title: task.short_description,
-          service: svc.displayName,
+          service: svc.name,
           submittedAt: task.created_at,
           approvedAt,
           requesterId: task.opened_by,
@@ -669,8 +669,9 @@ export class DocumentsService {
   // ------------------------------------------------------------------ helpers
 
   private table(l: Locale, stamps: boolean, rows: SignerRow[]): SignatureTable {
-    const { title, empty, onBehalf: _onBehalf, ...columns } = LABELS[l];
-    return { rtl: l === 'ar', title, columns, withStamps: stamps, rows, empty };
+    const t = LABELS[l];
+    const columns = { stage: t.stage, name: t.name, department: t.department, signature: t.signature, stamp: t.stamp, date: t.date, time: t.time };
+    return { rtl: l === 'ar', title: t.title, columns, withStamps: stamps, rows, empty: t.empty };
   }
 
   private sourceValue(src: string, facts: Record<string, string>): string {
@@ -779,15 +780,15 @@ export class DocumentsService {
   private async templateScope(id: string): Promise<{ row: TemplateRow; appCode: string; serviceCode: string }> {
     this.parse(z.uuid(), id);
     const { rows } = await currentTx().query<TemplateRow>(
-      `SELECT id, service_id, name, name_ar, active, created_at FROM app.document_template WHERE tenant_id = (SELECT app.ctx_tenant()) AND id = $1`,
+      `SELECT id, service_id, name, name_ar, locale, active, created_at FROM app.document_template WHERE tenant_id = (SELECT app.ctx_tenant()) AND id = $1`,
       [id],
     );
     const row = rows[0];
     if (!row) throw notFound('Template');
     const ref = await this.catalog.serviceRef(row.service_id);
     if (!ref) throw notFound('Service');
-    const app = await currentTx().query<{ app_code: string }>(`SELECT app_code FROM app.class_registry WHERE sys_class_name = $1`, [ref.sysClassName]);
-    return { row, appCode: app.rows[0]?.app_code ?? '', serviceCode: ref.code };
+    const owner = await currentTx().query<{ app_code: string }>(`SELECT app_code FROM app.class_registry WHERE sys_class_name = $1`, [ref.sysClassName]);
+    return { row, appCode: owner.rows[0]?.app_code ?? '', serviceCode: ref.code };
   }
 
   private async versionScope(versionId: string): Promise<{ row: VersionRow; appCode: string; serviceCode: string }> {
@@ -806,11 +807,6 @@ export class DocumentsService {
     return rows[0] ?? null;
   }
 
-  private async pendingLocale(templateId: string): Promise<Locale> {
-    const { rows } = await currentTx().query<{ l: string | null }>(`SELECT current_setting('documents.locale_' || replace($1::text, '-', '_'), true) AS l`, [templateId]);
-    return rows[0]?.l === 'en' ? 'en' : 'ar';
-  }
-
   private async templateView(r: TemplateRow): Promise<TemplateView> {
     const { rows } = await currentTx().query<VersionRow>(
       `SELECT * FROM app.document_template_version WHERE tenant_id = (SELECT app.ctx_tenant()) AND template_id = $1 AND status IN ('draft', 'published')`,
@@ -823,6 +819,7 @@ export class DocumentsService {
       serviceId: r.service_id,
       name: r.name,
       nameAr: r.name_ar,
+      locale: r.locale,
       active: r.active,
       createdAt: r.created_at.toISOString(),
       published: p ? versionView(p) : null,
@@ -887,8 +884,14 @@ function fieldInfos(fields: unknown[]): FieldInfo[] {
       key: f.key as string,
       type: String(f.type ?? 'text'),
       label: (f.label as FieldInfo['label']) ?? { en: f.key as string },
-      ...(Array.isArray(f.options) ? { options: f.options as FieldInfo['options'] } : {}),
+      // Stored definitions carry options on the field; validated ones under config.
+      ...optionsOf(f),
     }));
+}
+
+function optionsOf(f: Record<string, unknown>): { options?: FieldInfo['options'] } {
+  const o = Array.isArray(f.options) ? f.options : (f.config as { options?: unknown } | undefined)?.options;
+  return Array.isArray(o) ? { options: o as FieldInfo['options'] } : {};
 }
 
 const safeName = (s: string) => s.replace(/[\\/\p{Cc}:*?"<>|]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 150) || 'document';

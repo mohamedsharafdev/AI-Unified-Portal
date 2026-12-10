@@ -79,6 +79,8 @@ CREATE TABLE app.document_template (
   service_id  uuid        NOT NULL,
   name        text        NOT NULL,
   name_ar     text,
+  -- The language a new version starts in (each version keeps its own).
+  locale      text        NOT NULL DEFAULT 'ar',
   -- false: no new documents (published versions stay for the documents already made).
   active      boolean     NOT NULL DEFAULT true,
   created_by  uuid        NOT NULL,
@@ -87,6 +89,7 @@ CREATE TABLE app.document_template (
   updated_at  timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT document_template_pkey PRIMARY KEY (tenant_id, id),
   CONSTRAINT document_template_name_ck CHECK (length(btrim(name)) BETWEEN 1 AND 120),
+  CONSTRAINT document_template_locale_ck CHECK (locale IN ('ar', 'en')),
   CONSTRAINT document_template_name_ar_ck CHECK (name_ar IS NULL OR length(btrim(name_ar)) BETWEEN 1 AND 120),
   CONSTRAINT document_template_service_fk FOREIGN KEY (tenant_id, service_id) REFERENCES app.service (tenant_id, id) ON DELETE CASCADE,
   CONSTRAINT document_template_created_by_fk FOREIGN KEY (tenant_id, created_by) REFERENCES app.app_user (tenant_id, id) ON DELETE RESTRICT

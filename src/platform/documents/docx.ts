@@ -126,14 +126,14 @@ function fill(xml: string, values: Record<string, string>): string {
     const aText = next[a]!;
     const aOff = from - offsets[a]!;
     if (a === b) {
-      next[a] = aText.slice(0, aOff) + '\u0000' + aText.slice(aOff + m[0].length);
+      next[a] = aText.slice(0, aOff) + '\uE000' + aText.slice(aOff + m[0].length);
     } else {
-      next[a] = aText.slice(0, aOff) + '\u0000';
+      next[a] = aText.slice(0, aOff) + '\uE000';
       for (let i = a + 1; i < b; i++) next[i] = '';
       next[b] = next[b]!.slice(to - offsets[b]!);
     }
     // Mark the spot; the value is put in after escaping.
-    next[a] = next[a]!.replace('\u0000', `\u0001${encodeURIComponent(value)}\u0002`);
+    next[a] = next[a]!.replace('\uE000', `\uE001${encodeURIComponent(value)}\uE002`);
   }
   let out = '';
   let last = 0;
@@ -144,7 +144,7 @@ function fill(xml: string, values: Record<string, string>): string {
       out += xml.slice(n.start, n.end);
       return;
     }
-    const body = xmlEscape(next[i]!).replace(/\u0001([^\u0002]*)\u0002/g, (_, v: string) => runText(decodeURIComponent(v)));
+    const body = xmlEscape(next[i]!).replace(/\uE001([^\uE002]*)\uE002/g, (_, v: string) => runText(decodeURIComponent(v)));
     out += `<w:t xml:space="preserve">${body}</w:t>`;
   });
   return out + xml.slice(last);
@@ -243,15 +243,16 @@ function signatureTableXml(t: SignatureTable, media: Media): string {
   const pPr = (extra = '') => `<w:pPr>${rtl ? '<w:bidi/>' : ''}<w:spacing w:before="0" w:after="0"/>${extra}</w:pPr>`;
   const run = (s: string, bold = false, size = 18) =>
     `<w:r><w:rPr>${bold ? '<w:b/><w:bCs/>' : ''}${rtl ? '<w:rtl/>' : ''}<w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr><w:t xml:space="preserve">${runText(s)}</w:t></w:r>`;
-  const cols = [
+  type Col = { key: keyof SignatureTable['columns']; w: number };
+  const cols: Col[] = [
     { key: 'stage', w: 1500 },
     { key: 'name', w: 1700 },
     { key: 'department', w: 1500 },
     { key: 'signature', w: 1700 },
-    ...(t.withStamps ? [{ key: 'stamp', w: 1200 }] : []),
+    ...(t.withStamps ? [{ key: 'stamp' as const, w: 1200 }] : []),
     { key: 'date', w: 1250 },
     { key: 'time', w: 800 },
-  ] as const;
+  ];
   const cell = (w: number, content: string, head = false) =>
     `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${head ? '<w:shd w:val="clear" w:color="auto" w:fill="EEF3F2"/>' : ''}<w:vAlign w:val="center"/></w:tcPr>${content}</w:tc>`;
   const para = (inner: string, center = false) => `<w:p>${pPr(center ? '<w:jc w:val="center"/>' : '')}${inner}</w:p>`;
