@@ -56,6 +56,26 @@ export class ApiClient {
     return this.request<T>('PUT', path, file);
   }
 
+  /** Downloads a file (Word document, image) with the name the API gave it. */
+  async file(path: string): Promise<{ blob: Blob; fileName: string }> {
+    const headers: Record<string, string> = { 'Accept-Language': this.opts.getLanguage() };
+    const token = await this.opts.getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(this.base + path, { headers });
+    if (res.status === 401) {
+      this.opts.onUnauthorized();
+      throw new ApiError(401, 'unauthorized', 'Your session has ended. Signing you in again.');
+    }
+    if (!res.ok) {
+      const d = (safeJson(await res.text()) ?? {}) as { code?: string; message?: string };
+      throw new ApiError(res.status, d.code ?? `http_${res.status}`, d.message ?? res.statusText);
+    }
+    const cd = res.headers.get('Content-Disposition') ?? '';
+    const star = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1];
+    const plain = /filename="?([^";]+)"?/i.exec(cd)?.[1];
+    return { blob: await res.blob(), fileName: star ? decodeURIComponent(star) : (plain ?? 'download') };
+  }
+
   delete(path: string): Promise<void> {
     return this.request<void>('DELETE', path);
   }

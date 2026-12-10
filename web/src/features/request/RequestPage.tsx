@@ -19,6 +19,7 @@ import { duration, waited } from '../inbox/quick';
 import { AttachmentList, useAttachments } from '../service/AttachmentField';
 import { AttachmentViewContext, AttachmentViewer, canView, useDownload } from '../service/AttachmentViewer';
 import { ApprovalPath } from './ApprovalPath';
+import { DocumentPdfButton, RequestDocuments } from '../documents/RequestDocuments';
 import { ActivityCard, RequesterCard } from './RequestAside';
 import { FulfilmentInfo, FulfilmentPanel, FulfilmentTaskPanel, ResubmitPanel } from './CasePanels';
 import { DecisionPanel, type StageField } from './DecisionPanel';
@@ -132,6 +133,7 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
 
   const canCancel = d && d.openedBy === me.id && !['closed', 'cancelled'].includes(d.state);
   const outcome = (d?.extension.outcome as string | null | undefined) ?? null;
+  const completed = !!d && outcome === 'approved' && d.state === 'closed';
   const specs = new Map((d?.form?.fields ?? []).map((f) => [f.key, f]));
   // Case Workflow answers: only what this user may see, with values as the server gave them.
   const shownFields = cv ? cv.fields.filter((f) => f.visible && specs.has(f.key)).map((f) => specs.get(f.key)!) : (d?.form?.fields ?? []);
@@ -340,6 +342,8 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
           .join(' · ')}
         actions={
           <>
+            {/* Once every approval is in: the signed document, as PDF, by the request. */}
+            <DocumentPdfButton taskId={d.id} completed={completed} className={classes.noPrint} />
             <Button variant="default" leftSection={<IconPrinter size={16} />} onClick={() => window.print()} className={classes.noPrint}>
               {t('request.print')}
             </Button>
@@ -430,6 +434,7 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
         </Stack>
         <Stack gap="lg" className={classes.aside}>
           <RequesterCard user={requester.data?.[0]} name={nameOf(d.openedBy)} service={d.service?.name} submittedAt={d.createdAt} />
+          <RequestDocuments taskId={d.id} completed={completed} />
           <ActivityCard
             approval={a}
             files={files.data ?? []}

@@ -140,6 +140,8 @@ test('End to end: add an employee, design the service and flow, request, approve
   await shot(huda, 'e04-flow');
   await expectAccessible(huda, 'flow with department head');
   await huda.getByRole('button', { name: 'Next: After approval' }).click();
+  await huda.getByRole('button', { name: 'Next: Word documents' }).click();
+  await expect(huda.getByRole('button', { name: 'Add Word template' })).toBeVisible();
   await huda.getByRole('button', { name: 'Next: Review and send' }).click();
   await huda.getByRole('button', { name: 'Send for review', exact: true }).click();
   await expect(huda.getByText('No problems found. Ready for review.')).toBeVisible();

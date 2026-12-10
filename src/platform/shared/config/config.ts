@@ -56,6 +56,11 @@ const schema = z.object({
   DIRECTORY_SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(0).max(1440).default(60),
   /** Teams notification bot endpoint (POST {recipient, title, text}); unset = Teams channel off (messages skipped, visibly). */
   TEAMS_WEBHOOK_URL: z.string().url().optional(),
+  /**
+   * LibreOffice (`soffice`) the worker uses to make a PDF of each generated Word document.
+   * Empty = no PDFs (documents are offered as Word only).
+   */
+  DOCUMENTS_PDF_CONVERTER: z.string().default('soffice'),
   NOTIFICATION_POLL_INTERVAL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
 });
 

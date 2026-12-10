@@ -3,6 +3,9 @@
 # The full image already has openssl and curl, which the start script needs.
 FROM node:22-bookworm
 WORKDIR /app
+# LibreOffice turns generated Word documents into PDF in the worker; Noto has the Arabic fonts.
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-writer-nogui fonts-noto-core fonts-crosextra-carlito \
+  && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/package.json web/package-lock.json web/

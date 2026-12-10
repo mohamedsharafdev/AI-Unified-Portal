@@ -4,6 +4,7 @@ import { ApprovalModule } from './platform/approval/public-api';
 import { AttachmentModule } from './platform/attachment/public-api';
 import { CatalogModule } from './platform/catalog/public-api';
 import { DelegationModule } from './platform/delegation/public-api';
+import { DocumentsModule } from './platform/documents/public-api';
 import { InsightsModule } from './platform/insights/public-api';
 import { NotificationModule } from './platform/notification/public-api';
 import { PeopleModule } from './platform/people/public-api';
@@ -34,6 +35,7 @@ import { BaseTaskModule } from './platform/task/public-api';
     PeopleModule,
     InsightsModule,
     TenantSettingsModule,
+    DocumentsModule,
     CaseWorkflowModule,
   ],
 })
