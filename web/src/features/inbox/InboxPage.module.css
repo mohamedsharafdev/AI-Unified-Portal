@@ -653,3 +653,10 @@
   outline-offset: 4px;
   border-radius: var(--mantine-radius-md);
 }
+
+/* Today's date beside the greeting. */
+.today {
+  color: var(--app-text-muted);
+  font-size: var(--mantine-font-size-sm);
+  white-space: nowrap;
+}

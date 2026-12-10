@@ -3,7 +3,7 @@ import { IconCheck, IconClock, IconCornerUpLeft, IconFileText, IconPaperclip, Ic
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ApprovalView, AttachmentView, DirectoryUser } from '../../api/types';
-import { formatDate } from '../../app/format';
+import { formatDate, formatDateTime } from '../../app/format';
 import { waited } from '../inbox/quick';
 import classes from './RequestAside.module.css';
 
@@ -103,7 +103,7 @@ export function ActivityCard({
         name: nameOf(d.actor_id).split(' ')[0],
         defaultValue: `${nameOf(d.actor_id)} · ${d.decision}`,
       }),
-      sub: [d.on_behalf_of ? t('request.activity.for', { name: nameOf(d.on_behalf_of) }) : stageOf(d.actor_id), ago(d.decided_at)].filter(Boolean).join(' · '),
+      sub: d.on_behalf_of ? t('request.activity.for', { name: nameOf(d.on_behalf_of) }) : stageOf(d.actor_id),
       comment: d.comment || undefined,
     })),
     ...files.map((f) => ({
@@ -111,14 +111,14 @@ export function ActivityCard({
       icon: <IconPaperclip size={14} />,
       tone: 'plain' as const,
       title: t('request.activity.file', { name: f.fileName }),
-      sub: ago(f.createdAt),
+      sub: '',
     })),
     {
       at: submittedAt,
       icon: <IconFileText size={14} />,
       tone: 'plain' as const,
       title: t('request.activity.submitted'),
-      sub: `${nameOf(requester)} · ${ago(submittedAt)}`,
+      sub: nameOf(requester),
     },
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   if (waitingSince)
@@ -150,8 +150,14 @@ export function ActivityCard({
               <Text fw={600} size="sm">
                 <bdi>{e.title}</bdi>
               </Text>
-              <Text size="xs" c="var(--app-text-muted)">
-                <bdi>{e.sub}</bdi>
+              {e.sub && (
+                <Text size="xs" c="var(--app-text-muted)">
+                  <bdi>{e.sub}</bdi>
+                </Text>
+              )}
+              {/* Date and time of the action, with how long ago it was. */}
+              <Text size="xs" c="var(--app-text-muted)" className={classes.when}>
+                <time dateTime={e.at}>{formatDateTime(e.at, lng)}</time> · {ago(e.at)}
               </Text>
               {e.comment && (
                 <Text size="sm" className={classes.comment}>

@@ -32,6 +32,29 @@ export function RequestForm({ target, form, initial, companyId: fixedCompany }: 
   const [busy, setBusy] = useState<'draft' | 'submit' | null>(null);
   // One idempotency key per version of the form: a retry of the same content is applied once.
   const keyRef = useRef(crypto.randomUUID());
+  // A new request becomes a draft quietly the first time files are added, so they can upload in place.
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const creating = useRef<Promise<string> | null>(null);
+  const ensureDraft = (): Promise<string> => {
+    if (draftId) return Promise.resolve(draftId);
+    if (target.kind !== 'new') return Promise.reject(new Error('not a new request'));
+    creating.current ??= api
+      .post<TaskDetail>(
+        `/catalog/services/${encodeURIComponent(target.serviceCode)}/requests`,
+        { formData: submittableValues(form, values), companyId: companyId ?? undefined, shortDescription: summary.trim() || undefined, submit: false },
+        `${keyRef.current}:files`,
+      )
+      .then((task) => {
+        setDraftId(task.id);
+        void qc.invalidateQueries({ queryKey: ['counters'] });
+        return task.id;
+      })
+      .catch((e: unknown) => {
+        creating.current = null;
+        throw e;
+      });
+    return creating.current;
+  };
 
   const change = (next: FormValues) => {
     keyRef.current = crypto.randomUUID();
@@ -59,7 +82,8 @@ export function RequestForm({ target, form, initial, companyId: fixedCompany }: 
     const formData = submittableValues(form, values);
     try {
       let task: TaskDetail;
-      if (target.kind === 'new') {
+      const existing = target.kind === 'draft' ? target.taskId : draftId;
+      if (!existing && target.kind === 'new') {
         task = await api.post<TaskDetail>(
           `/catalog/services/${encodeURIComponent(target.serviceCode)}/requests`,
           {
@@ -70,12 +94,15 @@ export function RequestForm({ target, form, initial, companyId: fixedCompany }: 
           },
           `${keyRef.current}:${mode}`,
         );
-      } else if (mode === 'draft') {
-        task = await api.put<TaskDetail>(`/tasks/${target.taskId}/draft`, {
+      } else if (mode === 'draft' || target.kind === 'new') {
+        // A draft made for files keeps the summary typed afterwards.
+        task = await api.put<TaskDetail>(`/tasks/${existing}/draft`, {
           formData,
+          shortDescription: target.kind === 'new' ? summary.trim() || undefined : undefined,
         });
+        if (mode === 'submit') task = await api.post<TaskDetail>(`/tasks/${existing}/submit`, { formData }, `${keyRef.current}:submit`);
       } else {
-        task = await api.post<TaskDetail>(`/tasks/${target.taskId}/submit`, { formData }, `${keyRef.current}:submit`);
+        task = await api.post<TaskDetail>(`/tasks/${existing}/submit`, { formData }, `${keyRef.current}:submit`);
       }
       await qc.invalidateQueries({ queryKey: ['tasks'] });
       await qc.invalidateQueries({ queryKey: ['counters'] });
@@ -127,7 +154,7 @@ export function RequestForm({ target, form, initial, companyId: fixedCompany }: 
           onChange={change}
           errors={errors}
           disabled={!!busy}
-          files={target.kind === 'draft' ? { taskId: target.taskId } : { taskId: null, saveFirst: () => void run('draft') }}
+          files={target.kind === 'draft' ? { taskId: target.taskId } : { taskId: draftId, ensureTask: ensureDraft }}
         />
         {target.kind === 'new' && (
           <TextInput

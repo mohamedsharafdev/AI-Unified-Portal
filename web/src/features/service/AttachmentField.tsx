@@ -1,7 +1,7 @@
 import { ActionIcon, Anchor, Badge, Button, FileButton, Group, Input, Stack, Text } from '@mantine/core';
 import { IconDownload, IconPaperclip, IconTrash } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { AttachmentView } from '../../api/types';
 import { formatNumber } from '../../app/format';
@@ -12,7 +12,7 @@ import { canView, useDownload, useViewAttachment } from './AttachmentViewer';
 
 interface FilesTarget {
   taskId: string | null;
-  saveFirst?: () => void;
+  ensureTask?: () => Promise<string>;
 }
 
 const STATUS_COLOR: Record<string, string> = { clean: 'green', scanning: 'yellow', awaiting_upload: 'sand', infected: 'red', scan_error: 'red' };
@@ -27,12 +27,6 @@ export function useAttachments(taskId: string | null) {
     refetchInterval: (q) => (q.state.data?.some((a) => a.status === 'scanning' || a.status === 'awaiting_upload') ? 2000 : false),
   });
 }
-
-/**
- * Files picked on a request that is not saved yet. Picking saves the draft, the draft page opens
- * with the same form, and its field takes the files from here and uploads them (keyed by field).
- */
-const waitingFiles = new Map<string, File[]>();
 
 async function sha256Hex(file: File): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
@@ -105,14 +99,17 @@ export function AttachmentField({
 
   // Several files in one go, one after another (each is checked and scanned on its own).
   const uploadAll = async (picked: File[]) => {
-    if (!files.taskId || picked.length === 0) return;
+    if (picked.length === 0 || (!files.taskId && !files.ensureTask)) return;
     const batch = picked.slice(0, room);
     setUploadError(picked.length > room ? t('files.tooMany', { count: maxFiles }) : null);
     setBusy(true);
     let ids = value;
+    let taskId = files.taskId;
     try {
+      // A new request is saved quietly the first time; the person stays on the form.
+      taskId ??= await files.ensureTask!();
       for (const file of batch) {
-        const id = await upload(file, files.taskId);
+        const id = await upload(file, taskId);
         ids = [...ids, id];
         onChange(ids);
         onFile?.(file);
@@ -121,27 +118,8 @@ export function AttachmentField({
       setUploadError(e instanceof Error && e.message.startsWith('upload') ? t('files.uploadFailed') : errorMessage(e, t));
     } finally {
       setBusy(false);
-      await qc.invalidateQueries({ queryKey: ['attachments', files.taskId] });
+      if (taskId) await qc.invalidateQueries({ queryKey: ['attachments', taskId] });
     }
-  };
-
-  // Files picked before the request was saved: upload them once this field belongs to the saved draft.
-  useEffect(() => {
-    if (!files.taskId || !waitingFiles.has(id)) return;
-    // Next tick, so the upload's progress state is not set while this render commits.
-    const timer = setTimeout(() => {
-      const queued = waitingFiles.get(id);
-      waitingFiles.delete(id);
-      if (queued) void uploadAll(queued);
-    });
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the saved draft's field first appears
-  }, [files.taskId, id]);
-
-  const pickBeforeSave = (picked: File[]) => {
-    if (!picked.length || !files.saveFirst) return;
-    waitingFiles.set(id, picked);
-    files.saveFirst();
   };
 
   return (
@@ -151,10 +129,10 @@ export function AttachmentField({
         {chosen.length > 0 && (
           <FileRows files={chosen} onRemove={disabled ? undefined : (fid) => onChange(value.filter((v) => v !== fid))} lng={i18n.language} />
         )}
-        {files.taskId || files.saveFirst ? (
+        {files.taskId || files.ensureTask ? (
           room > 0 && (
             <Group gap="sm" className={classes.saveFirst}>
-              <FileButton multiple onChange={(f) => (files.taskId ? void uploadAll(f) : pickBeforeSave(f))} disabled={disabled || busy}>
+              <FileButton multiple onChange={(f) => void uploadAll(f)} disabled={disabled || busy}>
                 {(props) => (
                   <Button {...props} variant="default" leftSection={<IconPaperclip size={16} />} loading={busy} className={classes.add}>
                     {maxFiles > 1 ? t('files.addMany') : t('files.add')}
@@ -162,7 +140,7 @@ export function AttachmentField({
                 )}
               </FileButton>
               <Text size="xs" c="var(--app-text-muted)" style={{ flex: '1 1 12rem' }}>
-                {files.taskId ? (maxFiles > 1 ? t('files.roomLeft', { count: room }) : '') : t('files.savesDraft')}
+                {maxFiles > 1 ? t('files.roomLeft', { count: room }) : ''}
               </Text>
             </Group>
           )

@@ -17,8 +17,8 @@ export function NotFound() {
             <Button component={Link} to="/tasks/inbox">
               {t('nav.inbox')}
             </Button>
-            <Button component={Link} to="/tasks/inbox" variant="default">
-              {t('nav.inbox')}
+            <Button component={Link} to="/services" variant="default">
+              {t('newRequest.button')}
             </Button>
           </>
         }

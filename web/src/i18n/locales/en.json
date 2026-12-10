@@ -64,7 +64,7 @@
       "afternoon": "Good afternoon",
       "evening": "Good evening"
     },
-    "allClear": "Nothing waits for you right now. Start a request below whenever you need one.",
+    "allClear": "Nothing waits for you right now. Start a request from Service Portal whenever you need one.",
     "stats": "Your work at a glance",
     "servicesHint": "Every service you can request, by area. Search in English or Arabic.",
     "startShortcut": "Start {{name}}",
@@ -93,7 +93,7 @@
     "decide": "Needs your decision",
     "openInbox": "Open inbox",
     "decideEmpty": "Nothing waits for your decision",
-    "decideEmptyHint": "New requests for you appear here and in your inbox.",
+    "decideEmptyHint": "New requests for you appear here and in Self portal.",
     "mine": "My requests",
     "viewAll": "View all",
     "mineEmpty": "You have no requests in progress.",
@@ -377,7 +377,7 @@
     "screenFailed": "This screen could not be shown",
     "notFoundHint": "It may have been removed, or you may not have access to it.",
     "retryHint": "Check your connection and try again. Nothing you entered was lost.",
-    "notFoundPageHint": "The link may be old or mistyped. Start again from Home or your inbox."
+    "notFoundPageHint": "The link may be old or mistyped. Start again from Self portal or Service Portal."
   },
   "time": {
     "relative": "{{value}}"
@@ -407,8 +407,7 @@
     "tooMany_one": "Only {{count}} file can be attached here; the extra ones were left out.",
     "tooMany_other": "Up to {{count}} files can be attached here; the extra ones were left out.",
     "roomLeft_one": "You can add 1 more file.",
-    "roomLeft_other": "You can add up to {{count}} more files, several at once.",
-    "savesDraft": "Choosing files saves your request as a draft, then uploads them."
+    "roomLeft_other": "You can add up to {{count}} more files, several at once."
   },
   "case": {
     "returnedTitle": "Returned to you for changes",
@@ -1616,7 +1615,7 @@
       "task": "Assigned to me"
     },
     "searchPlaceholder": "Number, title or name",
-    "searchLabel": "Filter the inbox",
+    "searchLabel": "Filter Self portal",
     "empty": "Nothing is waiting for you.",
     "noMatch": "Nothing here matches. Clear the filter to see everything.",
     "previewLabel": "Request preview",
@@ -1635,7 +1634,7 @@
       "mine": "My requests"
     },
     "mineHint": "Requests you sent that are still running.",
-    "mineEmpty": "You have no open requests. Start one from Home.",
+    "mineEmpty": "You have no open requests. Start one from Service Portal.",
     "col": {
       "number": "Number",
       "subject": "Subject",

@@ -146,8 +146,11 @@ function useInvoiceFill(form: FormSchema, values: FormValues, onChange: (next: F
 export interface FilesTarget {
   /** The saved request the files belong to; null before the first save. */
   taskId: string | null;
-  /** Saves the request as a draft (files need one) and opens it. */
-  saveFirst?: () => void;
+  /**
+   * A new request: saves it quietly as a draft the first time a file is added (files belong to a
+   * saved request so they can be scanned) and returns its id. The page stays as it is.
+   */
+  ensureTask?: () => Promise<string>;
 }
 
 const submitOverrides = (form: FormSchema) => ({ hidden: new Set(form.access?.submit?.hidden ?? []) });

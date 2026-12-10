@@ -6,7 +6,7 @@ import { BaseTaskService, type MyRequestsFilter } from './base-task.service';
 import { Customer360Aggregator } from './customer-360';
 
 const submitBody = z.object({ formData: z.record(z.string(), z.unknown()).optional() }).strict();
-const draftBody = z.object({ formData: z.record(z.string(), z.unknown()) }).strict();
+const draftBody = z.object({ formData: z.record(z.string(), z.unknown()), shortDescription: z.string().trim().min(1).max(160).optional() }).strict();
 const listFilter = z.enum(['draft', 'open', 'completed', 'archived']);
 
 @Controller()
@@ -54,7 +54,8 @@ export class TaskController {
 
   @Put('tasks/:id/draft')
   updateDraft(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
-    return this.tasks.updateDraft(id, parseBody(draftBody, body).formData);
+    const b = parseBody(draftBody, body);
+    return this.tasks.updateDraft(id, b.formData, b.shortDescription);
   }
 
   @Delete('tasks/:id/draft')

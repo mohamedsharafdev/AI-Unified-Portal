@@ -120,3 +120,8 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* When each action happened: date and time, then how long ago. */
+.when {
+  font-variant-numeric: tabular-nums;
+}

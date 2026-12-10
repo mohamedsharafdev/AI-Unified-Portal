@@ -54,7 +54,7 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   await layla.getByLabel('Justification').fill('Has led the western region for two years.');
   await shot(layla, '01-new-request');
   await expectAccessible(layla, 'job change form');
-  // Both files picked at once on the new form: the request is saved as a draft and they upload there.
+  // Both files picked at once on the new form upload in place: no draft step, no navigation.
   const chooser = layla.waitForEvent('filechooser');
   await layla.getByRole('button', { name: 'Add files' }).click();
   await (
@@ -63,7 +63,7 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
     { name: 'appraisal.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 appraisal') },
     { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Notes from the appraisal meeting.') },
   ]);
-  await layla.waitForURL(/\/drafts\//);
+  await expect(layla).toHaveURL(/\/services\//);
   await expect(layla.getByRole('button', { name: 'appraisal.pdf', exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(layla.getByRole('button', { name: 'notes.txt', exact: true })).toBeVisible({ timeout: 20_000 });
   // The virus scan runs in the worker; the request can be sent once it is clean.
@@ -199,11 +199,11 @@ test('Arabic on a phone: fish quotation with a file, branch manager, procurement
   await layla.getByLabel('تاريخ التوريد').fill('2027-01-10');
   await shot(layla, 'ar-01-new-request');
   await expectAccessible(layla, 'fish form, Arabic phone');
-  // Picking the file on the new form saves the draft and uploads it there.
+  // Picking the file on the new form uploads it in place.
   const chooser = layla.waitForEvent('filechooser');
   await layla.getByRole('button', { name: /^إضافة ملف/ }).click();
   await (await chooser).setFiles({ name: 'quote.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 quote') });
-  await layla.waitForURL(/\/drafts\//);
+  await expect(layla).toHaveURL(/\/services\//);
   await expect(layla.getByRole('button', { name: 'quote.pdf' })).toBeVisible({ timeout: 20_000 });
   // The virus scan runs in the worker; the request can be sent once it is clean.
   await expect(layla.getByText(/Checking for viruses|جارٍ الفحص/)).toHaveCount(0, { timeout: 30_000 });

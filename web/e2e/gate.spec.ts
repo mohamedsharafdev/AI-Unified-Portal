@@ -106,7 +106,7 @@ test('Arabic: leave request is approved by the line manager and closes', async (
   const layla = await signIn(browser, 'layla', 'ar', vp);
   // Signing in opens the inbox, the portal's one place.
   await expect(layla).toHaveURL(/\/tasks\/inbox/);
-  await expect(layla.getByRole('heading', { level: 1, name: 'الخدمة الذاتية' })).toBeVisible();
+  await expect(layla.getByRole('heading', { level: 1, name: /صباح الخير|مساء الخير/ })).toBeVisible();
   await expectAccessible(layla, 'inbox ar');
 
   await openServices(layla);

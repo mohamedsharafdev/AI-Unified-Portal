@@ -6,7 +6,7 @@ import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useMemo, u
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import type { InboxItem, MyDecisions, Page, TaskView } from '../../api/types';
-import { formatDateTime } from '../../app/format';
+import { formatDateTime, formatNumber, intlLocale } from '../../app/format';
 import { useSession } from '../../app/session';
 import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
@@ -38,7 +38,7 @@ const REFRESH_MS = 30_000;
  */
 export function InboxPage() {
   const { t } = useTranslation();
-  const { api, language } = useSession();
+  const { api, language, me } = useSession();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const openId = params.get('open');
@@ -54,6 +54,10 @@ export function InboxPage() {
   const listRef = useRef<HTMLDivElement>(null);
   // Ages are measured from when the list was opened (rows refresh with the data).
   const [now] = useState(() => Date.now());
+  // The greeting after sign-in: good morning / afternoon / evening, and today's date at the far end.
+  const hour = new Date(now).getHours();
+  const dayPart = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+  const today = new Intl.DateTimeFormat(intlLocale(language), { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(now));
 
   const approvals = useInfiniteQuery({
     queryKey: ['tasks', 'inbox'],
@@ -221,7 +225,17 @@ export function InboxPage() {
 
   return (
     <>
-      <PageHeader title={t('inbox.title')} subtitle={t('inbox.hint')} />
+      <PageHeader
+        title={t('home.hello', { dayPart: t(`home.dayPart.${dayPart}`), name: me.displayName.split(' ')[0] })}
+        subtitle={
+          loading
+            ? ' '
+            : waiting.length === 0
+              ? t('home.allClear')
+              : t('home.needDecision', { count: waiting.length, n: formatNumber(waiting.length, language) })
+        }
+        actions={<Text className={classes.today}>{today}</Text>}
+      />
       {roleKnown && approver && (
         <InboxFigures approvals={approvals.data?.pages.flat() ?? []} assigned={tasks.data?.pages.flatMap((p) => p.items).length ?? 0} now={now} />
       )}
