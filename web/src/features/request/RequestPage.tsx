@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Card, Group, SimpleGrid, Stack, Text, Title, Tooltip, UnstyledButton } from '@mantine/core';
+import { ActionIcon, Button, Card, Group, Stack, Text, Title, Tooltip, UnstyledButton } from '@mantine/core';
 import { IconArrowsMaximize, IconChevronLeft, IconChevronRight, IconFileText, IconFileTypePdf, IconPhoto, IconPrinter, IconX } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,12 +15,11 @@ import { QueryState } from '../../components/QueryState';
 import { StateBadge } from '../../components/StateBadge';
 import { useUserNames } from '../../components/useUserNames';
 import { SlaRing } from '../../components/SlaRing';
-import { waited } from '../inbox/quick';
+import { duration, waited } from '../inbox/quick';
 import { AttachmentList, useAttachments } from '../service/AttachmentField';
 import { AttachmentViewContext, AttachmentViewer, canView, useDownload } from '../service/AttachmentViewer';
 import { ApprovalPath } from './ApprovalPath';
 import { ActivityCard, RequesterCard } from './RequestAside';
-import { ApprovalTimeline } from './ApprovalTimeline';
 import { FulfilmentInfo, FulfilmentPanel, FulfilmentTaskPanel, ResubmitPanel } from './CasePanels';
 import { DecisionPanel, type StageField } from './DecisionPanel';
 import classes from './RequestPage.module.css';
@@ -83,9 +82,8 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
   const inbox = useQuery({
     queryKey: ['tasks', 'inbox', 'home'],
     queryFn: () => api.get<InboxItem[]>('/workflows/inbox', { limit: 100 }),
-    enabled: variant === 'page',
   });
-  const files = useAttachments(variant === 'page' && task.data ? task.data.id : null);
+  const files = useAttachments(task.data ? task.data.id : null);
   const requester = useQuery({
     queryKey: ['users', 'one', task.data?.openedBy],
     queryFn: () => api.get<DirectoryUser[]>('/directory/users/by-ids', { ids: task.data!.openedBy }),
@@ -134,7 +132,6 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
 
   const canCancel = d && d.openedBy === me.id && !['closed', 'cancelled'].includes(d.state);
   const outcome = (d?.extension.outcome as string | null | undefined) ?? null;
-  const currentStage = a?.instance.stages.find((s) => s.index === a.instance.current_stage);
   const specs = new Map((d?.form?.fields ?? []).map((f) => [f.key, f]));
   // Case Workflow answers: only what this user may see, with values as the server gave them.
   const shownFields = cv ? cv.fields.filter((f) => f.visible && specs.has(f.key)).map((f) => specs.get(f.key)!) : (d?.form?.fields ?? []);
@@ -162,16 +159,6 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
   const details = (
     <>
       <Card className={classes.panel}>
-        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="md" verticalSpacing="sm" mb="lg">
-          {d.service && <Meta label={t('request.service')} value={d.service.name} />}
-          <Meta label={t('request.requestedBy')} value={nameOf(d.openedBy)} />
-          <Meta label={t('request.created')} value={formatDateTime(d.createdAt, language)} />
-          {d.closedAt ? (
-            <Meta label={t('request.closed')} value={formatDateTime(d.closedAt, language)} />
-          ) : (
-            currentStage && <Meta label={t('request.currentStage')} value={currentStage.name} />
-          )}
-        </SimpleGrid>
         {d.sysClassName === 'case_fulfilment' && <FulfilmentInfo task={d} />}
         {d.sysClassName !== 'case_fulfilment' && (
           <>
@@ -210,17 +197,34 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
     <>
       {d.sysClassName !== 'case_fulfilment' && (
         <Card className={classes.panel}>
-          <Title order={sectionOrder} size="h3" mb="md">
-            {t('request.approval')}
+          <Title order={sectionOrder} size="h4" mb="lg">
+            {t('request.approvalPath')}
           </Title>
           <QueryState isLoading={approval.isLoading} error={approval.error} retry={() => void approval.refetch()}>
-            {a ? <ApprovalTimeline approval={a} nameOf={nameOf} deadlines={deadlines} /> : <Text c="var(--app-text-muted)">{t('request.noApproval')}</Text>}
+            {a ? (
+              <ApprovalPath approval={a} requester={d.openedBy} submittedAt={d.createdAt} nameOf={nameOf} deadlines={deadlines} />
+            ) : (
+              <Text c="var(--app-text-muted)">{t('request.noApproval')}</Text>
+            )}
           </QueryState>
         </Card>
       )}
     </>
   );
 
+  // This request in the user's inbox: its deadline, and the requests before and after it.
+  const mine = inbox.data?.find((x) => x.taskId === d.id) ?? null;
+  const at = inbox.data && mine ? inbox.data.indexOf(mine) : -1;
+  const prevItem = at > 0 ? inbox.data![at - 1]! : null;
+  const nextItem = at >= 0 && at < (inbox.data?.length ?? 0) - 1 ? inbox.data![at + 1]! : null;
+  const stage = a && pending ? a.instance.stages.findIndex((x) => x.key === pending.stageKey) : -1;
+  const stepNote = stage >= 0 && a ? t('request.stepOf', { n: stage + 1, total: a.instance.stages.length }) : null;
+  const deadlineNote =
+    mine?.slaDueAt && pending
+      ? now >= Date.parse(mine.slaDueAt)
+        ? t('request.lateForYou', { time: duration(now - Date.parse(mine.slaDueAt), language) })
+        : t('request.leftForYou', { time: duration(Date.parse(mine.slaDueAt) - now, language) })
+      : null;
   // Reading order: the request and any open file first, then the decision, then the approval path.
   const viewer = viewing && <AttachmentViewer file={viewing} files={viewList} onMove={setViewing} onClose={() => setViewing(null)} />;
 
@@ -228,18 +232,38 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
     return (
       <AttachmentViewContext value={view}>
         <Stack gap="md" data-viewing={viewing ? '' : undefined}>
-          <Group justify="space-between" align="flex-start" gap="sm" wrap="nowrap">
-            <Stack gap={4} miw={0}>
-              <Group gap="sm">
-                <Text span ff="monospace" fw={600}>
-                  {d.number}
+          <Group justify="space-between" align="flex-start" gap="sm" wrap="nowrap" className={classes.paneHead}>
+            <Group gap="md" wrap="nowrap" align="center" miw={0}>
+              {pending && mine && (
+                <SlaRing
+                  startedAt={mine.slaStartedAt ?? null}
+                  warningAt={mine.slaWarningAt ?? null}
+                  dueAt={mine.slaDueAt ?? null}
+                  openedAt={mine.openedAt}
+                  now={now}
+                />
+              )}
+              <Stack gap={2} miw={0}>
+                <Group gap="sm">
+                  <Text span ff="monospace" fw={600} c="var(--mantine-color-brand-7)">
+                    {d.number}
+                  </Text>
+                  {deadlineNote ? (
+                    <Text span size="sm" fw={600} className={classes.paneDeadline} data-late={mine && now >= Date.parse(mine.slaDueAt!) ? '' : undefined}>
+                      {[deadlineNote, stepNote].filter(Boolean).join(' · ')}
+                    </Text>
+                  ) : (
+                    badge
+                  )}
+                </Group>
+                <Title order={2} size="h3">
+                  <bdi>{d.shortDescription}</bdi>
+                </Title>
+                <Text size="sm" c="var(--app-text-muted)">
+                  <bdi>{nameOf(d.openedBy)}</bdi> · {waited(now - Date.parse(d.createdAt), language)}
                 </Text>
-                {badge}
-              </Group>
-              <Title order={2} size="h3">
-                <bdi>{d.shortDescription}</bdi>
-              </Title>
-            </Stack>
+              </Stack>
+            </Group>
             <Group gap={4} wrap="nowrap">
               <Tooltip label={t('inbox.openFull')}>
                 <ActionIcon component={Link} to={`/requests/${d.id}`} variant="subtle" size="lg" aria-label={t('inbox.openFull')}>
@@ -259,22 +283,20 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
           {viewer}
           {actions}
           {approvalTimeline}
+          <ActivityCard
+            approval={a}
+            files={files.data ?? []}
+            requester={d.openedBy}
+            submittedAt={d.createdAt}
+            waitingSince={pending ? (mine?.openedAt ?? null) : null}
+            nameOf={nameOf}
+          />
         </Stack>
       </AttachmentViewContext>
     );
   }
 
   // The full page: the request, its files, the decision and the path in one card; who asked and what happened beside it.
-  const mine = inbox.data?.find((x) => x.taskId === d.id) ?? null;
-  const at = inbox.data && mine ? inbox.data.indexOf(mine) : -1;
-  const prevItem = at > 0 ? inbox.data![at - 1]! : null;
-  const nextItem = at >= 0 && at < (inbox.data?.length ?? 0) - 1 ? inbox.data![at + 1]! : null;
-  const deadlineNote =
-    mine?.slaDueAt && pending
-      ? now >= Date.parse(mine.slaDueAt)
-        ? t('request.lateForYou', { time: long(now - Date.parse(mine.slaDueAt), language) })
-        : t('request.leftForYou', { time: long(Date.parse(mine.slaDueAt) - now, language) })
-      : null;
   const fileFields = shownFields.filter((f) => f.type === 'attachment');
   const fileIds = fileFields.flatMap((f) => (Array.isArray(shownData[f.key]) ? (shownData[f.key] as string[]) : []));
   const requestFiles = fileIds.map((x) => files.data?.find((f) => f.id === x)).filter((f): f is AttachmentView => !!f);
@@ -422,13 +444,6 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
   );
 }
 
-/** "9 hours", "2 days", "35 minutes" in the reader's language. */
-function long(ms: number, lng: string): string {
-  const m = Math.max(1, Math.round(ms / 60_000));
-  const [n, unit] = m < 60 ? [m, 'minute'] : m < 60 * 24 ? [Math.round(m / 60), 'hour'] : [Math.round(m / 60 / 24), 'day'];
-  return new Intl.NumberFormat(lng, { style: 'unit', unit, unitDisplay: 'long' }).format(n);
-}
-
 /** The request's files: a strip of tiles beside (on a phone, above) the open file. */
 function FilesSection({
   files,
@@ -486,19 +501,6 @@ function FileIcon({ type }: { type: string }) {
   if (type.startsWith('image/')) return <IconPhoto size={26} stroke={1.5} />;
   if (type === 'application/pdf') return <IconFileTypePdf size={26} stroke={1.5} />;
   return <IconFileText size={26} stroke={1.5} />;
-}
-
-function Meta({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <Text size="xs" c="var(--app-text-muted)" fw={500}>
-        {label}
-      </Text>
-      <Text>
-        <bdi>{value}</bdi>
-      </Text>
-    </div>
-  );
 }
 
 /** Answers with the labels of the form version the request was made with. */

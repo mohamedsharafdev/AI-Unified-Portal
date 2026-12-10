@@ -14,6 +14,9 @@ import { QueryState } from '../../components/QueryState';
 import { StateBadge } from '../../components/StateBadge';
 import { useUserNames } from '../../components/useUserNames';
 import { RequestView } from '../request/RequestPage';
+import { InboxFigures, urgencyOf } from './InboxFigures';
+import { PriorityBars } from '../../components/PriorityBars';
+import { SlaRing } from '../../components/SlaRing';
 import classes from './InboxPage.module.css';
 import { Done, type Item, type QuickDecision, type QuickProps, QuickActions, typeOf, useQuickDecisions, waited } from './quick';
 
@@ -101,6 +104,7 @@ export function InboxPage() {
       priority: i.priority,
       state: null,
       at: i.openedAt,
+      sla: i,
     }));
     const w: Item[] = (tasks.data?.pages.flatMap((p) => p.items) ?? []).map((i) => ({
       key: `t:${i.id}`,
@@ -116,8 +120,11 @@ export function InboxPage() {
       state: i.state,
       at: i.createdAt,
     }));
-    return [...a, ...w].sort((x, y) => y.at.localeCompare(x.at));
-  }, [approvals.data, tasks.data, language]);
+    // Most urgent first: past the deadline, then near it, then the rest; within each, the nearest deadline, then the longest waiting.
+    const rank = (i: Item) => (i.sla ? { overdue: 0, near: 1, onTime: 2 }[urgencyOf(i.sla, now)] : 2);
+    const due = (i: Item) => (i.sla?.slaDueAt ? Date.parse(i.sla.slaDueAt) : Infinity);
+    return [...a, ...w].sort((x, y) => rank(x) - rank(y) || due(x) - due(y) || x.at.localeCompare(y.at));
+  }, [approvals.data, tasks.data, language, now]);
   const sent = useMemo<Item[]>(
     () =>
       (mine.data?.pages.flatMap((p) => p.items) ?? []).map((i) => ({
@@ -145,7 +152,6 @@ export function InboxPage() {
     return [...m.entries()].sort(([a], [b]) => (a === 'approval' ? -1 : b === 'approval' ? 1 : a.localeCompare(b)));
   }, [waiting]);
   const counts = { all: waiting.length };
-  const longWaits = waiting.filter((i) => now - Date.parse(i.at) >= LONG_WAIT_DAYS * 86_400_000).length;
   const moreWaiting = !!(approvals.hasNextPage || tasks.hasNextPage);
   const moreMine = !!mine.hasNextPage;
   const needle = query.trim().toLowerCase();
@@ -230,43 +236,8 @@ export function InboxPage() {
   return (
     <>
       <PageHeader title={t('inbox.title')} subtitle={tab === 'mine' ? t('inbox.mineHint') : t('inbox.hint')} />
-      {!loading && (
-        <div className={classes.tiles} role="region" aria-label={t('inbox.tile.label')} tabIndex={0}>
-          <Card className={classes.tile} p="md">
-            <Text size="sm" c="dimmed">
-              {t('inbox.tile.waiting')}
-            </Text>
-            <Text className={classes.tileNumber}>{countLabel(counts.all, moreWaiting)}</Text>
-            <div className={classes.stack} aria-hidden>
-              {types.map(([k, n]) => (
-                <i key={k} data-type={k} style={{ flex: n }} />
-              ))}
-            </div>
-            <Text size="xs" c="dimmed">
-              {types.map(([k, n]) => `${n} ${t(`inbox.type.${k}`, { defaultValue: t('inbox.type.other') })}`).join(' · ') || t('inbox.empty')}
-            </Text>
-          </Card>
-          <Card className={classes.tile} p="md">
-            <Text size="sm" c="dimmed">
-              {t('inbox.tile.long', { days: LONG_WAIT_DAYS })}
-            </Text>
-            <Text className={classes.tileNumber} data-bad={longWaits > 0 || undefined}>
-              {longWaits}
-            </Text>
-            <Text size="xs" c="dimmed">
-              {longWaits ? t('inbox.tile.longHint') : t('inbox.tile.longNone')}
-            </Text>
-          </Card>
-          <Card className={classes.tile} p="md">
-            <Text size="sm" c="dimmed">
-              {t('inbox.tile.mine')}
-            </Text>
-            <Text className={classes.tileNumber}>{countLabel(sent.length, moreMine)}</Text>
-            <Text size="xs" c="dimmed">
-              {t('inbox.tile.mineHint')}
-            </Text>
-          </Card>
-        </div>
+      {!loading && tab === 'waiting' && (
+        <InboxFigures approvals={approvals.data?.pages.flat() ?? []} assigned={tasks.data?.pages.flatMap((p) => p.items).length ?? 0} now={now} />
       )}
       <div className={classes.layout} data-pane={paneOpen || undefined}>
         <section aria-label={tab === 'mine' ? t('inbox.tabs.mine') : t('inbox.listLabel')} className={classes.listColumn}>
@@ -421,10 +392,12 @@ function InboxTable({
   quick: QuickProps;
 }) {
   const { t, i18n } = useTranslation();
-  const cols = tab === 'waiting' ? 8 : 5;
+  const cols = tab === 'waiting' ? 6 : 4;
+  // Decisions past or near their deadline get a band of their own at the top.
+  const urgent = tab === 'waiting' ? items.filter((i) => i.sla && urgencyOf(i.sla, now) !== 'onTime').length : 0;
   return (
     <div className={classes.tableWrap}>
-      <Table className={classes.table} verticalSpacing="sm" horizontalSpacing="md" highlightOnHover stickyHeader>
+      <Table className={classes.table} verticalSpacing="sm" horizontalSpacing="sm" highlightOnHover stickyHeader>
         <Table.Thead>
           <Table.Tr>
             {tab === 'waiting' && (
@@ -432,15 +405,13 @@ function InboxTable({
                 <VisuallyHidden>{t('inbox.bulk.select')}</VisuallyHidden>
               </Table.Th>
             )}
-            <Table.Th>{t('inbox.col.number')}</Table.Th>
-            <Table.Th>{t('inbox.col.subject')}</Table.Th>
+            <Table.Th>{t('inbox.col.request')}</Table.Th>
             {tab === 'waiting' ? (
               <>
                 <Table.Th data-col="requester">{t('inbox.col.requester')}</Table.Th>
-                <Table.Th data-col="ask">{t('inbox.col.ask')}</Table.Th>
                 <Table.Th data-col="priority">{t('inbox.col.priority')}</Table.Th>
                 <Table.Th data-col="age">{t('inbox.col.received')}</Table.Th>
-                <Table.Th ta="end">{t('inbox.col.quick')}</Table.Th>
+                <Table.Th ta="end">{t('inbox.col.decide')}</Table.Th>
               </>
             ) : (
               <>
@@ -452,20 +423,30 @@ function InboxTable({
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
-          {items.map((i) => {
+          {items.map((i, at) => {
+            const band =
+              urgent > 0 && (at === 0 || at === urgent) ? (
+                <Table.Tr key={`band-${at}`} className={classes.bandRow} data-band={at === 0 ? 'urgent' : 'rest'}>
+                  <Table.Td colSpan={cols}>
+                    {at === 0 ? t('inbox.band.urgent', { count: urgent }) : t('inbox.band.rest', { count: items.length - urgent })}
+                  </Table.Td>
+                </Table.Tr>
+              ) : null;
             const ms = now - Date.parse(i.at);
             const long = i.kind !== 'mine' && ms >= LONG_WAIT_DAYS * 86_400_000;
             const go = opener(i, onOpen);
             const p = quick.pending.get(i.key);
             if (p)
-              return (
+              return [
+                band,
                 <Table.Tr key={i.key} className={classes.doneRow} data-decision={p.decision}>
                   <Table.Td colSpan={cols}>
                     <Done p={p} onUndo={() => quick.undo(i.key)} />
                   </Table.Td>
-                </Table.Tr>
-              );
-            return (
+                </Table.Tr>,
+              ];
+            return [
+              band,
               <Table.Tr
                 key={i.key}
                 className={classes.tr}
@@ -485,28 +466,44 @@ function InboxTable({
                     )}
                   </Table.Td>
                 )}
-                <Table.Td className={classes.numberCell}>
-                  <TypeBadge item={i} />
-                  <Link
-                    to={`/requests/${i.taskId}`}
-                    data-row
-                    data-key={i.key}
-                    className={classes.numberLink}
-                    aria-current={openId === i.taskId || undefined}
-                    onClick={go}
-                  >
-                    {i.number}
-                  </Link>
-                </Table.Td>
-                <Table.Td className={classes.subjectCell}>
-                  <Text span fw={600} size="sm" className={classes.ellipsis}>
-                    <bdi>{i.title}</bdi>
-                  </Text>
-                  {i.onBehalfOf && (
-                    <Badge variant="light" color="sand" size="xs" ms={6}>
-                      {t('inbox.onBehalfOf', { name: nameOf(i.onBehalfOf) })}
-                    </Badge>
-                  )}
+                <Table.Td className={classes.requestCell}>
+                  <div className={classes.requestCellInner}>
+                    {tab === 'waiting' &&
+                      (i.sla ? (
+                        <SlaRing startedAt={i.sla.slaStartedAt} warningAt={i.sla.slaWarningAt} dueAt={i.sla.slaDueAt} openedAt={i.at} now={now} />
+                      ) : (
+                        <SlaRing startedAt={null} warningAt={null} dueAt={null} openedAt={i.at} now={now} />
+                      ))}
+                    <div className={classes.requestText}>
+                      <span className={classes.numberLine}>
+                        <Link
+                          to={`/requests/${i.taskId}`}
+                          data-row
+                          data-key={i.key}
+                          className={classes.numberLink}
+                          aria-current={openId === i.taskId || undefined}
+                          onClick={go}
+                        >
+                          {i.number}
+                        </Link>
+                        {/* Mixed work shows its type; the stage says what a decision asks. */}
+                        {(tab === 'mine' || i.kind !== 'approval') && <TypeBadge item={i} />}
+                        {i.kind !== 'mine' && (
+                          <Text span size="xs" c="var(--app-text-muted)" className={classes.ellipsis}>
+                            {i.kind === 'approval' ? i.ask : t('inbox.assigned')}
+                          </Text>
+                        )}
+                      </span>
+                      <Text span fw={600} size="sm" className={classes.ellipsis}>
+                        <bdi>{i.title}</bdi>
+                        {i.onBehalfOf && (
+                          <Badge variant="light" color="sand" size="xs" ms={6}>
+                            {t('inbox.onBehalfOf', { name: nameOf(i.onBehalfOf) })}
+                          </Badge>
+                        )}
+                      </Text>
+                    </div>
+                  </div>
                 </Table.Td>
                 {tab === 'waiting' ? (
                   <>
@@ -518,20 +515,12 @@ function InboxTable({
                         </Text>
                       </Group>
                     </Table.Td>
-                    <Table.Td data-col="ask">
-                      <Group gap={6} wrap="nowrap">
-                        <span className={classes.kindDot} data-kind={i.kind} aria-hidden />
-                        <Text span size="sm" className={classes.ellipsis}>
-                          {i.kind === 'approval' ? t('inbox.decideAt', { stage: i.ask }) : t('inbox.assigned')}
-                        </Text>
-                      </Group>
-                    </Table.Td>
                   </>
                 ) : (
                   <Table.Td data-col="state">{i.state && <StateBadge state={i.state} />}</Table.Td>
                 )}
                 <Table.Td data-col="priority">
-                  <Priority p={i.priority} />
+                  <PriorityBars p={i.priority} />
                 </Table.Td>
                 <Table.Td className={classes.ageCell} data-col="age">
                   <Text span size="sm" className={classes.age} data-long={long || undefined} title={formatDateTime(i.at, i18n.language)}>
@@ -543,22 +532,12 @@ function InboxTable({
                     <QuickActions item={i} quick={quick} />
                   </Table.Td>
                 )}
-              </Table.Tr>
-            );
+              </Table.Tr>,
+            ];
           })}
         </Table.Tbody>
       </Table>
     </div>
-  );
-}
-
-function Priority({ p }: { p: number }) {
-  const { t } = useTranslation();
-  return (
-    <span className={classes.priority} data-p={p}>
-      <span className={classes.priorityDot} aria-hidden />
-      {t(`inbox.priority.${p}`, { defaultValue: String(p) })}
-    </span>
   );
 }
 

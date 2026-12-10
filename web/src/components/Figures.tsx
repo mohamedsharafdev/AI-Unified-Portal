@@ -12,13 +12,28 @@ import classes from './Figures.module.css';
 export type Tone = 'bad' | 'warn' | 'brand' | 'muted';
 
 /** One figure in a tile: a label, a big number (with a quiet note beside it) and a picture below. Opens `to` when given. */
-export function FigureTile({ label, value, note, to, children }: { label: string; value: ReactNode; note?: ReactNode; to?: string; children?: ReactNode }) {
+export function FigureTile({
+  label,
+  value,
+  note,
+  to,
+  tone,
+  children,
+}: {
+  label: string;
+  value: ReactNode;
+  note?: ReactNode;
+  to?: string;
+  /** bad: the figure itself is a warning (overdue work). */
+  tone?: 'bad';
+  children?: ReactNode;
+}) {
   const body = (
     <>
       <Text component="span" className={classes.label}>
         {label}
       </Text>
-      <Text component="span" className={classes.value}>
+      <Text component="span" className={classes.value} data-tone={tone}>
         {value}
         {note !== undefined && <span className={classes.note}>{note}</span>}
       </Text>

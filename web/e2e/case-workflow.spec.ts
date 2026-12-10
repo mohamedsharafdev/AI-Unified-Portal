@@ -85,7 +85,7 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   await omar.getByRole('button', { name: 'appraisal.pdf', exact: true }).click();
   const viewer = omar.getByRole('region', { name: 'File: appraisal.pdf' });
   await expect(viewer).toBeVisible();
-  await expect(omar.getByRole('heading', { name: 'Approval', exact: true })).toBeVisible();
+  await expect(omar.getByRole('heading', { name: 'Approval path', exact: true })).toBeVisible();
   await expect(viewer.getByText('1 of 2')).toBeVisible();
   await viewer.getByRole('button', { name: 'Next file' }).click();
   await expect(omar.getByRole('region', { name: 'File: notes.txt' })).toBeVisible();

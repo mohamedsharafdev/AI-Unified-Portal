@@ -288,7 +288,8 @@
       "waitingForYou": "بانتظارك",
       "since": "{{time}}"
     },
-    "closedOn": "أُغلق {{date}}"
+    "closedOn": "أُغلق {{date}}",
+    "stepOf": "المرحلة {{n}} من {{total}}"
   },
   "approval": {
     "yourDecision": "قرارك",
@@ -1573,7 +1574,9 @@
       "received": "وصل",
       "state": "الحالة",
       "created": "أُرسل",
-      "quick": "إجراء سريع"
+      "quick": "إجراء سريع",
+      "request": "الطلب",
+      "decide": "القرار"
     },
     "priority": {
       "1": "حرجة",
@@ -1604,7 +1607,11 @@
       "longNone": "لا شيء ينتظر طويلًا.",
       "mine": "طلباتي المفتوحة",
       "mineHint": "ما زالت جارية، راجع \"طلباتي\".",
-      "label": "ملخص"
+      "label": "ملخص",
+      "overdue": "متأخرة",
+      "lateBy": "تجاوز الموعد {{time}}",
+      "noneLate": "لا شيء متأخر.",
+      "oldest": "الأقدم انتظاراً: {{time}}"
     },
     "bulk": {
       "select": "تحديد",
@@ -1637,6 +1644,10 @@
       "approve": "اعتماد",
       "reject": "رفض",
       "open": "فتح"
+    },
+    "band": {
+      "urgent": "تصرّف الآن · {{count}}",
+      "rest": "البقية · {{count}}"
     }
   },
   "newRequest": {

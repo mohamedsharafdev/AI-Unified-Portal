@@ -274,7 +274,8 @@
       "waitingForYou": "Waiting for you",
       "since": "Since {{time}}"
     },
-    "closedOn": "Closed {{date}}"
+    "closedOn": "Closed {{date}}",
+    "stepOf": "step {{n}} of {{total}}"
   },
   "approval": {
     "yourDecision": "Your decision",
@@ -1568,7 +1569,9 @@
       "received": "Received",
       "state": "State",
       "created": "Sent",
-      "quick": "Quick action"
+      "quick": "Quick action",
+      "request": "Request",
+      "decide": "Decide"
     },
     "priority": {
       "1": "Critical",
@@ -1599,7 +1602,11 @@
       "longNone": "Nothing is waiting long.",
       "mine": "My open requests",
       "mineHint": "Still running, see \"My requests\".",
-      "label": "Summary"
+      "label": "Summary",
+      "overdue": "Overdue",
+      "lateBy": "{{time}} past the deadline",
+      "noneLate": "Nothing is late.",
+      "oldest": "Oldest waiting: {{time}}"
     },
     "bulk": {
       "select": "Select",
@@ -1632,6 +1639,10 @@
       "approve": "approve",
       "reject": "reject",
       "open": "open"
+    },
+    "band": {
+      "urgent": "Act now · {{count}}",
+      "rest": "Everything else · {{count}}"
     }
   },
   "newRequest": {

@@ -8,8 +8,10 @@ import { formatNumber, intlLocale } from '../../app/format';
 import { useSession } from '../../app/session';
 import { EmptyState } from '../../components/EmptyState';
 import { Columns, FigureTile, Legend, Meter, StackBar } from '../../components/Figures';
+import { PriorityBars } from '../../components/PriorityBars';
 import { SlaRing } from '../../components/SlaRing';
 import { useUserNames } from '../../components/useUserNames';
+import { urgencyOf } from '../inbox/InboxFigures';
 import { Done, FULFILMENT, type Item, QuickActions, useQuickDecisions, waited } from '../inbox/quick';
 import classes from './HomePage.module.css';
 import { serviceIcon } from './serviceIcon';
@@ -21,10 +23,6 @@ const DECIDE_ROWS = 5;
 const MINE_ROWS = 3;
 
 const due = (i: InboxItem) => (i.slaDueAt ? Date.parse(i.slaDueAt) : Number.POSITIVE_INFINITY);
-type Urgency = 'overdue' | 'near' | 'onTime';
-const urgencyOf = (i: InboxItem, now: number): Urgency =>
-  i.slaDueAt && Date.parse(i.slaDueAt) <= now ? 'overdue' : i.slaWarningAt && Date.parse(i.slaWarningAt) <= now ? 'near' : 'onTime';
-
 /**
  * Home: what needs you now and how your work is going. Four figures (what waits for you by
  * deadline, your open requests, decisions made on time this month, your decisions this week),
@@ -370,25 +368,6 @@ function StartAgain({ services, loading }: { services: PopularService[] | undefi
         </Link>
       </div>
     </Card>
-  );
-}
-
-/** Priority as one to three bars: three red for high, two gold for medium, one blue otherwise. */
-function PriorityBars({ p }: { p: number }) {
-  const { t } = useTranslation();
-  const level = p <= 1 ? 3 : p === 2 ? 2 : 1;
-  return (
-    <span
-      className={classes.pri}
-      data-level={level}
-      title={t(`inbox.priority.${p}`, { defaultValue: String(p) })}
-      role="img"
-      aria-label={t(`inbox.priority.${p}`, { defaultValue: String(p) })}
-    >
-      <b />
-      <b />
-      <b />
-    </span>
   );
 }
 

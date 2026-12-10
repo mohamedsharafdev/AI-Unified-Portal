@@ -148,3 +148,7 @@
     justify-content: space-between;
   }
 }
+
+.value[data-tone='bad'] {
+  color: var(--app-danger);
+}

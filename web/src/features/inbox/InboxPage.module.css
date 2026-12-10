@@ -81,19 +81,19 @@
     white-space: nowrap;
   }
 
-  @container (max-width: 66rem) {
+  @container (max-width: 40rem) {
     & [data-col='priority'] {
       display: none;
     }
   }
 
-  @container (max-width: 58rem) {
+  @container (max-width: 34rem) {
     & [data-col='requester'] {
       display: none;
     }
   }
 
-  @container (max-width: 48rem) {
+  @container (max-width: 28rem) {
     & [data-col='age'] {
       display: none;
     }
@@ -123,10 +123,6 @@
   }
 }
 
-.numberCell {
-  white-space: nowrap;
-}
-
 .numberLink {
   font-family: var(--mantine-font-family-monospace);
   font-size: var(--mantine-font-size-sm);
@@ -145,8 +141,130 @@
   }
 }
 
-.subjectCell {
-  max-width: 22rem;
+.requestCell {
+  min-width: 13rem;
+  max-width: 26rem;
+}
+
+/* Ring, then number (with type and stage) over the subject. */
+.requestCellInner {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  min-width: 0;
+}
+
+.requestText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.numberLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+
+  & > * {
+    flex-shrink: 0;
+  }
+
+  & > :last-child {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+}
+
+/* "Act now" and the rest: a quiet band across the table. */
+.bandRow td {
+  padding-block: 6px;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  background: var(--app-canvas);
+  color: var(--app-text-muted);
+}
+
+.bandRow[data-band='urgent'] td {
+  background: color-mix(in srgb, var(--app-danger) 8%, var(--app-surface));
+  color: var(--app-danger);
+}
+
+/* The four figures; on a phone they scroll sideways. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--mantine-spacing-md);
+  margin-bottom: var(--mantine-spacing-lg);
+
+  @media (max-width: 62em) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (max-width: 36em) {
+    grid-template-columns: repeat(4, 82%);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding: 4px 6px 12px;
+    margin: -4px -6px var(--mantine-spacing-md);
+
+    & > * {
+      scroll-snap-align: start;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 4px;
+    border-radius: var(--mantine-radius-md);
+  }
+}
+
+/* The latest overdue decision, named in the Overdue figure. */
+.lateCallout {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: var(--mantine-radius-sm);
+  background: color-mix(in srgb, var(--app-danger) 8%, var(--app-surface));
+  color: var(--mantine-color-text);
+  text-decoration: none;
+  font-size: var(--mantine-font-size-sm);
+  min-width: 0;
+
+  &:hover {
+    background: color-mix(in srgb, var(--app-danger) 13%, var(--app-surface));
+  }
+}
+
+.lateDot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--app-danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-danger) 20%, transparent);
+}
+
+.lateText {
+  display: grid;
+  min-width: 0;
+
+  & > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.lateNumber {
+  font-family: var(--mantine-font-family-monospace);
+  font-weight: 600;
+  color: var(--mantine-color-anchor);
 }
 
 .ellipsis {

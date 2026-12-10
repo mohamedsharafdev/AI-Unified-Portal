@@ -34,6 +34,8 @@ export interface Item {
   priority: number;
   state: string | null;
   at: string;
+  /** The decision's deadline (decisions only). */
+  sla?: { slaStartedAt: string | null; slaWarningAt: string | null; slaDueAt: string | null } | null;
 }
 
 /** A quick decision waits this long before it is sent, so Undo really undoes it. */
@@ -248,4 +250,11 @@ export function waited(ms: number, lng: string): string {
   if (minutes < 60) return f.format(-Math.max(minutes, 0), 'minute');
   if (minutes < 60 * 24) return f.format(-Math.round(minutes / 60), 'hour');
   return f.format(-Math.floor(minutes / (60 * 24)), 'day');
+}
+
+/** "9 hours", "2 days", "35 minutes" in the reader's language. */
+export function duration(ms: number, lng: string): string {
+  const m = Math.max(1, Math.round(ms / 60_000));
+  const [n, unit] = m < 60 ? [m, 'minute'] : m < 60 * 24 ? [Math.round(m / 60), 'hour'] : [Math.round(m / 60 / 24), 'day'];
+  return new Intl.NumberFormat(lng, { style: 'unit', unit, unitDisplay: 'long' }).format(n);
 }

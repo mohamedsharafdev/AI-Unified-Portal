@@ -252,3 +252,17 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* The preview's head: ring, number with the time left, subject, who and when. */
+.paneHead {
+  padding-bottom: var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.paneDeadline {
+  color: var(--mantine-color-yellow-9);
+
+  &[data-late] {
+    color: var(--app-danger);
+  }
+}
