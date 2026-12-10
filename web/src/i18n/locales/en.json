@@ -794,7 +794,13 @@
       "commentRequired": "Comment required to",
       "escalate": "Escalate when late",
       "escalateHelp": "These approvers are added when the deadline passes.",
-      "escalateTo": "Escalate to"
+      "escalateTo": "Escalate to",
+      "addAtEnd": "New stage at the end",
+      "if": "IF",
+      "hoursShort": "{{n}} h",
+      "insertHere": "Add a stage here",
+      "startHint": "The requester sends the form",
+      "endHint": "The request moves on"
     },
     "roles": {
       "title": "Studio roles",

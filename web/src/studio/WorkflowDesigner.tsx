@@ -17,7 +17,19 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import { IconArrowDown, IconArrowsSplit, IconArrowUp, IconClock, IconFilter, IconPlus, IconTrash } from '@tabler/icons-react';
+import {
+  IconArrowDown,
+  IconArrowsSplit,
+  IconArrowUp,
+  IconCheck,
+  IconFileText,
+  IconPlus,
+  IconTrash,
+  IconUser,
+  IconUserCheck,
+  IconUsers,
+  IconUsersGroup,
+} from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Background, Controls, type Edge, Handle, MarkerType, type Node, type NodeProps, Position, ReactFlow } from '@xyflow/react';
 import { useMemo, useState } from 'react';
@@ -89,12 +101,14 @@ export function WorkflowDesigner({ ctx }: { ctx: EditorContext }) {
     update(next);
     setSelected(to);
   };
-  const add = () => {
+  // A new stage after the given one (-1: first), selected for editing.
+  const insertAfter = (at: number) => {
     let n = spec.stages.length + 1;
     while (spec.stages.some((s) => s.key === `stage_${n}`)) n++;
-    update([...spec.stages.slice(0, selected + 1), blankStage(n), ...spec.stages.slice(selected + 1)]);
-    setSelected(selected + 1);
+    update([...spec.stages.slice(0, at + 1), blankStage(n), ...spec.stages.slice(at + 1)]);
+    setSelected(at + 1);
   };
+  const add = () => insertAfter(selected);
   const remove = () => {
     update(spec.stages.filter((_, i) => i !== selected));
     setSelected(Math.max(0, selected - 1));
@@ -110,15 +124,27 @@ export function WorkflowDesigner({ ctx }: { ctx: EditorContext }) {
   return (
     <>
       <SaveBar dirty={dirty} busy={saver.busy} error={saver.error} issues={saver.issues} onDismiss={saver.clearError} onSave={() => void save()} />
-      <div className={classes.editor}>
-        <Stack gap="md" className={classes.sticky}>
-          <Card className={classes.panel}>
-            <TextInput label={t('studio.flow.name')} value={name} onChange={(e) => (setName(e.currentTarget.value), setDirty(true))} readOnly={ro} required />
-          </Card>
-          <FlowCanvas stages={spec.stages} selected={selected} onSelect={setSelected} />
-        </Stack>
+      <div className={classes.flowEditor}>
+        <Card className={classes.flowBoard} padding={0}>
+          <Group className={classes.flowBar} gap="sm" wrap="wrap" align="flex-end">
+            <TextInput
+              label={t('studio.flow.name')}
+              value={name}
+              onChange={(e) => (setName(e.currentTarget.value), setDirty(true))}
+              readOnly={ro}
+              required
+              className={classes.flowName}
+            />
+            {!ro && (
+              <Button variant="default" leftSection={<IconPlus size={16} />} onClick={() => insertAfter(spec.stages.length - 1)}>
+                {t('studio.flow.addAtEnd')}
+              </Button>
+            )}
+          </Group>
+          <FlowCanvas stages={spec.stages} selected={selected} onSelect={setSelected} onInsert={ro ? undefined : insertAfter} />
+        </Card>
 
-        <Card className={classes.panel} component="section" aria-labelledby="stage-title">
+        <Card className={`${classes.panel} ${classes.stagePanel}`} component="section" aria-labelledby="stage-title">
           <Stack gap="md">
             <Group justify="space-between" gap="xs">
               <Title order={2} size="h4" id="stage-title">
@@ -344,69 +370,100 @@ function useRuleText() {
       .join(' · ');
 }
 
-type StageData = { stage: StageSpec; index: number; summary: string; selected: boolean; onSelect: (i: number) => void };
+type StageData = { stage: StageSpec; index: number; summary: string; selected: boolean; onSelect: (i: number) => void; onInsert?: (after: number) => void };
 
 function StageNode({ data }: NodeProps<Node<StageData>>) {
   const { t, i18n } = useTranslation();
   const s = data.stage;
+  const first = s.approvers[0]?.type;
+  const Icon = first === 'group' ? IconUsersGroup : first === 'role' ? IconUsers : first === 'user' ? IconUserCheck : IconUser;
   return (
-    <UnstyledButton
-      dir={i18n.dir()}
-      className={classes.node}
-      data-selected={data.selected || undefined}
-      onClick={() => data.onSelect(data.index)}
-      aria-pressed={data.selected}
-    >
-      <Handle type="target" position={Position.Top} isConnectable={false} />
-      <Group justify="space-between" gap={4} wrap="nowrap">
-        <Text size="sm" fw={600} truncate>
-          {data.index + 1}. {(i18n.language === 'ar' && s.nameAr) || s.name}
-        </Text>
-        {s.rule === 'all' && (
-          <Badge size="xs" variant="light">
-            {t('studio.flow.allShort')}
-          </Badge>
-        )}
-      </Group>
-      <Text size="xs" c="var(--app-text-muted)" lineClamp={2}>
-        {data.summary}
-      </Text>
-      <Group gap={6} mt={4}>
-        {!!s.routes?.length && (
-          <Badge size="xs" variant="light" tt="none" leftSection={<IconArrowsSplit size={10} />}>
-            {t('studio.route.badge', { count: s.routes.length })}
-          </Badge>
-        )}
-        {s.condition && (
-          <Badge size="xs" color="yellow" variant="light" leftSection={<IconFilter size={10} />}>
-            {t('studio.flow.conditional')}
-          </Badge>
-        )}
-        {s.slaMinutes && (
-          <Badge size="xs" color="blue" variant="light" tt="none" leftSection={<IconClock size={10} />}>
-            {t('studio.flow.hours', { count: Math.round((s.slaMinutes / 60) * 10) / 10 })}
-          </Badge>
-        )}
-      </Group>
-      <Handle type="source" position={Position.Bottom} isConnectable={false} />
-    </UnstyledButton>
+    <div className={classes.nodeWrap} dir={i18n.dir()}>
+      {s.condition && (
+        <span className={classes.ifChip}>
+          <b>{t('studio.flow.if')}</b>
+          <bdi className={classes.ifText}>{s.condition}</bdi>
+        </span>
+      )}
+      <UnstyledButton
+        className={classes.node}
+        data-selected={data.selected || undefined}
+        onClick={() => data.onSelect(data.index)}
+        aria-pressed={data.selected}
+      >
+        <Handle type="target" position={Position.Top} isConnectable={false} />
+        <span className={classes.nodeIcon} aria-hidden>
+          <Icon size={18} />
+        </span>
+        <span className={classes.nodeText}>
+          <Text size="sm" fw={700} truncate>
+            {(i18n.language === 'ar' && s.nameAr) || s.name}
+          </Text>
+          <Text size="xs" c="var(--app-text-muted)" lineClamp={1}>
+            {data.summary}
+            {s.rule === 'all' ? ` · ${t('studio.flow.allShort')}` : ''}
+          </Text>
+          {!!s.routes?.length && (
+            <Badge size="xs" variant="light" tt="none" mt={4} leftSection={<IconArrowsSplit size={10} />}>
+              {t('studio.route.badge', { count: s.routes.length })}
+            </Badge>
+          )}
+        </span>
+        {s.slaMinutes ? (
+          <span className={classes.slaChip} title={t('studio.flow.sla')}>
+            {t('studio.flow.hoursShort', { n: Math.round((s.slaMinutes / 60) * 10) / 10 })}
+          </span>
+        ) : null}
+        <Handle type="source" position={Position.Bottom} isConnectable={false} />
+      </UnstyledButton>
+      {data.onInsert && <InsertButton onClick={() => data.onInsert!(data.index)} />}
+    </div>
   );
 }
 
-function Terminal({ data }: NodeProps<Node<{ label: string; start: boolean }>>) {
+function InsertButton({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation();
   return (
-    <div className={classes.terminal}>
-      {!data.start && <Handle type="target" position={Position.Top} isConnectable={false} />}
-      {data.label}
-      {data.start && <Handle type="source" position={Position.Bottom} isConnectable={false} />}
+    <ActionIcon variant="default" radius="xl" size="sm" className={classes.insert} onClick={onClick} aria-label={t('studio.flow.insertHere')}>
+      <IconPlus size={14} />
+    </ActionIcon>
+  );
+}
+
+function Terminal({ data }: NodeProps<Node<{ label: string; hint: string; start: boolean; onInsert?: () => void }>>) {
+  const { i18n } = useTranslation();
+  return (
+    <div className={classes.nodeWrap} dir={i18n.dir()}>
+      <div className={classes.terminal}>
+        {!data.start && <Handle type="target" position={Position.Top} isConnectable={false} />}
+        <span className={classes.terminalIcon} aria-hidden>
+          {data.start ? <IconFileText size={18} /> : <IconCheck size={18} />}
+        </span>
+        <span>
+          <b>{data.label}</b>
+          <small>{data.hint}</small>
+        </span>
+        {data.start && <Handle type="source" position={Position.Bottom} isConnectable={false} />}
+      </div>
+      {data.onInsert && <InsertButton onClick={data.onInsert} />}
     </div>
   );
 }
 
 const nodeTypes = { stage: StageNode, terminal: Terminal };
-const STEP = 130;
+const STEP = 170;
 
-function FlowCanvas({ stages, selected, onSelect }: { stages: StageSpec[]; selected: number; onSelect: (i: number) => void }) {
+function FlowCanvas({
+  stages,
+  selected,
+  onSelect,
+  onInsert,
+}: {
+  stages: StageSpec[];
+  selected: number;
+  onSelect: (i: number) => void;
+  onInsert?: (after: number) => void;
+}) {
   const { t, i18n } = useTranslation();
   const ruleText = useRuleText();
   const nameOf = useUserNames(
@@ -414,11 +471,18 @@ function FlowCanvas({ stages, selected, onSelect }: { stages: StageSpec[]; selec
   );
   const { nodes, edges } = useMemo(() => {
     const nodes: Node[] = [
-      { id: 'start', type: 'terminal', position: { x: 60, y: 0 }, data: { label: t('studio.flow.start'), start: true }, draggable: false, selectable: false },
+      {
+        id: 'start',
+        type: 'terminal',
+        position: { x: 20, y: 0 },
+        data: { label: t('studio.flow.start'), hint: t('studio.flow.startHint'), start: true, onInsert: onInsert && (() => onInsert(-1)) },
+        draggable: false,
+        selectable: false,
+      },
       ...stages.map<Node>((s, i) => ({
         id: `s${i}`,
         type: 'stage',
-        position: { x: 0, y: 70 + i * STEP },
+        position: { x: 0, y: 160 + i * STEP },
         data: {
           stage: s,
           index: i,
@@ -427,14 +491,15 @@ function FlowCanvas({ stages, selected, onSelect }: { stages: StageSpec[]; selec
             : ruleText(s.approvers, nameOf),
           selected: i === selected,
           onSelect,
+          onInsert,
         },
         draggable: false,
       })),
       {
         id: 'end',
         type: 'terminal',
-        position: { x: 56, y: 70 + stages.length * STEP },
-        data: { label: t('studio.flow.end'), start: false },
+        position: { x: 20, y: 160 + stages.length * STEP },
+        data: { label: t('studio.flow.end'), hint: t('studio.flow.endHint'), start: false },
         draggable: false,
         selectable: false,
       },
@@ -456,15 +521,17 @@ function FlowCanvas({ stages, selected, onSelect }: { stages: StageSpec[]; selec
         });
     });
     return { nodes, edges };
-  }, [stages, selected, onSelect, ruleText, nameOf, t]);
+  }, [stages, selected, onSelect, onInsert, ruleText, nameOf, t]);
   return (
     <div className={classes.canvas} dir="ltr" lang={i18n.language} aria-label={t('studio.flow.canvas')} role="region">
       <ReactFlow
+        // Fit again when a stage is added or removed.
+        key={stages.length}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
         fitView
-        fitViewOptions={{ padding: 0.2, maxZoom: 1 }}
+        fitViewOptions={{ padding: 0.15, maxZoom: 1 }}
         nodesConnectable={false}
         nodesDraggable={false}
         elementsSelectable={false}
