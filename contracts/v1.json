@@ -8,6 +8,7 @@
     "DELETE /api/v1/studio/settings/logo",
     "DELETE /api/v1/tasks/:id/draft",
     "GET /api/v1/admin/classes",
+    "GET /api/v1/ai/status",
     "GET /api/v1/attachments/:id/link",
     "GET /api/v1/case-workflow/cases/:id",
     "GET /api/v1/catalog/services",
@@ -20,11 +21,13 @@
     "GET /api/v1/directory/users/by-ids",
     "GET /api/v1/health",
     "GET /api/v1/me",
+    "GET /api/v1/people/photos",
     "GET /api/v1/public/branding",
     "GET /api/v1/public/login-config",
     "GET /api/v1/public/logo",
     "GET /api/v1/public/tenant-for-host",
     "GET /api/v1/search",
+    "GET /api/v1/search/ask",
     "GET /api/v1/studio/apps",
     "GET /api/v1/studio/apps/:app/changes",
     "GET /api/v1/studio/apps/:app/export",
@@ -125,6 +128,7 @@
     "PUT /api/v1/studio/notifications/templates/:id",
     "PUT /api/v1/studio/notifications/templates/:id/active",
     "PUT /api/v1/studio/people/:id/placement",
+    "PUT /api/v1/studio/settings/ai",
     "PUT /api/v1/studio/settings/branding",
     "PUT /api/v1/studio/settings/calendar",
     "PUT /api/v1/studio/settings/domain",
@@ -163,6 +167,10 @@
       "WorkflowCaseHandler",
       "WorkflowCaseLifecycle",
       "caseSettingsValidator"
+    ],
+    "src/platform/ai": [
+      "AiModule",
+      "AiService"
     ],
     "src/platform/approval": [
       "ApprovalCoreModule",
