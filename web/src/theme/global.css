@@ -29,7 +29,7 @@ body::before {
   background-color: var(--app-lines);
   -webkit-mask: url('/path-lines.svg') center / cover no-repeat;
   mask: url('/path-lines.svg') center / cover no-repeat;
-  opacity: 0.09;
+  opacity: 0.05;
 }
 
 body::after {
@@ -39,7 +39,7 @@ body::after {
   z-index: 0;
   pointer-events: none;
   background: url('/path-line-gold.svg') center / cover no-repeat;
-  opacity: 0.55;
+  opacity: 0.28;
 }
 
 #root {
