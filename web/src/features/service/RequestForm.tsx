@@ -1,7 +1,7 @@
 import { Alert, Button, Card, Divider, Group, Select, Stack, Text, TextInput } from '@mantine/core';
 import { IconAlertCircle, IconDeviceFloppy, IconSend } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ApiError } from '../../api/client';
@@ -38,6 +38,11 @@ export function RequestForm({ target, form, initial, companyId: fixedCompany }: 
     setValues(next);
     if (Object.keys(errors).length) setErrors({});
   };
+
+  // Submit stays off until every required field (as the form's rules show it now) has a value.
+  const missingNow = useMemo(() => missingRequired(form, values, (label) => label, i18n.language), [form, values, i18n.language]);
+  const missingLabels = Object.values(missingNow);
+  const blocked = missingLabels.length > 0 || (target.kind === 'new' && !companyId);
 
   const run = async (mode: 'draft' | 'submit') => {
     setFormError(null);
@@ -157,11 +162,25 @@ export function RequestForm({ target, form, initial, companyId: fixedCompany }: 
             >
               {t('service.saveDraft')}
             </Button>
-            <Button type="submit" leftSection={<IconSend size={18} className={classes.send} />} loading={busy === 'submit'} disabled={!!busy}>
+            <Button
+              type="submit"
+              leftSection={<IconSend size={18} className={classes.send} />}
+              loading={busy === 'submit'}
+              disabled={!!busy || blocked}
+              aria-describedby={blocked ? 'submit-needs' : undefined}
+            >
               {t('service.submit')}
             </Button>
           </Group>
         </Group>
+        <Text id="submit-needs" size="sm" c="var(--app-text-muted)" aria-live="polite" className={classes.needs}>
+          {missingLabels.length > 0
+            ? t('service.fillToSubmit', {
+                count: missingLabels.length,
+                fields: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(missingLabels),
+              })
+            : ''}
+        </Text>
       </Stack>
     </Card>
   );

@@ -27,26 +27,31 @@
   max-width: 22rem;
 }
 
-/* The two halves: what waits for me, what I sent. */
-.tabs {
-  padding-inline: var(--mantine-spacing-md);
-  border-bottom: 1px solid var(--app-border);
-
-  &::before {
-    display: none;
-  }
+/* Two work areas stacked: what waits for me, then my own requests. */
+.listColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-lg);
 }
 
-.tab {
-  font-weight: 600;
-  padding: var(--mantine-spacing-md) var(--mantine-spacing-sm);
-  margin-inline-end: var(--mantine-spacing-md);
-  color: var(--app-text-muted);
+.areaHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px var(--mantine-spacing-lg);
+  border-bottom: 1px solid var(--app-border);
+}
 
-  &[data-active] {
-    color: var(--mantine-color-text);
-    border-color: var(--mantine-primary-color-filled);
-  }
+.areaIcon {
+  color: var(--mantine-color-brand-6);
+  flex-shrink: 0;
+}
+
+.areaTitle {
+  margin: 0;
+  font-size: var(--mantine-font-size-lg);
+  font-weight: 600;
+  color: var(--app-navy);
 }
 
 .count {

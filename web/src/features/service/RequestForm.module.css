@@ -21,3 +21,13 @@
     transform: scaleX(-1);
   }
 }
+
+/* What is still missing before the request can be sent; empty (and silent) once it can. */
+.needs {
+  margin-top: calc(var(--mantine-spacing-xs) * -1);
+  text-align: end;
+
+  &:empty {
+    display: none;
+  }
+}

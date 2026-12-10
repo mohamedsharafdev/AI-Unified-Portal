@@ -212,3 +212,8 @@
     display: none;
   }
 }
+
+/* Your finished requests, between the most requested and every service. */
+.completed {
+  margin-block: var(--mantine-spacing-xl);
+}

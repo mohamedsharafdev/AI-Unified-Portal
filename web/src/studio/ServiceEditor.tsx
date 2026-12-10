@@ -220,20 +220,14 @@ export function ServiceEditor({
                   <TextInput
                     label={t('studio.service.numberPrefix')}
                     description={
-                      v.numberPrefix ? t('studio.service.numberPrefixExample', { example: `${v.numberPrefix}0000001` }) : t('studio.service.numberPrefixHelp')
+                      v.numberPrefix && validPrefix(v.numberPrefix)
+                        ? t('studio.service.numberPrefixExample', { example: exampleNumber(v.numberPrefix) })
+                        : t('studio.service.numberPrefixHelp')
                     }
-                    placeholder="LV"
+                    placeholder="HR-LV"
                     value={v.numberPrefix ?? ''}
-                    onChange={(e) =>
-                      set({
-                        numberPrefix:
-                          e.currentTarget.value
-                            .toUpperCase()
-                            .replace(/[^A-Z]/g, '')
-                            .slice(0, 5) || null,
-                      })
-                    }
-                    error={v.numberPrefix && v.numberPrefix.length < 2 ? t('studio.service.numberPrefixShort') : undefined}
+                    onChange={(e) => set({ numberPrefix: maskPrefix(e.currentTarget.value) || null })}
+                    error={v.numberPrefix && !validPrefix(v.numberPrefix) ? t('studio.service.numberPrefixShort') : undefined}
                     maxLength={5}
                     dir="ltr"
                     ff="monospace"
@@ -380,4 +374,23 @@ function AudienceEditor({ value, onChange }: { value: Audience[]; onChange: (v: 
       </Button>
     </Stack>
   );
+}
+
+/** Reference prefix as XX-XX (department, then service): capitals only, the dash added after the second letter. */
+export function maskPrefix(raw: string): string {
+  const letters = raw
+    .toUpperCase()
+    .replace(/[^A-Z]/g, '')
+    .slice(0, 4);
+  return letters.length > 2 ? `${letters.slice(0, 2)}-${letters.slice(2)}` : letters;
+}
+
+/** XX-XX as asked for; a plain 2-letter prefix (LV) set before still counts as complete. */
+export function validPrefix(p: string): boolean {
+  return /^[A-Z]{2}(-[A-Z]{2})?$/.test(p) || /^[A-Z]{3,5}$/.test(p);
+}
+
+/** The first number a prefix gives: HR-LV-2026-00001 (counted per year), or LV0000001 for a plain prefix. */
+export function exampleNumber(p: string): string {
+  return p.includes('-') ? `${p}-${new Date().getFullYear()}-00001` : `${p}0000001`;
 }

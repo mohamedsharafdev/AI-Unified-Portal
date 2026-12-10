@@ -51,6 +51,8 @@ export function Bootstrap({ children }: { children: ReactNode }) {
           await auth.signIn();
           return; // the browser is leaving for the IdP
         }
+        // Opening the portal (or coming back from sign-in) lands on the inbox; Home stays one click away.
+        if (window.location.pathname === '/') window.history.replaceState(null, '', '/tasks/inbox' + window.location.search);
         setPhase({ kind: 'ready', auth });
       } catch {
         setPhase({ kind: 'failed', auth });

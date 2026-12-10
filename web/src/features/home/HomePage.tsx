@@ -1,9 +1,9 @@
-import { Anchor, Button, Card, Skeleton, Text, Title } from '@mantine/core';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { Anchor, Card, Skeleton, Text, Title } from '@mantine/core';
+import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import type { ApprovalView, Counters, InboxItem, MyDecisions, Page, PopularService, TaskView } from '../../api/types';
+import type { Counters, InboxItem, MyDecisions, Page, PopularService, TaskView } from '../../api/types';
 import { formatNumber, intlLocale } from '../../app/format';
 import { useSession } from '../../app/session';
 import { EmptyState } from '../../components/EmptyState';
@@ -14,6 +14,7 @@ import { useUserNames } from '../../components/useUserNames';
 import { urgencyOf } from '../inbox/InboxFigures';
 import { Done, FULFILMENT, type Item, QuickActions, useQuickDecisions, waited } from '../inbox/quick';
 import classes from './HomePage.module.css';
+import { CompletedCard, MyRequestsCard } from './RequestCards';
 import { serviceIcon } from './serviceIcon';
 
 /** The share of decisions made by their deadline that a person aims for (shown as a mark on the meter). */
@@ -21,6 +22,7 @@ const ON_TIME_GOAL = 90;
 /** How many items each card shows; the rest are one click away. */
 const DECIDE_ROWS = 5;
 const MINE_ROWS = 3;
+const COMPLETED_ROWS = 3;
 
 const due = (i: InboxItem) => (i.slaDueAt ? Date.parse(i.slaDueAt) : Number.POSITIVE_INFINITY);
 /**
@@ -155,7 +157,7 @@ export function HomePage() {
             ]}
           />
         </FigureTile>
-        <FigureTile label={t('home.fig.myOpen')} value={mine.data ? n(myOpen.length) : '–'} to="/tasks/inbox?tab=mine">
+        <FigureTile label={t('home.fig.myOpen')} value={mine.data ? n(myOpen.length) : '–'} to="/tasks/inbox#mine-requests">
           <StackBar
             parts={[
               { tone: 'brand', value: myOpen.length - returned },
@@ -234,99 +236,13 @@ export function HomePage() {
         </Card>
 
         <div className={classes.side}>
-          <Card className={classes.card} padding={0} component="section" aria-labelledby="home-mine">
-            <div className={classes.cardHead}>
-              <Title order={2} id="home-mine" className={classes.cardTitle}>
-                {t('home.mine')}
-              </Title>
-              <Anchor component={Link} to="/tasks/inbox?tab=mine" size="sm" fw={600}>
-                {t('home.viewAll')}
-              </Anchor>
-            </div>
-            {mine.isLoading ? <RowsSkeleton n={2} /> : <MyRequests items={myOpen.slice(0, MINE_ROWS)} returned={returnedSet} />}
-          </Card>
+          <MyRequestsCard rows={MINE_ROWS} viewAll="/tasks/inbox#mine-requests" id="home-mine" />
+          <CompletedCard rows={COMPLETED_ROWS} id="home-completed" />
 
           <StartAgain services={popular.data} loading={popular.isLoading} />
         </div>
       </div>
     </>
-  );
-}
-
-/** Where each of your requests is: one segment per approval stage, and what you can do next. */
-function MyRequests({ items, returned }: { items: TaskView[]; returned: Set<string> }) {
-  const { t, i18n } = useTranslation();
-  const { api } = useSession();
-  const paths = useQueries({
-    queries: items.map((r) => ({
-      queryKey: ['tasks', 'approval', r.id],
-      queryFn: () => api.get<ApprovalView>(`/workflows/${r.id}`).catch(() => null),
-      staleTime: 30_000,
-    })),
-  });
-  if (items.length === 0)
-    return (
-      <div className={classes.emptyMine}>
-        <Text size="sm" c="var(--app-text-muted)">
-          {t('home.mineEmpty')}
-        </Text>
-        <Button component={Link} to="/services" size="xs" variant="light">
-          {t('home.startOne')}
-        </Button>
-      </div>
-    );
-  return (
-    <ul className={classes.list}>
-      {items.map((r, i) => {
-        const a = paths[i]?.data;
-        const stages = a?.instance.stages ?? [];
-        const at = a?.instance.current_stage ?? 0;
-        const isReturned = returned.has(r.id) || a?.instance.state === 'returned';
-        const stage = stages[at];
-        const stageName = stage ? (i18n.language === 'ar' && stage.nameAr) || stage.name : '';
-        const lastReturn = isReturned ? [...(a?.decisions ?? [])].reverse().find((x) => x.decision === 'return') : undefined;
-        return (
-          <li key={r.id} className={classes.item}>
-            <Link to={`/requests/${r.id}`} className={classes.itemText}>
-              <span className={classes.ref}>{r.number ?? t('lists.unnumbered')}</span>
-              <span className={classes.itemTitle}>
-                <bdi>{r.shortDescription}</bdi>
-              </span>
-              {stages.length > 0 && (
-                <span className={classes.track} aria-hidden>
-                  {stages.map((s, k) => (
-                    <i
-                      key={s.key}
-                      data-done={k < at || a?.instance.state === 'approved' ? '' : undefined}
-                      data-here={k === at && isReturned ? '' : undefined}
-                    />
-                  ))}
-                </span>
-              )}
-              <span className={classes.meta}>
-                {isReturned ? (
-                  <bdi>{lastReturn?.comment || t('home.returnedHint')}</bdi>
-                ) : stages.length > 0 ? (
-                  t('home.stepOf', { n: Math.min(at + 1, stages.length), total: stages.length, stage: stageName })
-                ) : (
-                  t('home.sent')
-                )}
-              </span>
-            </Link>
-            {isReturned ? (
-              <Button component={Link} to={`/requests/${r.id}`} size="xs" aria-label={t('home.updateOne', { number: r.number ?? '' })}>
-                {t('home.update')}
-              </Button>
-            ) : (
-              <span className={classes.chip}>
-                <i aria-hidden />
-                {t('home.inReview')}
-              </span>
-            )}
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 

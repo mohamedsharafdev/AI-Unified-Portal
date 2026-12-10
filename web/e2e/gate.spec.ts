@@ -66,14 +66,14 @@ test('English: IT equipment request goes through IT and Finance to closure', asy
   await layla.getByRole('option', { name: 'Something else' }).click();
   await expect(layla.getByLabel(/Describe the equipment/)).toBeVisible();
 
-  // Submitting with required fields empty shows field errors and sends nothing.
-  await layla.getByRole('button', { name: 'Submit request' }).click();
-  await expect(layla.getByRole('alert').filter({ hasText: 'Some fields need attention.' })).toBeVisible();
-  await expect(layla.getByText('Describe the equipment is required')).toBeVisible();
+  // Submit stays off while required fields are empty, and says which ones.
+  await expect(layla.getByRole('button', { name: 'Submit request' })).toBeDisabled();
+  await expect(layla.locator('#submit-needs')).toContainText('Describe the equipment');
 
   await layla.getByLabel(/Describe the equipment/).fill('Docking station with two display outputs');
   await layla.getByLabel(/Estimated cost/).fill('7500');
   await layla.getByLabel(/Why do you need it/).fill('My current dock fails several times a day.');
+  await expect(layla.getByRole('button', { name: 'Submit request' })).toBeEnabled();
   await layla.getByRole('button', { name: 'Submit request' }).click();
 
   await expect(layla.getByText(/Request REQ\d+ submitted/)).toBeVisible();
@@ -104,6 +104,9 @@ test('Arabic: leave request is approved by the line manager and closes', async (
   const phone = info.project.name === 'phone';
   const vp = phone ? { viewport: { width: 412, height: 915 }, isMobile: true } : {};
   const layla = await signIn(browser, 'layla', 'ar', vp);
+  // Signing in opens the inbox; Home is one click away.
+  await expect(layla).toHaveURL(/\/tasks\/inbox/);
+  await openMenuItem(layla, /^الرئيسية$/);
   await expect(layla.getByRole('heading', { level: 1 })).toContainText(/صباح الخير|مساء الخير/);
   await expectAccessible(layla, 'home ar');
 

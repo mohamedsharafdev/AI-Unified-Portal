@@ -1,4 +1,4 @@
-import { Avatar, Badge, Button, Card, Checkbox, Group, Popover, Table, Tabs, Text, Textarea, TextInput, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { Avatar, Badge, Button, Card, Checkbox, Group, Popover, Table, Text, Textarea, TextInput, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconCheck, IconChecklist, IconClipboardText, IconSearch, IconSend, IconX } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -13,6 +13,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { QueryState } from '../../components/QueryState';
 import { StateBadge } from '../../components/StateBadge';
 import { useUserNames } from '../../components/useUserNames';
+import { MyRequestsCard } from '../home/RequestCards';
 import { RequestView } from '../request/RequestPage';
 import { InboxFigures, urgencyOf } from './InboxFigures';
 import { PriorityBars } from '../../components/PriorityBars';
@@ -20,9 +21,9 @@ import { SlaRing } from '../../components/SlaRing';
 import classes from './InboxPage.module.css';
 import { Done, type Item, type QuickDecision, type QuickProps, QuickActions, typeOf, useQuickDecisions, waited } from './quick';
 
-type Tab = 'waiting' | 'mine';
-
 const PAGE = 25;
+/** Your own requests under the work waiting for you; the full list is one click away. */
+const MINE_ROWS = 6;
 /** Waiting longer than this is shown as a nudge (working days are not known here, so calendar days). */
 const LONG_WAIT_DAYS = 3;
 /** New work arrives while the inbox is open (others submit, the worker opens stages). */
@@ -40,7 +41,11 @@ export function InboxPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const openId = params.get('open');
-  const tab: Tab = params.get('tab') === 'mine' ? 'mine' : 'waiting';
+  const { hash } = useLocation();
+  // Home's "My requests" links here: bring that card into view once the page has drawn.
+  useEffect(() => {
+    if (hash === '#mine-requests') document.getElementById('mine-requests')?.scrollIntoView({ block: 'start' });
+  }, [hash]);
   const filter = params.get('show') ?? 'all';
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
@@ -65,19 +70,10 @@ export function InboxPage() {
     staleTime: 0,
     refetchInterval: REFRESH_MS,
   });
-  const mine = useInfiniteQuery({
-    queryKey: ['tasks', 'list', 'open'],
-    queryFn: ({ pageParam }) => api.get<Page<TaskView>>('/tasks/mine', { filter: 'open', after: pageParam, limit: PAGE }),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-    staleTime: 0,
-    refetchInterval: REFRESH_MS,
-  });
   // Pressing Inbox in the menu while already here (a new navigation to this page) fetches what arrived since.
   const navKey = useLocation().key;
   const { refetch: refetchApprovals } = approvals;
   const { refetch: refetchTasks } = tasks;
-  const { refetch: refetchMine } = mine;
   const lastPath = useRef(navKey);
   useEffect(() => {
     if (lastPath.current === navKey) return;
@@ -85,9 +81,8 @@ export function InboxPage() {
     if (!new URLSearchParams(window.location.search).has('open')) {
       void refetchApprovals();
       void refetchTasks();
-      void refetchMine();
     }
-  }, [navKey, refetchApprovals, refetchTasks, refetchMine]);
+  }, [navKey, refetchApprovals, refetchTasks]);
 
   const waiting = useMemo<Item[]>(() => {
     const a: Item[] = (approvals.data?.pages.flat() ?? []).map((i) => ({
@@ -125,25 +120,6 @@ export function InboxPage() {
     const due = (i: Item) => (i.sla?.slaDueAt ? Date.parse(i.sla.slaDueAt) : Infinity);
     return [...a, ...w].sort((x, y) => rank(x) - rank(y) || due(x) - due(y) || x.at.localeCompare(y.at));
   }, [approvals.data, tasks.data, language, now]);
-  const sent = useMemo<Item[]>(
-    () =>
-      (mine.data?.pages.flatMap((p) => p.items) ?? []).map((i) => ({
-        key: `m:${i.id}`,
-        kind: 'mine',
-        sysClassName: i.sysClassName,
-        taskId: i.id,
-        number: i.number ?? '',
-        title: i.shortDescription,
-        requestedBy: i.openedBy,
-        ask: null,
-        onBehalfOf: null,
-        priority: i.priority,
-        state: i.state,
-        at: i.createdAt,
-      })),
-    [mine.data],
-  );
-
   const nameOf = useUserNames(waiting.flatMap((i) => [i.requestedBy, i.onBehalfOf]));
   // One chip per type present, in a stable order: decisions first, then each module's task class.
   const types = useMemo(() => {
@@ -153,12 +129,11 @@ export function InboxPage() {
   }, [waiting]);
   const counts = { all: waiting.length };
   const moreWaiting = !!(approvals.hasNextPage || tasks.hasNextPage);
-  const moreMine = !!mine.hasNextPage;
   const needle = query.trim().toLowerCase();
-  const source = tab === 'mine' ? sent : waiting;
+  const source = waiting;
   const shown = source.filter(
     (i) =>
-      (tab === 'mine' || filter === 'all' || typeOf(i) === filter) &&
+      (filter === 'all' || typeOf(i) === filter) &&
       (!needle || i.number.toLowerCase().includes(needle) || i.title.toLowerCase().includes(needle) || nameOf(i.requestedBy).toLowerCase().includes(needle)),
   );
 
@@ -227,128 +202,122 @@ export function InboxPage() {
   const chosen = selectable.filter((i) => selected.has(i.key));
   const quick: QuickProps = { pending, selected, rejectKey, setRejectKey, toggle, decide, undo };
 
-  const queries = tab === 'mine' ? [mine] : [approvals, tasks];
+  const queries = [approvals, tasks];
   const loading = queries.some((q) => q.isLoading);
   const error = queries.find((q) => q.error)?.error ?? null;
-  const more = tab === 'mine' ? moreMine : moreWaiting;
+  const more = moreWaiting;
   const countLabel = (n: number, hasMore: boolean) => (hasMore ? `${n}+` : String(n));
 
   return (
     <>
-      <PageHeader title={t('inbox.title')} subtitle={tab === 'mine' ? t('inbox.mineHint') : t('inbox.hint')} />
-      {!loading && tab === 'waiting' && (
-        <InboxFigures approvals={approvals.data?.pages.flat() ?? []} assigned={tasks.data?.pages.flatMap((p) => p.items).length ?? 0} now={now} />
-      )}
+      <PageHeader title={t('inbox.title')} subtitle={t('inbox.hint')} />
+      {!loading && <InboxFigures approvals={approvals.data?.pages.flat() ?? []} assigned={tasks.data?.pages.flatMap((p) => p.items).length ?? 0} now={now} />}
       <div className={classes.layout} data-pane={paneOpen || undefined}>
-        <section aria-label={tab === 'mine' ? t('inbox.tabs.mine') : t('inbox.listLabel')} className={classes.listColumn}>
-          <Card className={classes.panel} p={0}>
-            <Tabs value={tab} onChange={(v) => setParam('tab', v === 'mine' ? 'mine' : null)} classNames={{ list: classes.tabs, tab: classes.tab }}>
-              <Tabs.List aria-label={t('inbox.tabs.label')}>
-                <Tabs.Tab
-                  value="waiting"
-                  leftSection={<IconChecklist size={18} />}
-                  rightSection={<Count n={countLabel(counts.all, moreWaiting)} hot={counts.all > 0} />}
-                >
+        <div className={classes.listColumn}>
+          <section aria-labelledby="inbox-waiting">
+            <Card className={classes.panel} p={0}>
+              <div className={classes.areaHead}>
+                <IconChecklist size={20} aria-hidden className={classes.areaIcon} />
+                <h2 id="inbox-waiting" className={classes.areaTitle}>
                   {t('inbox.tabs.waiting')}
-                </Tabs.Tab>
-                <Tabs.Tab value="mine" leftSection={<IconSend size={18} />} rightSection={<Count n={countLabel(sent.length, moreMine)} />}>
-                  {t('inbox.tabs.mine')}
-                </Tabs.Tab>
-              </Tabs.List>
-            </Tabs>
-            <Group justify="space-between" gap="sm" wrap="wrap" className={classes.toolbar}>
-              {tab === 'waiting' ? (
-                <Group gap={6} wrap="wrap" role="group" aria-label={t('inbox.filterLabel')}>
-                  {[['all', counts.all] as const, ...types].map(([k, n]) => (
-                    <UnstyledButton
-                      key={k}
-                      className={classes.typeChip}
-                      data-on={filter === k || undefined}
-                      aria-pressed={filter === k}
-                      onClick={() => setParam('show', k === 'all' ? null : k)}
-                    >
-                      {k !== 'all' && <span className={classes.typeDot} data-type={k} aria-hidden />}
-                      {k === 'all' ? t('inbox.type.all') : t(`inbox.type.${k}`, { defaultValue: t('inbox.type.other') })}
-                      <span className={classes.typeCount}>{n}</span>
-                    </UnstyledButton>
-                  ))}
-                </Group>
-              ) : (
-                <span />
-              )}
-              <TextInput
-                className={classes.search}
-                value={query}
-                onChange={(e) => setQuery(e.currentTarget.value)}
-                placeholder={t('inbox.searchPlaceholder')}
-                aria-label={t('inbox.searchLabel')}
-                leftSection={<IconSearch size={16} />}
-                size="sm"
-              />
-            </Group>
-            {tab === 'waiting' && selectable.length > 0 && (
-              <Group gap="sm" className={classes.bulk} wrap="nowrap">
-                <Checkbox
-                  size="xs"
-                  checked={chosen.length > 0 && chosen.length === selectable.length}
-                  indeterminate={chosen.length > 0 && chosen.length < selectable.length}
-                  onChange={() => setSelected(chosen.length === selectable.length ? new Set() : new Set(selectable.map((i) => i.key)))}
-                  aria-label={t('inbox.bulk.selectAll')}
+                </h2>
+                <Count n={countLabel(counts.all, moreWaiting)} hot={counts.all > 0} />
+              </div>
+              <Group justify="space-between" gap="sm" wrap="wrap" className={classes.toolbar}>
+                {types.length > 0 ? (
+                  <Group gap={6} wrap="wrap" role="group" aria-label={t('inbox.filterLabel')}>
+                    {[['all', counts.all] as const, ...types].map(([k, n]) => (
+                      <UnstyledButton
+                        key={k}
+                        className={classes.typeChip}
+                        data-on={filter === k || undefined}
+                        aria-pressed={filter === k}
+                        onClick={() => setParam('show', k === 'all' ? null : k)}
+                      >
+                        {k !== 'all' && <span className={classes.typeDot} data-type={k} aria-hidden />}
+                        {k === 'all' ? t('inbox.type.all') : t(`inbox.type.${k}`, { defaultValue: t('inbox.type.other') })}
+                        <span className={classes.typeCount}>{n}</span>
+                      </UnstyledButton>
+                    ))}
+                  </Group>
+                ) : (
+                  <span />
+                )}
+                <TextInput
+                  className={classes.search}
+                  value={query}
+                  onChange={(e) => setQuery(e.currentTarget.value)}
+                  placeholder={t('inbox.searchPlaceholder')}
+                  aria-label={t('inbox.searchLabel')}
+                  leftSection={<IconSearch size={16} />}
+                  size="sm"
                 />
-                <Text size="sm" c="dimmed">
-                  {chosen.length ? t('inbox.bulk.selected', { n: chosen.length }) : t('inbox.bulk.hint')}
-                </Text>
-                <Group gap={8} ms="auto" wrap="nowrap">
-                  <Button size="xs" variant="light" leftSection={<IconCheck size={15} />} disabled={!chosen.length} onClick={() => decide(chosen, 'approve')}>
-                    {t('inbox.bulk.approve')}
-                  </Button>
-                  <BulkReject disabled={!chosen.length} onConfirm={(c) => decide(chosen, 'reject', c)} />
-                </Group>
               </Group>
-            )}
-            <QueryState isLoading={loading} error={error} retry={() => void queries.forEach((q) => void q.refetch())}>
-              {shown.length === 0 ? (
-                <EmptyState title={source.length > 0 ? t('inbox.noMatch') : tab === 'mine' ? t('inbox.mineEmpty') : t('inbox.empty')} />
-              ) : (
-                <div ref={listRef} onKeyDown={onListKey}>
-                  {wide ? (
-                    <InboxTable tab={tab} items={shown} now={now} openId={paneOpen ? openId : null} nameOf={nameOf} onOpen={open} quick={quick} />
-                  ) : (
-                    <ul className={classes.list}>
-                      {shown.map((i) => (
-                        <Row key={i.key} item={i} now={now} selected={paneOpen && openId === i.taskId} nameOf={nameOf} onOpen={open} quick={quick} />
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
-            </QueryState>
-            {(more || shown.length > 0) && (
-              <Group justify="space-between" className={classes.footer}>
-                <Text size="sm" c="var(--app-text-muted)">
-                  {t('inbox.shown', { n: shown.length })}
-                </Text>
-                {tab === 'waiting' && wide && (
-                  <Text size="xs" c="dimmed" className={classes.keys}>
-                    <kbd>J</kbd>
-                    <kbd>K</kbd> {t('inbox.keys.move')} · <kbd>A</kbd> {t('inbox.keys.approve')} · <kbd>R</kbd> {t('inbox.keys.reject')} · <kbd>Enter</kbd>{' '}
-                    {t('inbox.keys.open')}
-                  </Text>
-                )}
-                {more && (
-                  <Button
-                    variant="default"
+              {selectable.length > 0 && (
+                <Group gap="sm" className={classes.bulk} wrap="nowrap">
+                  <Checkbox
                     size="xs"
-                    loading={queries.some((q) => q.isFetchingNextPage)}
-                    onClick={() => queries.forEach((q) => q.hasNextPage && void q.fetchNextPage())}
-                  >
-                    {t('lists.loadMore')}
-                  </Button>
+                    checked={chosen.length > 0 && chosen.length === selectable.length}
+                    indeterminate={chosen.length > 0 && chosen.length < selectable.length}
+                    onChange={() => setSelected(chosen.length === selectable.length ? new Set() : new Set(selectable.map((i) => i.key)))}
+                    aria-label={t('inbox.bulk.selectAll')}
+                  />
+                  <Text size="sm" c="dimmed">
+                    {chosen.length ? t('inbox.bulk.selected', { n: chosen.length }) : t('inbox.bulk.hint')}
+                  </Text>
+                  <Group gap={8} ms="auto" wrap="nowrap">
+                    <Button size="xs" variant="light" leftSection={<IconCheck size={15} />} disabled={!chosen.length} onClick={() => decide(chosen, 'approve')}>
+                      {t('inbox.bulk.approve')}
+                    </Button>
+                    <BulkReject disabled={!chosen.length} onConfirm={(c) => decide(chosen, 'reject', c)} />
+                  </Group>
+                </Group>
+              )}
+              <QueryState isLoading={loading} error={error} retry={() => void queries.forEach((q) => void q.refetch())}>
+                {shown.length === 0 ? (
+                  <EmptyState title={source.length > 0 ? t('inbox.noMatch') : t('inbox.empty')} />
+                ) : (
+                  <div ref={listRef} onKeyDown={onListKey}>
+                    {wide ? (
+                      <InboxTable items={shown} now={now} openId={paneOpen ? openId : null} nameOf={nameOf} onOpen={open} quick={quick} />
+                    ) : (
+                      <ul className={classes.list}>
+                        {shown.map((i) => (
+                          <Row key={i.key} item={i} now={now} selected={paneOpen && openId === i.taskId} nameOf={nameOf} onOpen={open} quick={quick} />
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 )}
-              </Group>
-            )}
-          </Card>
-        </section>
+              </QueryState>
+              {(more || shown.length > 0) && (
+                <Group justify="space-between" className={classes.footer}>
+                  <Text size="sm" c="var(--app-text-muted)">
+                    {t('inbox.shown', { n: shown.length })}
+                  </Text>
+                  {wide && (
+                    <Text size="xs" c="dimmed" className={classes.keys}>
+                      <kbd>J</kbd>
+                      <kbd>K</kbd> {t('inbox.keys.move')} · <kbd>A</kbd> {t('inbox.keys.approve')} · <kbd>R</kbd> {t('inbox.keys.reject')} · <kbd>Enter</kbd>{' '}
+                      {t('inbox.keys.open')}
+                    </Text>
+                  )}
+                  {more && (
+                    <Button
+                      variant="default"
+                      size="xs"
+                      loading={queries.some((q) => q.isFetchingNextPage)}
+                      onClick={() => queries.forEach((q) => q.hasNextPage && void q.fetchNextPage())}
+                    >
+                      {t('lists.loadMore')}
+                    </Button>
+                  )}
+                </Group>
+              )}
+            </Card>
+          </section>
+          <MyRequestsCard rows={MINE_ROWS} viewAll="/tasks/open" id="mine-requests" />
+        </div>
         {paneOpen && (
           <aside className={classes.pane} aria-label={t('inbox.previewLabel')}>
             <RequestView key={openId} id={openId} variant="pane" onClose={() => setParam('open', null)} />
@@ -375,7 +344,6 @@ const opener = (item: Item, onOpen: (i: Item) => void) => (e: MouseEvent) => {
 };
 
 function InboxTable({
-  tab,
   items,
   now,
   openId,
@@ -383,7 +351,6 @@ function InboxTable({
   onOpen,
   quick,
 }: {
-  tab: Tab;
   items: Item[];
   now: number;
   openId: string | null;
@@ -392,34 +359,22 @@ function InboxTable({
   quick: QuickProps;
 }) {
   const { t, i18n } = useTranslation();
-  const cols = tab === 'waiting' ? 6 : 4;
+  const cols = 6;
   // Decisions past or near their deadline get a band of their own at the top.
-  const urgent = tab === 'waiting' ? items.filter((i) => i.sla && urgencyOf(i.sla, now) !== 'onTime').length : 0;
+  const urgent = items.filter((i) => i.sla && urgencyOf(i.sla, now) !== 'onTime').length;
   return (
     <div className={classes.tableWrap}>
       <Table className={classes.table} verticalSpacing="sm" horizontalSpacing="sm" highlightOnHover stickyHeader>
         <Table.Thead>
           <Table.Tr>
-            {tab === 'waiting' && (
-              <Table.Th w={40}>
-                <VisuallyHidden>{t('inbox.bulk.select')}</VisuallyHidden>
-              </Table.Th>
-            )}
+            <Table.Th w={40}>
+              <VisuallyHidden>{t('inbox.bulk.select')}</VisuallyHidden>
+            </Table.Th>
             <Table.Th>{t('inbox.col.request')}</Table.Th>
-            {tab === 'waiting' ? (
-              <>
-                <Table.Th data-col="requester">{t('inbox.col.requester')}</Table.Th>
-                <Table.Th data-col="priority">{t('inbox.col.priority')}</Table.Th>
-                <Table.Th data-col="age">{t('inbox.col.received')}</Table.Th>
-                <Table.Th ta="end">{t('inbox.col.decide')}</Table.Th>
-              </>
-            ) : (
-              <>
-                <Table.Th data-col="state">{t('inbox.col.state')}</Table.Th>
-                <Table.Th data-col="priority">{t('inbox.col.priority')}</Table.Th>
-                <Table.Th>{t('inbox.col.created')}</Table.Th>
-              </>
-            )}
+            <Table.Th data-col="requester">{t('inbox.col.requester')}</Table.Th>
+            <Table.Th data-col="priority">{t('inbox.col.priority')}</Table.Th>
+            <Table.Th data-col="age">{t('inbox.col.received')}</Table.Th>
+            <Table.Th ta="end">{t('inbox.col.decide')}</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -454,26 +409,23 @@ function InboxTable({
                 data-checked={quick.selected.has(i.key) || undefined}
                 onClick={go}
               >
-                {tab === 'waiting' && (
-                  <Table.Td onClick={(e) => e.stopPropagation()}>
-                    {i.kind === 'approval' && (
-                      <Checkbox
-                        size="xs"
-                        checked={quick.selected.has(i.key)}
-                        onChange={() => quick.toggle(i.key)}
-                        aria-label={t('inbox.bulk.selectOne', { number: i.number })}
-                      />
-                    )}
-                  </Table.Td>
-                )}
+                <Table.Td onClick={(e) => e.stopPropagation()}>
+                  {i.kind === 'approval' && (
+                    <Checkbox
+                      size="xs"
+                      checked={quick.selected.has(i.key)}
+                      onChange={() => quick.toggle(i.key)}
+                      aria-label={t('inbox.bulk.selectOne', { number: i.number })}
+                    />
+                  )}
+                </Table.Td>
                 <Table.Td className={classes.requestCell}>
                   <div className={classes.requestCellInner}>
-                    {tab === 'waiting' &&
-                      (i.sla ? (
-                        <SlaRing startedAt={i.sla.slaStartedAt} warningAt={i.sla.slaWarningAt} dueAt={i.sla.slaDueAt} openedAt={i.at} now={now} />
-                      ) : (
-                        <SlaRing startedAt={null} warningAt={null} dueAt={null} openedAt={i.at} now={now} />
-                      ))}
+                    {i.sla ? (
+                      <SlaRing startedAt={i.sla.slaStartedAt} warningAt={i.sla.slaWarningAt} dueAt={i.sla.slaDueAt} openedAt={i.at} now={now} />
+                    ) : (
+                      <SlaRing startedAt={null} warningAt={null} dueAt={null} openedAt={i.at} now={now} />
+                    )}
                     <div className={classes.requestText}>
                       <span className={classes.numberLine}>
                         <Link
@@ -487,7 +439,7 @@ function InboxTable({
                           {i.number}
                         </Link>
                         {/* Mixed work shows its type; the stage says what a decision asks. */}
-                        {(tab === 'mine' || i.kind !== 'approval') && <TypeBadge item={i} />}
+                        {i.kind !== 'approval' && <TypeBadge item={i} />}
                         {i.kind !== 'mine' && (
                           <Text span size="xs" c="var(--app-text-muted)" className={classes.ellipsis}>
                             {i.kind === 'approval' ? i.ask : t('inbox.assigned')}
@@ -505,20 +457,14 @@ function InboxTable({
                     </div>
                   </div>
                 </Table.Td>
-                {tab === 'waiting' ? (
-                  <>
-                    <Table.Td data-col="requester">
-                      <Group gap={8} wrap="nowrap">
-                        <Avatar name={nameOf(i.requestedBy)} color="initials" size={26} aria-hidden />
-                        <Text span size="sm" className={classes.ellipsis}>
-                          <bdi>{nameOf(i.requestedBy)}</bdi>
-                        </Text>
-                      </Group>
-                    </Table.Td>
-                  </>
-                ) : (
-                  <Table.Td data-col="state">{i.state && <StateBadge state={i.state} />}</Table.Td>
-                )}
+                <Table.Td data-col="requester">
+                  <Group gap={8} wrap="nowrap">
+                    <Avatar name={nameOf(i.requestedBy)} color="initials" size={26} aria-hidden />
+                    <Text span size="sm" className={classes.ellipsis}>
+                      <bdi>{nameOf(i.requestedBy)}</bdi>
+                    </Text>
+                  </Group>
+                </Table.Td>
                 <Table.Td data-col="priority">
                   <PriorityBars p={i.priority} />
                 </Table.Td>
@@ -527,11 +473,9 @@ function InboxTable({
                     {waited(ms, i18n.language)}
                   </Text>
                 </Table.Td>
-                {tab === 'waiting' && (
-                  <Table.Td onClick={(e) => e.stopPropagation()}>
-                    <QuickActions item={i} quick={quick} />
-                  </Table.Td>
-                )}
+                <Table.Td onClick={(e) => e.stopPropagation()}>
+                  <QuickActions item={i} quick={quick} />
+                </Table.Td>
               </Table.Tr>,
             ];
           })}

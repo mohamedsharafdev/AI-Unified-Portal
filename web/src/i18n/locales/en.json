@@ -114,7 +114,15 @@
     "recentCount_other": "{{n}} requests this month",
     "allServices": "All services",
     "inReview": "In review",
-    "areas": "Areas"
+    "areas": "Areas",
+    "completed": "Completed requests",
+    "completedEmpty": "None of your requests has finished yet.",
+    "closedOn": "Closed {{date}}",
+    "outcome": {
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "done": "Done"
+    }
   },
   "service": {
     "start": "Start request",
@@ -129,7 +137,9 @@
     "summary": "Short description",
     "summaryHint": "Optional. Leave empty to use the service name.",
     "retired": "This service has changed since you saved the draft. Start a new request.",
-    "required": "Required"
+    "required": "Required",
+    "fillToSubmit_one": "Fill in {{fields}} to submit.",
+    "fillToSubmit_other": "Fill in {{count}} required fields to submit: {{fields}}."
   },
   "form": {
     "yes": "Yes",
@@ -392,7 +402,13 @@
     "loading": "Opening file",
     "previous": "Previous file",
     "next": "Next file",
-    "position": "{{n}} of {{total}}"
+    "position": "{{n}} of {{total}}",
+    "addMany": "Add files",
+    "tooMany_one": "Only {{count}} file can be attached here; the extra ones were left out.",
+    "tooMany_other": "Up to {{count}} files can be attached here; the extra ones were left out.",
+    "roomLeft_one": "You can add 1 more file.",
+    "roomLeft_other": "You can add up to {{count}} more files, several at once.",
+    "savesDraft": "Choosing files saves your request as a draft, then uploads them."
   },
   "case": {
     "returnedTitle": "Returned to you for changes",
@@ -533,9 +549,9 @@
       "pickForm": "Choose a form: the one it used belongs to another change.",
       "pickFlow": "Choose a flow: the one it used belongs to another change.",
       "numberPrefix": "Reference prefix",
-      "numberPrefixHelp": "2 to 5 letters for this service's request numbers, such as LV for leave. Leave empty for the standard REQ numbers.",
+      "numberPrefixHelp": "Two parts of 2 letters, XX-XX: the department, then the service, such as HR-LV for HR leave. Numbers add the year they are sent in and a counter that starts again each year (HR-LV-2026-00001). Leave empty for the standard REQ numbers.",
       "numberPrefixExample": "Requests will be numbered like {{example}}",
-      "numberPrefixShort": "Use at least 2 letters."
+      "numberPrefixShort": "Use the form XX-XX, such as HR-LV."
     },
     "audience": {
       "who": "Who",

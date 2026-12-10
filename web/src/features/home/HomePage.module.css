@@ -319,3 +319,35 @@
     background: currentColor;
   }
 }
+
+/* How many sit in a card, beside its title. */
+.count {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-8);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+/* How a finished request ended: icon and word, never colour alone. */
+.outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-8);
+
+  &[data-tone='bad'] {
+    background: var(--mantine-color-red-light);
+    color: var(--mantine-color-red-8);
+  }
+}

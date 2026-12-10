@@ -54,15 +54,17 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   await layla.getByLabel('Justification').fill('Has led the western region for two years.');
   await shot(layla, '01-new-request');
   await expectAccessible(layla, 'job change form');
-  await layla.getByRole('button', { name: 'Save draft and add files' }).click();
-  await layla.waitForURL(/\/drafts\//);
+  // Both files picked at once on the new form: the request is saved as a draft and they upload there.
   const chooser = layla.waitForEvent('filechooser');
-  await layla.getByRole('button', { name: 'Add a file' }).click();
-  await (await chooser).setFiles({ name: 'appraisal.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 appraisal') });
+  await layla.getByRole('button', { name: 'Add files' }).click();
+  await (
+    await chooser
+  ).setFiles([
+    { name: 'appraisal.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 appraisal') },
+    { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Notes from the appraisal meeting.') },
+  ]);
+  await layla.waitForURL(/\/drafts\//);
   await expect(layla.getByRole('button', { name: 'appraisal.pdf' })).toBeVisible({ timeout: 20_000 });
-  const chooser2 = layla.waitForEvent('filechooser');
-  await layla.getByRole('button', { name: 'Add a file' }).click();
-  await (await chooser2).setFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Notes from the appraisal meeting.') });
   await expect(layla.getByRole('button', { name: 'notes.txt' })).toBeVisible({ timeout: 20_000 });
   // The virus scan runs in the worker; the request can be sent once it is clean.
   await expect(layla.getByText(/Checking for viruses|جارٍ الفحص/)).toHaveCount(0, { timeout: 30_000 });
@@ -197,11 +199,11 @@ test('Arabic on a phone: fish quotation with a file, branch manager, procurement
   await layla.getByLabel('تاريخ التوريد').fill('2027-01-10');
   await shot(layla, 'ar-01-new-request');
   await expectAccessible(layla, 'fish form, Arabic phone');
-  await layla.getByRole('button', { name: 'حفظ كمسودة وإضافة ملفات' }).click();
-  await layla.waitForURL(/\/drafts\//);
+  // Picking the file on the new form saves the draft and uploads it there.
   const chooser = layla.waitForEvent('filechooser');
-  await layla.getByRole('button', { name: 'إضافة ملف' }).click();
+  await layla.getByRole('button', { name: /^إضافة ملف/ }).click();
   await (await chooser).setFiles({ name: 'quote.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 quote') });
+  await layla.waitForURL(/\/drafts\//);
   await expect(layla.getByRole('button', { name: 'quote.pdf' })).toBeVisible({ timeout: 20_000 });
   // The virus scan runs in the worker; the request can be sent once it is clean.
   await expect(layla.getByText(/Checking for viruses|جارٍ الفحص/)).toHaveCount(0, { timeout: 30_000 });
