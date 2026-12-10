@@ -32,24 +32,25 @@ export function LivePreview({ form, name, prefix, selected }: { form: RawForm; n
           {t('studio.form.livePreview')}
         </Title>
         <Group gap={6} wrap="nowrap">
-          <SegmentedControl
-            size="xs"
-            value={device}
-            onChange={(v) => setDevice(v as 'phone' | 'desktop')}
-            data={[
-              { value: 'phone', label: t('studio.form.phone') },
-              { value: 'desktop', label: t('studio.form.desktop') },
-            ]}
-            aria-label={t('studio.form.previewOn')}
-          />
+          <div role="group" aria-label={t('studio.form.previewOn')}>
+            <SegmentedControl
+              size="xs"
+              value={device}
+              onChange={(v) => setDevice(v as 'phone' | 'desktop')}
+              data={[
+                { value: 'phone', label: t('studio.form.phone') },
+                { value: 'desktop', label: t('studio.form.desktop') },
+              ]}
+            />
+          </div>
           <Button
             size="compact-sm"
             variant="subtle"
             onClick={() => setLang(other)}
             lang={other}
-            aria-label={t('studio.form.previewIn', { lang: other === 'ar' ? 'العربية' : 'English' })}
+            title={t('studio.form.previewIn', { lang: other === 'ar' ? 'العربية' : 'English' })}
           >
-            {other === 'ar' ? 'عربي' : 'EN'}
+            {other === 'ar' ? 'العربية' : 'English'}
           </Button>
         </Group>
       </Group>

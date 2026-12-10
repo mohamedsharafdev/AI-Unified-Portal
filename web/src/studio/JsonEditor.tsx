@@ -74,17 +74,14 @@ export function JsonEditor({
 }) {
   const { t } = useTranslation();
   return (
-    <Modal
-      opened={opened}
-      onClose={onClose}
-      size="xl"
-      padding={0}
-      withCloseButton={false}
-      classNames={{ body: classes.body }}
-      aria-label={t('studio.json.title', { name })}
-    >
-      {opened && <Editor name={name} form={form} types={types} readOnly={readOnly} onClose={onClose} onApply={onApply} />}
-    </Modal>
+    <Modal.Root opened={opened} onClose={onClose} size="xl" padding={0}>
+      <Modal.Overlay />
+      <Modal.Content aria-label={t('studio.json.title', { name })}>
+        <Modal.Body className={classes.body}>
+          {opened && <Editor name={name} form={form} types={types} readOnly={readOnly} onClose={onClose} onApply={onApply} />}
+        </Modal.Body>
+      </Modal.Content>
+    </Modal.Root>
   );
 }
 

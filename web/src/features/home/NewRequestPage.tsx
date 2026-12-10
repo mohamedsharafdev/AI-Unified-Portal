@@ -23,6 +23,8 @@ export function NewRequestPage() {
   const popular = useQuery({
     queryKey: ['catalog', 'popular', language],
     queryFn: () => api.get<PopularService[]>('/catalog/services/popular'),
+    // Home reads the same list; refresh it here so a request just sent counts.
+    refetchOnMount: 'always',
   });
   const top = popular.data ?? [];
 
