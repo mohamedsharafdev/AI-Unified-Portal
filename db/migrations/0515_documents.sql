@@ -1,16 +1,16 @@
 -- Up Migration
--- Documents (shared platform area, usable by every module): Word templates per service,
--- people's signatures, and the documents generated when a request is approved.
+-- Documents (shared platform area, usable by every module): Word templates per service and the
+-- documents generated from them when a request is approved (Word, and PDF where the worker has
+-- LibreOffice), with a table of who approved at each stage.
 --
---   document_blob              file bytes (Word templates, signature images, generated
---                              documents); immutable, never audited (the rows that point at them are)
---   user_signature             a person's signature, one per language (ar, en), linked to app_user
+--   document_blob              file bytes (Word templates, generated Word and PDF documents);
+--                              immutable, never audited (the rows that point at them are)
 --   document_template          a Word document a service produces (name in both languages)
 --   document_template_version  the uploaded .docx, its placeholders and how each is filled (mapping),
 --                              language and signature table; draft -> published (by another
 --                              person) -> retired. Published versions are frozen.
 --   generated_document         one per request and template version, made when the request is
---                              approved; records the signers it printed
+--                              approved; records the approvers it printed
 --
 -- Every row but the bytes is audited (tg_audit); downloads of generated documents are read-audited.
 
@@ -28,32 +28,13 @@ CREATE TABLE app.document_blob (
   CONSTRAINT document_blob_pkey PRIMARY KEY (tenant_id, id),
   CONSTRAINT document_blob_tenant_fk FOREIGN KEY (tenant_id) REFERENCES app.tenant (id) ON DELETE CASCADE,
   CONSTRAINT document_blob_type_ck CHECK (content_type IN (
-    'image/png', 'image/jpeg', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')),
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/pdf')),
   CONSTRAINT document_blob_sha_ck CHECK (sha256 ~ '^[0-9a-f]{64}$'),
-  -- 10 MB: a generated document with a few signature images stays well below.
+  -- 10 MB: a generated Word or PDF letter stays well below.
   CONSTRAINT document_blob_size_ck CHECK (size_bytes = octet_length(data) AND size_bytes BETWEEN 1 AND 10485760)
 );
 CREATE TRIGGER document_blob_immutable BEFORE UPDATE ON app.document_blob
   FOR EACH ROW EXECUTE FUNCTION app.tg_immutable_columns('id', 'tenant_id', 'content_type', 'sha256', 'size_bytes', 'data', 'created_by', 'created_at');
-
-CREATE TABLE app.user_signature (
-  tenant_id   uuid        NOT NULL,
-  user_id     uuid        NOT NULL,
-  locale      text        NOT NULL,
-  blob_id     uuid        NOT NULL,
-  -- 'drawn' on screen or 'uploaded' as an image.
-  source      text        NOT NULL,
-  updated_by  uuid        NOT NULL,
-  version     integer     NOT NULL DEFAULT 1,
-  created_at  timestamptz NOT NULL DEFAULT now(),
-  updated_at  timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT user_signature_pkey PRIMARY KEY (tenant_id, user_id, locale),
-  CONSTRAINT user_signature_locale_ck CHECK (locale IN ('ar', 'en')),
-  CONSTRAINT user_signature_source_ck CHECK (source IN ('drawn', 'uploaded')),
-  CONSTRAINT user_signature_user_fk FOREIGN KEY (tenant_id, user_id) REFERENCES app.app_user (tenant_id, id) ON DELETE CASCADE,
-  CONSTRAINT user_signature_blob_fk FOREIGN KEY (tenant_id, blob_id) REFERENCES app.document_blob (tenant_id, id) ON DELETE RESTRICT
-);
-CREATE INDEX user_signature_blob_idx ON app.user_signature (tenant_id, blob_id);
 
 CREATE TABLE app.document_template (
   id          uuid        NOT NULL DEFAULT app.uuid_v7(),
@@ -144,11 +125,13 @@ CREATE TABLE app.generated_document (
   task_id              uuid        NOT NULL,
   template_version_id  uuid        NOT NULL,
   status               text        NOT NULL,
-  -- NULL when generation failed.
+  -- The Word document; NULL when generation failed.
   blob_id              uuid,
+  -- The same as PDF; NULL when the worker has no PDF converter or it failed.
+  pdf_blob_id          uuid,
   file_name            text        NOT NULL,
   locale               text        NOT NULL,
-  -- [{ "userId", "name", "department", "stage", "onBehalfOf", "signedAt", "signature": bool }]
+  -- [{ "userId", "name", "department", "stage", "onBehalfOf", "signedAt" }]
   signers              jsonb       NOT NULL DEFAULT '[]'::jsonb,
   -- Why it failed (empty when ready).
   error                text        NOT NULL DEFAULT '',
@@ -163,45 +146,41 @@ CREATE TABLE app.generated_document (
   CONSTRAINT generated_document_signers_ck CHECK (jsonb_typeof(signers) = 'array'),
   CONSTRAINT generated_document_task_fk FOREIGN KEY (tenant_id, task_id) REFERENCES app.task (tenant_id, id) ON DELETE CASCADE,
   CONSTRAINT generated_document_template_fk FOREIGN KEY (tenant_id, template_version_id) REFERENCES app.document_template_version (tenant_id, id) ON DELETE RESTRICT,
-  CONSTRAINT generated_document_blob_fk FOREIGN KEY (tenant_id, blob_id) REFERENCES app.document_blob (tenant_id, id) ON DELETE RESTRICT
+  CONSTRAINT generated_document_blob_fk FOREIGN KEY (tenant_id, blob_id) REFERENCES app.document_blob (tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT generated_document_pdf_ck CHECK (pdf_blob_id IS NULL OR status = 'ready'),
+  CONSTRAINT generated_document_pdf_fk FOREIGN KEY (tenant_id, pdf_blob_id) REFERENCES app.document_blob (tenant_id, id) ON DELETE RESTRICT
 );
 CREATE INDEX generated_document_task_idx ON app.generated_document (tenant_id, task_id);
 CREATE INDEX generated_document_blob_idx ON app.generated_document (tenant_id, blob_id) WHERE blob_id IS NOT NULL;
+CREATE INDEX generated_document_pdf_idx ON app.generated_document (tenant_id, pdf_blob_id) WHERE pdf_blob_id IS NOT NULL;
 
 DO $$
 DECLARE
   t text;
-  k text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['user_signature', 'document_template', 'document_template_version', 'generated_document'] LOOP
+  FOREACH t IN ARRAY ARRAY['document_template', 'document_template_version', 'generated_document'] LOOP
     EXECUTE format('CREATE TRIGGER %I BEFORE INSERT OR UPDATE ON app.%I FOR EACH ROW EXECUTE FUNCTION app.tg_timestamps()', t || '_timestamps', t);
     EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE ON app.%I FOR EACH ROW EXECUTE FUNCTION app.tg_version()', t || '_version', t);
-    k := CASE t WHEN 'user_signature' THEN $k$'tenant_id', 'user_id', 'locale'$k$
-                ELSE $k$'tenant_id', 'id'$k$ END;
-    EXECUTE format('CREATE TRIGGER %I AFTER INSERT OR UPDATE OR DELETE ON app.%I FOR EACH ROW EXECUTE FUNCTION app.tg_audit(%s)', t || '_audit', t, k);
+    EXECUTE format($a$CREATE TRIGGER %I AFTER INSERT OR UPDATE OR DELETE ON app.%I FOR EACH ROW EXECUTE FUNCTION app.tg_audit('tenant_id', 'id')$a$, t || '_audit', t);
   END LOOP;
 END
 $$;
 
--- A replaced or removed signature takes its image with it (nothing else points at it:
--- generated documents carry their own copy inside the file).
-CREATE OR REPLACE FUNCTION app.tg_document_image_cleanup() RETURNS trigger
+-- A replaced or discarded draft's Word file goes with it once nothing else points at it.
+CREATE OR REPLACE FUNCTION app.tg_document_file_cleanup() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, app AS $$
 BEGIN
   IF TG_OP = 'DELETE' OR NEW.blob_id IS DISTINCT FROM OLD.blob_id THEN
     DELETE FROM app.document_blob b
      WHERE b.tenant_id = OLD.tenant_id AND b.id = OLD.blob_id
-       AND NOT EXISTS (SELECT 1 FROM app.user_signature s WHERE s.tenant_id = b.tenant_id AND s.blob_id = b.id)
        AND NOT EXISTS (SELECT 1 FROM app.document_template_version v WHERE v.tenant_id = b.tenant_id AND v.blob_id = b.id)
-       AND NOT EXISTS (SELECT 1 FROM app.generated_document g WHERE g.tenant_id = b.tenant_id AND g.blob_id = b.id);
+       AND NOT EXISTS (SELECT 1 FROM app.generated_document g WHERE g.tenant_id = b.tenant_id AND b.id IN (g.blob_id, g.pdf_blob_id));
   END IF;
   RETURN NULL;
 END
 $$;
-CREATE TRIGGER user_signature_image_cleanup AFTER UPDATE OR DELETE ON app.user_signature
-  FOR EACH ROW EXECUTE FUNCTION app.tg_document_image_cleanup();
 CREATE TRIGGER document_template_version_file_cleanup AFTER UPDATE OR DELETE ON app.document_template_version
-  FOR EACH ROW EXECUTE FUNCTION app.tg_document_image_cleanup();
+  FOR EACH ROW EXECUTE FUNCTION app.tg_document_file_cleanup();
 
 -- ---------------------------------------------------------------------------
 -- RLS and grants
@@ -210,7 +189,7 @@ DO $$
 DECLARE
   t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['document_blob', 'user_signature', 'document_template', 'document_template_version', 'generated_document'] LOOP
+  FOREACH t IN ARRAY ARRAY['document_blob', 'document_template', 'document_template_version', 'generated_document'] LOOP
     EXECUTE format('ALTER TABLE app.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format($p$CREATE POLICY %I ON app.%I AS RESTRICTIVE FOR ALL TO app_rw, app_worker, app_ro
                      USING (tenant_id = (SELECT app.ctx_tenant())) WITH CHECK (tenant_id = (SELECT app.ctx_tenant()))$p$,
@@ -223,13 +202,6 @@ END
 $$;
 GRANT INSERT ON app.document_blob, app.generated_document TO app_worker;
 GRANT UPDATE ON app.generated_document TO app_worker;
-
--- A signature is seen and changed by its owner; people admins see and remove it.
-CREATE POLICY user_signature_own ON app.user_signature FOR ALL TO app_rw
-  USING (user_id = (SELECT app.ctx_user())) WITH CHECK (user_id = (SELECT app.ctx_user()) AND updated_by = (SELECT app.ctx_user()));
-CREATE POLICY user_signature_admin_read ON app.user_signature FOR SELECT TO app_rw, app_ro USING ((SELECT app.ctx_is_people_admin()));
-CREATE POLICY user_signature_admin_delete ON app.user_signature FOR DELETE TO app_rw USING ((SELECT app.ctx_is_people_admin()));
-GRANT SELECT, INSERT, UPDATE, DELETE ON app.user_signature TO app_rw;
 
 -- Templates: Studio members read; Studio authors write (scope per app and service is checked
 -- by the API with app.studio_has_role, as for every Studio action).
@@ -250,9 +222,9 @@ GRANT SELECT ON app.generated_document TO app_rw;
 -- File bytes: readable when a row the reader can see points at them; anyone signed in may add
 -- (an upload becomes reachable only once a row they may write points at it).
 CREATE POLICY document_blob_follows_owner ON app.document_blob FOR SELECT TO app_rw, app_ro
-  USING (EXISTS (SELECT 1 FROM app.user_signature s WHERE s.tenant_id = document_blob.tenant_id AND s.blob_id = document_blob.id)
-      OR EXISTS (SELECT 1 FROM app.document_template_version v WHERE v.tenant_id = document_blob.tenant_id AND v.blob_id = document_blob.id)
-      OR EXISTS (SELECT 1 FROM app.generated_document g WHERE g.tenant_id = document_blob.tenant_id AND g.blob_id = document_blob.id)
+  USING (EXISTS (SELECT 1 FROM app.document_template_version v WHERE v.tenant_id = document_blob.tenant_id AND v.blob_id = document_blob.id)
+      OR EXISTS (SELECT 1 FROM app.generated_document g
+                  WHERE g.tenant_id = document_blob.tenant_id AND document_blob.id IN (g.blob_id, g.pdf_blob_id))
       OR created_by = (SELECT app.ctx_user()));
 CREATE POLICY document_blob_insert ON app.document_blob FOR INSERT TO app_rw WITH CHECK (created_by = (SELECT app.ctx_user()));
 GRANT SELECT, INSERT ON app.document_blob TO app_rw;
@@ -262,7 +234,6 @@ DROP POLICY IF EXISTS document_blob_follows_owner ON app.document_blob;
 DROP TABLE IF EXISTS app.generated_document;
 DROP TABLE IF EXISTS app.document_template_version;
 DROP TABLE IF EXISTS app.document_template;
-DROP TABLE IF EXISTS app.user_signature;
 DROP TABLE IF EXISTS app.document_blob;
-DROP FUNCTION IF EXISTS app.tg_document_image_cleanup();
+DROP FUNCTION IF EXISTS app.tg_document_file_cleanup();
 DROP FUNCTION IF EXISTS app.tg_document_template_version_guard();

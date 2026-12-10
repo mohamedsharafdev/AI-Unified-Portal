@@ -12,9 +12,3 @@ export async function downloadFile(api: ApiClient, path: string): Promise<void> 
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
-
-/** An image from the API as an object URL (the bearer token cannot ride on <img src>). */
-export async function imageUrl(api: ApiClient, path: string): Promise<string> {
-  const { blob } = await api.file(path);
-  return URL.createObjectURL(blob);
-}

@@ -27,14 +27,15 @@ import { type EditorContext, type GuidedEditor, GuidedEditorContext } from './Ed
 import { FormDesigner } from './FormDesigner';
 import { ServiceEditor, serviceBody, serviceExtension } from './ServiceEditor';
 import { useStudioMe } from './StudioHome';
+import { TemplatesCard } from './documents/TemplatesCard';
 import { WorkflowDesigner } from './WorkflowDesigner';
 import classes from './ServiceDesign.module.css';
 
-type Step = 'details' | 'audience' | 'form' | 'approval' | 'after' | 'review';
+type Step = 'details' | 'audience' | 'form' | 'approval' | 'after' | 'documents' | 'review';
 
 /**
  * One service, designed step by step: details, who can request it, its form, its approval,
- * then send for review. Everything is saved as drafts in a change request kept in the
+ * the Word documents it produces (optional), then send for review. Everything is saved as drafts in a change request kept in the
  * background (moving between steps saves), and a publisher still reviews and publishes it.
  */
 export function ServiceDesignPage() {
@@ -60,7 +61,7 @@ export function ServiceDesignPage() {
 
   const content = item?.content as ServiceContent | undefined;
   const ext = serviceExtension(content?.sysClassName);
-  const steps: Step[] = ['details', 'audience', 'form', 'approval', ...(ext ? (['after'] as const) : []), 'review'];
+  const steps: Step[] = ['details', 'audience', 'form', 'approval', ...(ext ? (['after'] as const) : []), 'documents', 'review'];
   const asked = params.get('step') as Step | null;
   const step: Step = asked && steps.includes(asked) ? asked : 'details';
   const at = steps.indexOf(step);
@@ -103,6 +104,7 @@ export function ServiceDesignPage() {
         return !!content.formVersionId;
       case 'approval':
       case 'after':
+      case 'documents':
         return at > steps.indexOf(s);
       case 'review':
         return c.status !== 'draft';
@@ -179,6 +181,8 @@ export function ServiceDesignPage() {
                 key={step}
                 step={step}
                 ctx={{ change: c, item, editable }}
+                designer={designer}
+                here={`/studio/changes/${c.id}/design/${versionId}?step=documents`}
                 onSubmit={() => act('validate').then((ok) => ok && act('submit', t('studio.change.submitted')))}
               />
             </div>
@@ -209,7 +213,19 @@ export function ServiceDesignPage() {
   );
 }
 
-function StepBody({ step, ctx, onSubmit }: { step: Step; ctx: EditorContext; onSubmit: () => Promise<unknown> }) {
+function StepBody({
+  step,
+  ctx,
+  designer,
+  here,
+  onSubmit,
+}: {
+  step: Step;
+  ctx: EditorContext;
+  designer: boolean;
+  here: string;
+  onSubmit: () => Promise<unknown>;
+}) {
   switch (step) {
     case 'details':
       return <ServiceEditor ctx={ctx} sections={['basics']} titled={false} />;
@@ -221,6 +237,10 @@ function StepBody({ step, ctx, onSubmit }: { step: Step; ctx: EditorContext; onS
       return <PartStep kind="form" ctx={ctx} />;
     case 'approval':
       return <PartStep kind="approval" ctx={ctx} />;
+    case 'documents':
+      // Saved and published on their own (they do not wait for this change), so they can be
+      // prepared while the service is being designed and used from its first approved request.
+      return <TemplatesCard app={ctx.change.appCode} code={ctx.item.code} designer={designer} embedded back={here} />;
     case 'review':
       return <ReviewStep ctx={ctx} onSubmit={onSubmit} />;
   }

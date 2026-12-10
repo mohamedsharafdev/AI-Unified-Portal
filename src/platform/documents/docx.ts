@@ -5,8 +5,8 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
  *  - finds {{placeholders}} in the body, headers and footers (also when Word split them over
  *    several runs while the author typed),
  *  - replaces them with plain text (line breaks kept),
- *  - appends a signature table at the end of the body (name with the signature under it,
- *    department, date and time), right to left for Arabic.
+ *  - appends a signature table at the end of the body (one row per approval: name, department,
+ *    date and time), at the bottom of the last page, right to left for Arabic.
  * The document's own styles, fonts, headers, footers and page setup are left as they are.
  */
 
@@ -150,105 +150,36 @@ function fill(xml: string, values: Record<string, string>): string {
   return out + xml.slice(last);
 }
 
-export interface SignatureImage {
-  data: Uint8Array;
-  contentType: 'image/png' | 'image/jpeg';
-}
-
 export interface SignerRow {
   stage: string;
   name: string;
   department: string;
   date: string;
   time: string;
-  signature?: SignatureImage | null;
 }
 
 export interface SignatureTable {
   rtl: boolean;
   title: string;
-  /** Column titles: name, department, date, time. */
-  columns: { name: string; department: string; date: string; time: string };
-  /** Alt text of a signature image (shown under the signer's name). */
-  signatureAlt: string;
+  /** Column titles: name, department, and when they signed (date and time in one cell). */
+  columns: { name: string; department: string; signedAt: string };
   rows: SignerRow[];
   /** Shown in one row when nobody signed (e.g. a request approved without approvers). */
   empty: string;
 }
 
-/** Pixel size of a PNG or JPEG; null when the bytes are neither. */
-export function imageSize(img: SignatureImage): { w: number; h: number } | null {
-  const d = img.data;
-  if (d[0] === 0x89 && d[1] === 0x50 && d[2] === 0x4e && d[3] === 0x47) {
-    const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
-    return { w: v.getUint32(16), h: v.getUint32(20) };
-  }
-  if (d[0] === 0xff && d[1] === 0xd8) {
-    let i = 2;
-    while (i + 9 < d.length) {
-      if (d[i] !== 0xff) return null;
-      const marker = d[i + 1]!;
-      const len = (d[i + 2]! << 8) | d[i + 3]!;
-      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-        return { h: (d[i + 5]! << 8) | d[i + 6]!, w: (d[i + 7]! << 8) | d[i + 8]! };
-      }
-      i += 2 + len;
-    }
-  }
-  return null;
-}
-
-const EMU_PER_PX = 9525;
-const NS_WP = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
-const NS_A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
-const NS_PIC = 'http://schemas.openxmlformats.org/drawingml/2006/picture';
 const NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-const REL_IMAGE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
 
-class Media {
-  private n = 0;
-  readonly rels: string[] = [];
-  constructor(
-    private readonly files: Files,
-    private readonly prefix: string,
-  ) {}
-
-  /** Adds the image and returns its inline drawing, fitted in maxW x maxH pixels (96 dpi). */
-  drawing(img: SignatureImage, maxW: number, maxH: number, alt: string): string {
-    const size = imageSize(img);
-    if (!size || !size.w || !size.h) return '';
-    const scale = Math.min(maxW / size.w, maxH / size.h, 1);
-    const cx = Math.max(1, Math.round(size.w * scale)) * EMU_PER_PX;
-    const cy = Math.max(1, Math.round(size.h * scale)) * EMU_PER_PX;
-    this.n += 1;
-    const id = `${this.prefix}${this.n}`;
-    const ext = img.contentType === 'image/png' ? 'png' : 'jpeg';
-    this.files[`word/media/${id}.${ext}`] = img.data;
-    this.rels.push(`<Relationship Id="${id}" Type="${REL_IMAGE}" Target="media/${id}.${ext}"/>`);
-    const docPr = 9000 + this.n;
-    return (
-      `<w:r><w:drawing><wp:inline xmlns:wp="${NS_WP}" distT="0" distB="0" distL="0" distR="0">` +
-      `<wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${docPr}" name="${id}" descr="${xmlEscape(alt)}"/>` +
-      `<a:graphic xmlns:a="${NS_A}"><a:graphicData uri="${NS_PIC}"><pic:pic xmlns:pic="${NS_PIC}">` +
-      `<pic:nvPicPr><pic:cNvPr id="${docPr}" name="${id}.${ext}"/><pic:cNvPicPr/></pic:nvPicPr>` +
-      `<pic:blipFill><a:blip xmlns:r="${NS_R}" r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
-      `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>` +
-      `</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`
-    );
-  }
-}
-
-function signatureTableXml(t: SignatureTable, media: Media): string {
+function signatureTableXml(t: SignatureTable, fonts = ''): string {
   const rtl = t.rtl;
   const pPr = (extra = '') => `<w:pPr>${rtl ? '<w:bidi/>' : ''}<w:spacing w:before="0" w:after="0"/>${extra}</w:pPr>`;
   const run = (s: string, bold = false, size = 18) =>
-    `<w:r><w:rPr>${bold ? '<w:b/><w:bCs/>' : ''}${rtl ? '<w:rtl/>' : ''}<w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr><w:t xml:space="preserve">${runText(s)}</w:t></w:r>`;
+    `<w:r><w:rPr>${fonts}${bold ? '<w:b/><w:bCs/>' : ''}${rtl ? '<w:rtl/>' : ''}<w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr><w:t xml:space="preserve">${runText(s)}</w:t></w:r>`;
   type Col = { key: keyof SignatureTable['columns']; w: number };
   const cols: Col[] = [
-    { key: 'name', w: 3200 },
-    { key: 'department', w: 2800 },
-    { key: 'date', w: 2200 },
-    { key: 'time', w: 1400 },
+    { key: 'name', w: 3400 },
+    { key: 'department', w: 3000 },
+    { key: 'signedAt', w: 3200 },
   ];
   const cell = (w: number, content: string, head = false) =>
     `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${head ? '<w:shd w:val="clear" w:color="auto" w:fill="EEF3F2"/>' : ''}<w:vAlign w:val="center"/></w:tcPr>${content}</w:tc>`;
@@ -261,14 +192,12 @@ function signatureTableXml(t: SignatureTable, media: Media): string {
   const rows = t.rows.length
     ? t.rows
         .map((r) => {
-          const signature = r.signature ? para(media.drawing(r.signature, 130, 48, `${t.signatureAlt}: ${r.name}`), true) : '';
           const content: Record<Col['key'], string> = {
-            name: para(run(r.name, true), true) + signature,
+            name: para(run(r.name, true), true),
             department: para(run(r.department), true),
-            date: para(run(r.date), true),
-            time: para(run(r.time), true),
+            signedAt: para(run(`${r.date}${rtl ? '، ' : ', '}${r.time}`), true),
           };
-          return `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="760"/></w:trPr>${cols.map((c) => cell(c.w, content[c.key]!)).join('')}</w:tr>`;
+          return `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="440"/></w:trPr>${cols.map((c) => cell(c.w, content[c.key]!)).join('')}</w:tr>`;
         })
         .join('')
     : `<w:tr>${cell(
@@ -276,13 +205,23 @@ function signatureTableXml(t: SignatureTable, media: Media): string {
         para(run(t.empty), true),
       ).replace('<w:tcPr>', `<w:tcPr><w:gridSpan w:val="${cols.length}"/>`)}</w:tr>`;
   const width = cols.reduce((s, c) => s + c.w, 0);
+  // The title is the table's first row (no borders but the line under it), so title and table move together.
+  const nil = ['top', 'left', 'right', 'start', 'end'].map((side) => `<w:${side} w:val="nil"/>`).join('');
+  const title =
+    `<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/><w:gridSpan w:val="${cols.length}"/><w:tcBorders>${nil}</w:tcBorders></w:tcPr>` +
+    `<w:p>${pPr()}${run(t.title, true, 22)}</w:p></w:tc></w:tr>`;
+  // Floats at the bottom of the page, inside the page margins (so the margin is the space under it),
+  // whatever the length of the text above; the text flows around it and never under it.
+  const float =
+    '<w:tblpPr w:leftFromText="0" w:rightFromText="0" w:topFromText="240" w:bottomFromText="0" ' +
+    'w:vertAnchor="margin" w:horzAnchor="margin" w:tblpXSpec="center" w:tblpYSpec="bottom"/><w:tblOverlap w:val="never"/>';
   return (
-    `<w:p>${pPr('<w:keepNext/><w:spacing w:before="360" w:after="120"/>')}${run(t.title, true, 22)}</w:p>` +
-    `<w:tbl><w:tblPr>${rtl ? '<w:bidiVisual/>' : ''}<w:tblW w:w="${width}" w:type="dxa"/><w:jc w:val="center"/>` +
+    `<w:tbl><w:tblPr>${float}${rtl ? '<w:bidiVisual/>' : ''}<w:tblW w:w="${width}" w:type="dxa"/><w:jc w:val="center"/>` +
     `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders>` +
     `<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr>` +
-    `<w:tblGrid>${cols.map((c) => `<w:gridCol w:w="${c.w}"/>`).join('')}</w:tblGrid>${head}${rows}</w:tbl>` +
-    `<w:p>${pPr()}</w:p>`
+    `<w:tblGrid>${cols.map((c) => `<w:gridCol w:w="${c.w}"/>`).join('')}</w:tblGrid>${title}${head}${rows}</w:tbl>` +
+    // A floating table needs a paragraph after it; keep it tiny so it never adds a page.
+    `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`
   );
 }
 
@@ -295,37 +234,16 @@ function bodyEnd(xml: string): number {
   return sect > lastBlock ? sect : close;
 }
 
-function ensureImageTypes(files: Files): void {
-  let ct = strFromU8(files['[Content_Types].xml']!);
-  for (const [ext, type] of [
-    ['png', 'image/png'],
-    ['jpeg', 'image/jpeg'],
-  ]) {
-    if (!new RegExp(`<Default[^>]*Extension="${ext}"`, 'i').test(ct)) ct = ct.replace('<Default ', `<Default Extension="${ext}" ContentType="${type}"/><Default `);
-  }
-  files['[Content_Types].xml'] = strToU8(ct);
-}
-
-function addRels(files: Files, rels: string[]): void {
-  if (!rels.length) return;
-  const name = 'word/_rels/document.xml.rels';
-  const xml = files[name]
-    ? strFromU8(files[name])
-    : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
-  files[name] = strToU8(xml.replace('</Relationships>', `${rels.join('')}</Relationships>`));
-}
-
 /** Fills the template and (optionally) appends the signature table. Returns a new .docx. */
 export function renderDocx(template: Uint8Array, values: Record<string, string>, table?: SignatureTable): Uint8Array {
   const files = open(template);
   for (const p of parts(files)) files[p] = strToU8(fill(strFromU8(files[p]!), values));
   if (table) {
-    const media = new Media(files, 'rIdSig');
     const xml = strFromU8(files[MAIN]!);
     const at = bodyEnd(xml);
-    files[MAIN] = strToU8(xml.slice(0, at) + signatureTableXml(table, media) + xml.slice(at));
-    addRels(files, media.rels);
-    if (media.rels.length) ensureImageTypes(files);
+    // The table uses the letter's own font: the first font the body names, if any.
+    const fonts = /<w:body>[\s\S]*?(<w:rFonts\b[^>]*\/>)/.exec(xml)?.[1] ?? '';
+    files[MAIN] = strToU8(xml.slice(0, at) + signatureTableXml(table, fonts) + xml.slice(at));
   }
   return zipSync(files, { level: 6 });
 }

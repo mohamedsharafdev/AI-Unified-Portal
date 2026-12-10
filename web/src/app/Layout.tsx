@@ -28,7 +28,6 @@ import {
   IconRosetteDiscountCheck,
   IconSearch,
   IconSettings,
-  IconSignature,
   IconUserShare,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
@@ -151,7 +150,6 @@ export function Layout() {
     { to: '/tasks/completed', label: t('nav.completed'), icon: <IconRosetteDiscountCheck size={18} stroke={1.6} />, n: c?.completed },
     { to: '/tasks/archived', label: t('nav.archived'), icon: <IconArchive size={18} stroke={1.6} /> },
     { to: '/delegation', label: t('nav.delegation'), icon: <IconUserShare size={18} stroke={1.6} /> },
-    { to: '/signature', label: t('nav.signature'), icon: <IconSignature size={18} stroke={1.6} /> },
   ];
 
   const languageSwitch = (

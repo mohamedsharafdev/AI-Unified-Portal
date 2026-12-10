@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put, Query, Req, StreamableFile } from '@nestjs/common';
 import type { Request } from 'express';
 import { invalid } from '../shared/errors/domain-error';
-import { DOCX_MAX_BYTES, DOCX_TYPE, DocumentsService, IMAGE_MAX_BYTES } from './documents.service';
+import { DOCX_MAX_BYTES, DOCX_TYPE, DocumentsService } from './documents.service';
 
 /** Reads a file sent as the request body itself (not JSON), refusing anything over the limit. */
 async function readBody(req: Request, max: number, message: string): Promise<Buffer> {
@@ -15,42 +15,10 @@ async function readBody(req: Request, max: number, message: string): Promise<Buf
   return Buffer.concat(chunks);
 }
 
-const image = (img: { contentType: string; data: Buffer | Uint8Array }) =>
-  new StreamableFile(Buffer.from(img.data), { type: img.contentType, disposition: 'inline' });
-const word = (f: { fileName: string; data: Buffer }) =>
-  new StreamableFile(f.data, { type: DOCX_TYPE, disposition: `attachment; filename*=UTF-8''${encodeURIComponent(f.fileName)}` });
+const file = (f: { fileName: string; data: Buffer; type?: string }) =>
+  new StreamableFile(f.data, { type: f.type ?? DOCX_TYPE, disposition: `attachment; filename*=UTF-8''${encodeURIComponent(f.fileName)}` });
 
-/** A person's own signatures (/api/v1/me/signatures). */
-@Controller('me/signatures')
-export class SignatureController {
-  constructor(private readonly documents: DocumentsService) {}
-
-  @Get()
-  list() {
-    return this.documents.mySignatures();
-  }
-
-  /** Body: the PNG or JPEG itself. ?source=drawn|uploaded */
-  @Put(':locale')
-  async set(@Param('locale') locale: string, @Query('source') source: string | undefined, @Req() req: Request) {
-    return this.documents.setMySignature(locale, source, await readBody(req, IMAGE_MAX_BYTES, 'The image must be 256 KB or smaller'));
-  }
-
-  @Delete(':locale')
-  @HttpCode(204)
-  async remove(@Param('locale') locale: string) {
-    await this.documents.removeMySignature(locale);
-  }
-
-  @Get(':locale/image')
-  @Header('Cache-Control', 'private, no-store')
-  @Header('Content-Security-Policy', "default-src 'none'; sandbox")
-  async image(@Param('locale') locale: string) {
-    return image(await this.documents.mySignatureImage(locale));
-  }
-}
-
-/** Studio: Word templates of a service, people's signatures (/api/v1/studio/documents). */
+/** Studio: Word templates of a service (/api/v1/studio/...). */
 @Controller('studio')
 export class StudioDocumentsController {
   constructor(private readonly documents: DocumentsService) {}
@@ -105,25 +73,14 @@ export class StudioDocumentsController {
 
   @Get('documents/versions/:id/file')
   async file(@Param('id') id: string) {
-    return word(await this.documents.versionFile(id));
+    return file(await this.documents.versionFile(id));
   }
 
   /** The template filled with sample answers, to check the mapping before publishing. */
   @Get('documents/versions/:id/sample')
   @Header('Cache-Control', 'private, no-store')
   async sample(@Param('id') id: string) {
-    return word(await this.documents.sample(id));
-  }
-
-  @Get('people/:userId/signatures')
-  signaturesOf(@Param('userId') userId: string) {
-    return this.documents.signaturesOf(userId);
-  }
-
-  @Delete('people/:userId/signatures/:locale')
-  @HttpCode(204)
-  async removeSignatureOf(@Param('userId') userId: string, @Param('locale') locale: string) {
-    await this.documents.removeSignatureOf(userId, locale);
+    return file(await this.documents.sample(id));
   }
 }
 
@@ -137,9 +94,10 @@ export class DocumentsController {
     return this.documents.forTask(taskId);
   }
 
+  /** ?format=docx (default) or pdf. */
   @Get(':id/file')
   @Header('Cache-Control', 'private, no-store')
-  async download(@Param('id') id: string) {
-    return word(await this.documents.download(id));
+  async download(@Param('id') id: string, @Query('format') format: string | undefined) {
+    return file(await this.documents.download(id, format));
   }
 }

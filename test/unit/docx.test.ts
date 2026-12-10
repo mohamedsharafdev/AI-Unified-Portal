@@ -1,9 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { bodyText, DocxError, imageSize, minimalDocx, readPlaceholders, renderDocx, type SignatureTable } from '../../src/platform/documents/docx';
-
-// 2x1 transparent PNG.
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAC0lEQVR42mNgAAIAAAUAAeImBZsAAAAASUVORK5CYII=', 'base64');
+import { bodyText, DocxError, minimalDocx, readPlaceholders, renderDocx, type SignatureTable } from '../../src/platform/documents/docx';
 
 /** A document whose placeholder Word split over three runs while it was typed. */
 function splitRunDocx(): Uint8Array {
@@ -18,11 +15,10 @@ function splitRunDocx(): Uint8Array {
 
 const table = (rows: SignatureTable['rows'], rtl = false): SignatureTable => ({
   rtl,
-  title: rtl ? 'التوقيعات' : 'Signatures',
-  columns: { name: 'Name', department: 'Department', date: 'Date', time: 'Time' },
-  signatureAlt: 'Signature',
+  title: rtl ? 'الاعتمادات' : 'Approvals',
+  columns: { name: 'Name', department: 'Department', signedAt: 'Signed on' },
   rows,
-  empty: 'No signatures',
+  empty: 'No approvals',
 });
 
 describe('docx engine', () => {
@@ -49,30 +45,34 @@ describe('docx engine', () => {
     expect(text).toContain('Dear Omar, welcome.');
   });
 
-  it('appends the signature table before the section properties, with images and relationships', () => {
+  it('appends the approvals table at the bottom of the last page: name, department, and date with time in one cell', () => {
     const out = renderDocx(minimalDocx(['Body']), {}, table([
-      { stage: 'Manager', name: 'Omar Haddad', department: 'Sales', date: '10 Dec 2026', time: '09:15', signature: { data: PNG, contentType: 'image/png' } },
-      { stage: 'Finance', name: 'Sara Khalil', department: 'Finance', date: '10 Dec 2026', time: '10:00', signature: { data: PNG, contentType: 'image/png' } },
+      { stage: 'Manager', name: 'Omar Haddad', department: 'Sales', date: '10 Dec 2026', time: '09:15' },
+      { stage: 'Finance', name: 'Sara Khalil', department: 'Finance', date: '10 Dec 2026', time: '10:00' },
     ]));
-    const files = unzipSync(out);
-    const xml = strFromU8(files['word/document.xml']!);
+    const xml = strFromU8(unzipSync(out)['word/document.xml']!);
     expect(xml.indexOf('<w:tbl>')).toBeLessThan(xml.lastIndexOf('<w:sectPr'));
+    expect(xml).toContain('w:tblpYSpec="bottom"');
     expect(xml).toContain('Omar Haddad');
-    expect(xml.match(/r:embed="rIdSig\d"/g)).toHaveLength(2);
-    expect(Object.keys(files).filter((f) => f.startsWith('word/media/'))).toHaveLength(2);
-    expect(strFromU8(files['word/_rels/document.xml.rels']!)).toContain('Target="media/rIdSig1.png"');
-    expect(strFromU8(files['[Content_Types].xml']!)).toContain('Extension="png"');
-    // Four columns only: name (with the signature under it), department, date, time.
-    expect(xml.match(/<w:gridCol /g)).toHaveLength(4);
+    expect(xml).toContain('10 Dec 2026, 09:15');
+    expect(xml.match(/<w:gridCol /g)).toHaveLength(3);
     expect(xml).not.toContain('Manager');
+    expect(xml).not.toContain('<w:drawing>');
+  });
+
+  it('uses the letter\'s own font in the table', () => {
+    const files = unzipSync(minimalDocx(['Body']));
+    files['word/document.xml'] = strToU8(strFromU8(files['word/document.xml']!).replace('<w:r>', '<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/></w:rPr>'));
+    const xml = strFromU8(unzipSync(renderDocx(zipSync(files), {}, table([{ stage: '', name: 'Omar', department: '', date: 'd', time: 't' }])))['word/document.xml']!);
+    expect(xml.match(/<w:rFonts w:ascii="Calibri"/g)!.length).toBeGreaterThan(3);
   });
 
   it('lays the table out right to left for Arabic and shows a row when nobody signed', () => {
     const xml = strFromU8(unzipSync(renderDocx(minimalDocx(['نص'], true), {}, table([], true)))['word/document.xml']!);
     expect(xml).toContain('<w:bidiVisual/>');
-    expect(xml).toContain('التوقيعات');
-    expect(xml).toContain('No signatures');
-    expect(xml).toContain('<w:gridSpan w:val="4"/>');
+    expect(xml).toContain('الاعتمادات');
+    expect(xml).toContain('No approvals');
+    expect(xml).toContain('<w:gridSpan w:val="3"/>');
   });
 
   it('refuses files that are not Word documents or carry macros', () => {
@@ -80,11 +80,5 @@ describe('docx engine', () => {
     const files = unzipSync(minimalDocx(['x']));
     files['word/vbaProject.bin'] = new Uint8Array([1]);
     expect(() => readPlaceholders(zipSync(files))).toThrow(/macros/);
-  });
-
-  it('reads PNG and JPEG sizes', () => {
-    expect(imageSize({ data: PNG, contentType: 'image/png' })).toEqual({ w: 2, h: 1 });
-    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x20, 0x00, 0x40, 0x03, 0, 0, 0, 0, 0, 0, 0]);
-    expect(imageSize({ data: jpeg, contentType: 'image/jpeg' })).toEqual({ w: 64, h: 32 });
   });
 });

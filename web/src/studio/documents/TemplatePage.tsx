@@ -33,7 +33,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type DragEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { formatDateTime } from '../../app/format';
 import { notify } from '../../app/notify';
 import { useSession } from '../../app/session';
@@ -52,7 +52,7 @@ const TEXT = 'text:';
 
 /**
  * A Word template of a service: upload the .docx, choose what fills each {{placeholder}}, and
- * whether the approvals table (name with the signature under it, department, date and time) is added at the end. Someone else publishes it.
+ * whether the approvals table (name, department, date and time, one row per approval) is added at the end. Someone else publishes it.
  */
 export function TemplatePage() {
   const { t } = useTranslation();
@@ -70,6 +70,9 @@ export function TemplatePage() {
 }
 
 function TemplateEditor({ d }: { d: TemplateDetail }) {
+  const [search] = useSearchParams();
+  // Only places inside the Studio (opened from the service design steps).
+  const backTo = /^\/studio\/[\w\-/?=&]+$/.test(search.get('back') ?? '') ? search.get('back') : null;
   const { t, i18n } = useTranslation();
   const { app = '', code = '', id = '' } = useParams();
   const { api, language } = useSession();
@@ -176,7 +179,11 @@ function TemplateEditor({ d }: { d: TemplateDetail }) {
   return (
     <>
       <PageHeader
-        back={{ to: `/studio/apps/${app}/services/${code}`, label: t('documents.studio.backToService') }}
+        back={
+          backTo
+            ? { to: backTo, label: t('documents.studio.backToDesign') }
+            : { to: `/studio/apps/${app}/services/${code}`, label: t('documents.studio.backToService') }
+        }
         eyebrow={status}
         title={<bdi>{(i18n.language === 'ar' && d.nameAr) || d.name}</bdi>}
         subtitle={t('documents.studio.pageSubtitle', { tags: '{{ }}' })}
@@ -503,7 +510,7 @@ function TagHelp({ detail }: { detail: TemplateDetail }) {
 function TablePreview({ locale }: { locale: DocLocale }) {
   const { t } = useTranslation();
   const tt = (k: string) => t(`documents.table.${k}`, { lng: locale });
-  const cols = ['name', 'department', 'date', 'time'];
+  const cols = ['name', 'department', 'signedAt'];
   return (
     <div dir={locale === 'ar' ? 'rtl' : 'ltr'} lang={locale} className={classes.tablePreview} aria-label={t('documents.studio.tablePreview')}>
       <Text size="sm" fw={700} mb={6}>
@@ -521,11 +528,9 @@ function TablePreview({ locale }: { locale: DocLocale }) {
           <tr>
             <td>
               <b>{tt('sampleName')}</b>
-              <span className={classes.sigCell}>{tt('sampleName').split(' ')[0]}</span>
             </td>
             <td>{tt('sampleDept')}</td>
-            <td>10/12/2026</td>
-            <td>09:15</td>
+            <td>{locale === 'ar' ? '10 ديسمبر 2026، 09:15' : '10 Dec 2026, 09:15'}</td>
           </tr>
         </tbody>
       </table>

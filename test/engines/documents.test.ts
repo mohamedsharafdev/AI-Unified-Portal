@@ -16,10 +16,7 @@ import { closePools, createTenant, pool, type TenantFixture } from '../support/d
 import { addUsers, asUser, closeDatabase } from '../support/engine';
 import { EventPump } from '../support/pump';
 
-// 2x1 PNG.
-const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAC0lEQVR42mNgAAIAAAUAAeImBZsAAAAASUVORK5CYII=', 'base64');
-
-/** Documents: signatures, Word templates mapped in the Studio, and the document made on approval. */
+/** Documents: Word templates mapped in the Studio, and the document (Word and PDF) made on approval. */
 describe('Documents engine', () => {
   let t: TenantFixture;
   let u: Record<string, string>;
@@ -32,7 +29,9 @@ describe('Documents engine', () => {
   const types = new TaskTypeRegistry();
   types.register(new WorkflowCaseHandler());
   const tasks = new BaseTaskService(types, catalog, renderer, approvals);
-  const docs = new DocumentsService(catalog, approvals, types);
+  // Stands in for LibreOffice: the worker stores whatever PDF the converter returns.
+  const fakePdf = async (docx: Uint8Array) => Buffer.concat([Buffer.from('%PDF-1.7 '), Buffer.from(String(docx.length))]);
+  const docs = new DocumentsService(catalog, approvals, types, fakePdf);
   const admin = { roles: ['platform.catalog_admin'] };
   const studio = (role: string) => ({ roles: [`studio.${role}`] });
   const m = () => pool('app_migrator');
@@ -81,18 +80,6 @@ describe('Documents engine', () => {
     await closePools();
   });
 
-  it('keeps a signature per language that only its owner (and people admins) can see', async () => {
-    const list = await asUser(t, u.manager!, () => docs.setMySignature('ar', 'drawn', PNG));
-    expect(list).toEqual([{ locale: 'ar', source: 'drawn', updatedAt: expect.any(String) }]);
-    await asUser(t, u.manager!, () => docs.setMySignature('ar', 'drawn', PNG));
-    // Replacing it removed the old image.
-    expect((await m().query(`SELECT count(*)::int AS n FROM app.document_blob WHERE tenant_id = $1`, [t.tenantId])).rows[0].n).toBe(1);
-    const others = await asUser(t, u.director!, () => docs.signaturesOf(u.manager!));
-    expect(others).toEqual([]);
-    expect(await asUser(t, u.peopleadmin!, () => docs.signaturesOf(u.manager!), studio('admin'))).toHaveLength(1);
-    await expect(asUser(t, u.manager!, () => docs.setMySignature('ar', 'drawn', Buffer.from('GIF89a....')))).rejects.toMatchObject({ response: { code: 'image_type' } });
-  });
-
   it('maps a Word template to the form in the Studio, published by someone other than its author', async () => {
     const tpl = await asUser(t, u.designer!, () => docs.createTemplate('cw', 'leave', { name: 'Leave letter', nameAr: 'خطاب إجازة', locale: 'ar' }), studio('designer'));
     templateId = tpl.id;
@@ -120,7 +107,7 @@ describe('Documents engine', () => {
     ).rejects.toThrow(/frozen/);
   });
 
-  it('makes the signed document when the request is approved; whoever sees the request downloads it, audited', async () => {
+  it('makes the document, Word and PDF, when the request is approved; whoever sees the request downloads it, audited', async () => {
     const r = await asUser(t, t.alice, () =>
       tasks.createRequest('leave', { formData: { employee_name: 'Layla & Co', start: '2026-12-20', kind: 'annual' }, companyId: t.companyA }),
     );
@@ -134,10 +121,11 @@ describe('Documents engine', () => {
     await pump.drain(t.tenantId);
     const list = await asUser(t, t.alice, () => docs.forTask(r.id));
     expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ status: 'ready', locale: 'ar', fileName: `خطاب إجازة ${r.number}.docx` });
-    expect(list[0]!.signers.map((s) => [s.name, s.department, s.stage, s.signature])).toEqual([
-      ['Omar Haddad', 'المبيعات', 'المدير', true],
-      ['director', '', 'المدير العام', false],
+    expect(list[0]).toMatchObject({ status: 'ready', locale: 'ar', hasPdf: true, fileName: `خطاب إجازة ${r.number}.docx` });
+    // One row per stage that approved.
+    expect(list[0]!.signers.map((s) => [s.name, s.department, s.stage])).toEqual([
+      ['Omar Haddad', 'المبيعات', 'المدير'],
+      ['director', '', 'المدير العام'],
     ]);
     const file = await asUser(t, t.alice, () => docs.download(list[0]!.id));
     const text = bodyText(file.data);
@@ -145,14 +133,17 @@ describe('Documents engine', () => {
     expect(text).toContain('(سنوية)');
     expect(text).toContain(`رقم الطلب ${r.number}`);
     expect(text).toContain('مع التحية');
-    expect(text).toContain('الاعتمادات والتوقيعات');
+    expect(text).toContain('الاعتمادات');
+    expect(text).toContain('تاريخ ووقت التوقيع');
     expect(text).toContain('Omar Haddad');
     const files = unzipSync(file.data);
-    expect(Object.keys(files).filter((k) => k.startsWith('word/media/'))).toHaveLength(1);
-    expect(strFromU8(files['word/document.xml']!)).not.toContain('الختم');
+    expect(Object.keys(files).filter((k) => k.startsWith('word/media/'))).toHaveLength(0);
     expect(strFromU8(files['word/document.xml']!)).toContain('<w:bidiVisual/>');
+    const pdf = await asUser(t, t.alice, () => docs.download(list[0]!.id, 'pdf'));
+    expect(pdf).toMatchObject({ fileName: `خطاب إجازة ${r.number}.pdf`, type: 'application/pdf' });
+    expect(pdf.data.subarray(0, 5).toString()).toBe('%PDF-');
     const audit = await m().query(`SELECT count(*)::int AS n FROM app.sys_audit WHERE tenant_id = $1 AND action = 'read' AND table_name = 'app.generated_document'`, [t.tenantId]);
-    expect(audit.rows[0].n).toBe(1);
+    expect(audit.rows[0].n).toBe(2);
     // Someone who cannot see the request sees no documents.
     expect(await asUser(t, t.carol, () => docs.forTask(r.id))).toEqual([]);
     // Once only.

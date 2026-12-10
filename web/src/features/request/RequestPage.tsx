@@ -431,7 +431,7 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
         </Stack>
         <Stack gap="lg" className={classes.aside}>
           <RequesterCard user={requester.data?.[0]} name={nameOf(d.openedBy)} service={d.service?.name} submittedAt={d.createdAt} />
-          <RequestDocuments taskId={d.id} approved={outcome === 'approved'} />
+          <RequestDocuments taskId={d.id} completed={outcome === 'approved' && d.state === 'closed'} />
           <ActivityCard
             approval={a}
             files={files.data ?? []}

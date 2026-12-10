@@ -38,8 +38,7 @@
     "settings": "Settings",
     "admin": "Administration",
     "waitingCount": "{{n}} waiting for you",
-    "lists": "Your lists",
-    "signature": "My signature"
+    "lists": "Your lists"
   },
   "header": {
     "searchPlaceholder": "Find a request, service or person",
@@ -1292,6 +1291,7 @@
         "form": "Form",
         "approval": "Approval",
         "after": "After approval",
+        "documents": "Word documents",
         "review": "Review and send"
       },
       "intro": {
@@ -1300,6 +1300,7 @@
         "form": "The questions people answer when they request the service. Your changes are saved when you move to another step.",
         "approval": "Who approves a request, stage by stage. A service can also run without approval.",
         "after": "What happens once a request is approved.",
+        "documents": "Optional. Upload your own Word letter or form, choose which answer fills each tag, and every approved request gets it filled in, with a table of who approved it at each stage, as Word and PDF.",
         "review": "A publisher checks your work and publishes it; you cannot publish your own changes. Until then, people keep using the published version."
       },
       "form": {
@@ -1761,50 +1762,20 @@
     "used": "{{pct}}% of the time to decide used"
   },
   "documents": {
-    "signature": {
-      "title": "My signature",
-      "subtitle": "Printed under your name on the documents of requests you approve.",
-      "ar": "Arabic signature",
-      "en": "English signature",
-      "arHint": "Used on documents in Arabic.",
-      "enHint": "Used on documents in English.",
-      "ready": "Ready",
-      "missing": "Not added",
-      "draw": "Draw",
-      "upload": "Upload an image",
-      "drawHere": "Sign here with your finger, pen or mouse",
-      "padLabel": "Drawing area for your {{which}}",
-      "clear": "Clear",
-      "useThis": "Use this signature",
-      "uploadTitle": "A picture of your signature",
-      "uploadHint": "PNG or JPEG, up to 256 KB. A transparent or white background works best.",
-      "chooseImage": "Choose image",
-      "change": "Change",
-      "remove": "Remove",
-      "removeTitle": "Remove this signature?",
-      "removeMessage": "Documents made from now on will show your name without a signature. Documents already made keep it.",
-      "saved": "{{which}} saved",
-      "removed": "{{which}} removed",
-      "alt": "Your {{which}}",
-      "source": {
-        "drawn": "Drawn here",
-        "uploaded": "Uploaded"
-      },
-      "privacy": "Only you can see your signature here. It is printed only on documents of requests you approved, and when a document is in a language you have no signature for, your other signature is used."
-    },
     "request": {
       "title": "Documents",
-      "hint": "Made when the request was approved, with the approvers' signatures.",
-      "download": "Download",
-      "downloadNamed": "Download {{name}}",
-      "signers_one": "Signed by {{n}} person",
-      "signers_other": "Signed by {{n}} people",
-      "noSignature": "no signature on file",
-      "failed": "Could not be made"
+      "hint": "Made when the request was approved, with who approved it at each stage.",
+      "failed": "Could not be made",
+      "approvals_one": "Approved at {{n}} stage",
+      "approvals_other": "Approved at {{n}} stages",
+      "downloadPdf": "PDF",
+      "downloadPdfNamed": "Download {{name}} as PDF",
+      "downloadWord": "Word",
+      "downloadWordNamed": "Download {{name}} as Word"
     },
     "studio": {
       "title": "Word documents",
-      "subtitle": "Made automatically when a request is approved, with a table of who approved it and their signatures.",
+      "subtitle": "Made automatically when a request is approved, with a table of who approved it at each stage.",
       "add": "Add Word template",
       "none": "No Word documents yet. Add one to give every approved request a letter or certificate.",
       "off": "Off",
@@ -1817,8 +1788,8 @@
       "nameAr": "Name (Arabic)",
       "namePlaceholder": "Leave approval letter",
       "language": "Document language",
-      "languageHint": "Dates, the approvals table and which signature is used follow this language.",
-      "languageUse": "Dates, names of departments, the approvals table and the signature (Arabic or English) follow this language.",
+      "languageHint": "Dates and the approvals table follow this language.",
+      "languageUse": "Dates, names of departments and the approvals table follow this language.",
       "create": "Create and upload the file",
       "backToService": "Back to the service",
       "pageSubtitle": "Write the letter in Word with {{tags}} where the answers go, upload it, and choose what fills each tag.",
@@ -1857,7 +1828,7 @@
       "groupRequest": "The request",
       "groupRequester": "The requester",
       "groupOther": "Other",
-      "optionsTitle": "Signature table",
+      "optionsTitle": "Approvals table",
       "signatureTable": "Add the approvals table at the end",
       "signatureTableHint": "One row per approver: name, department, date and time.",
       "tablePreview": "How the approvals table looks",
@@ -1882,9 +1853,10 @@
       "copied": "Copied",
       "copyTag": "{{tag}}: copy the tag for {{label}}",
       "draftV": "Draft · version {{n}}",
-      "languageFromFile": "The document's language (dates, the approvals table, which signature) is taken from the Word file's text; you can change it afterwards.",
+      "languageFromFile": "The document's language (dates and the approvals table) is taken from the Word file's text; you can change it afterwards.",
       "yes": "on",
-      "no": "off"
+      "no": "off",
+      "backToDesign": "Back to the service design"
     },
     "source": {
       "request.number": "Request number",
@@ -1901,13 +1873,12 @@
       "today": "Today's date"
     },
     "table": {
-      "title": "Approvals and signatures",
+      "title": "Approvals",
       "name": "Name",
       "department": "Department",
-      "date": "Date",
-      "time": "Time",
       "sampleName": "Omar Haddad",
-      "sampleDept": "Sales"
+      "sampleDept": "Sales",
+      "signedAt": "Signed on"
     }
   }
 }

@@ -11,10 +11,28 @@ import type { DocTemplate, ServiceTemplates } from '../../features/documents/api
 import classes from '../../features/documents/Documents.module.css';
 import studio from '../Studio.module.css';
 
-export const templatePath = (app: string, code: string, id: string) => `/studio/apps/${app}/services/${code}/documents/${id}`;
+/** A template's page; `back` is where its back button returns (the service design steps, for example). */
+export const templatePath = (app: string, code: string, id: string, back?: string) =>
+  `/studio/apps/${app}/services/${code}/documents/${id}${back ? `?back=${encodeURIComponent(back)}` : ''}`;
 
-/** On a service's page: the Word documents it produces when a request is approved. */
-export function TemplatesCard({ app, code, designer }: { app: string; code: string; designer: boolean }) {
+/**
+ * The Word documents a service produces when a request is approved: on the service's page, and as a
+ * step while the service is designed (`embedded`, where the step already has the title; `back` brings
+ * the template page back to that step).
+ */
+export function TemplatesCard({
+  app,
+  code,
+  designer,
+  embedded = false,
+  back,
+}: {
+  app: string;
+  code: string;
+  designer: boolean;
+  embedded?: boolean;
+  back?: string;
+}) {
   const { t, i18n } = useTranslation();
   const { api } = useSession();
   const [adding, setAdding] = useState(false);
@@ -39,15 +57,17 @@ export function TemplatesCard({ app, code, designer }: { app: string; code: stri
     );
   return (
     <Card className={studio.panel} padding="lg">
-      <Group justify="space-between" align="flex-start" mb="sm">
-        <Stack gap={2}>
-          <Title order={2} size="h3">
-            {t('documents.studio.title')}
-          </Title>
-          <Text size="sm" c="var(--app-text-muted)">
-            {t('documents.studio.subtitle')}
-          </Text>
-        </Stack>
+      <Group justify={embedded ? 'flex-end' : 'space-between'} align="flex-start" mb="sm">
+        {!embedded && (
+          <Stack gap={2}>
+            <Title order={2} size="h3">
+              {t('documents.studio.title')}
+            </Title>
+            <Text size="sm" c="var(--app-text-muted)">
+              {t('documents.studio.subtitle')}
+            </Text>
+          </Stack>
+        )}
         {designer && (
           <Button variant="default" leftSection={<IconPlus size={16} />} onClick={() => setAdding(true)}>
             {t('documents.studio.add')}
@@ -60,7 +80,7 @@ export function TemplatesCard({ app, code, designer }: { app: string; code: stri
         </Text>
       ) : (
         list.map((tpl) => (
-          <Link key={tpl.id} to={templatePath(app, code, tpl.id)} className={classes.docRow} style={{ color: 'inherit', textDecoration: 'none' }}>
+          <Link key={tpl.id} to={templatePath(app, code, tpl.id, back)} className={classes.docRow} style={{ color: 'inherit', textDecoration: 'none' }}>
             <span className={classes.docIcon} aria-hidden>
               <IconFileTypeDocx size={20} stroke={1.6} />
             </span>
@@ -84,12 +104,12 @@ export function TemplatesCard({ app, code, designer }: { app: string; code: stri
           </Link>
         ))
       )}
-      {adding && <AddTemplate app={app} code={code} onClose={() => setAdding(false)} />}
+      {adding && <AddTemplate app={app} code={code} back={back} onClose={() => setAdding(false)} />}
     </Card>
   );
 }
 
-function AddTemplate({ app, code, onClose }: { app: string; code: string; onClose: () => void }) {
+function AddTemplate({ app, code, back, onClose }: { app: string; code: string; back?: string; onClose: () => void }) {
   const { t } = useTranslation();
   const { api } = useSession();
   const qc = useQueryClient();
@@ -106,7 +126,7 @@ function AddTemplate({ app, code, onClose }: { app: string; code: string; onClos
         ...(nameAr.trim() ? { nameAr: nameAr.trim() } : {}),
       });
       await qc.invalidateQueries({ queryKey: ['studio', 'documents', app, code] });
-      navigate(templatePath(app, code, tpl.id));
+      navigate(templatePath(app, code, tpl.id, back));
     } catch (err) {
       notify(errorMessage(err, t), 'red');
       setBusy(false);

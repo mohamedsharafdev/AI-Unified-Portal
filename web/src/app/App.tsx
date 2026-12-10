@@ -40,7 +40,6 @@ const DelegationPage = lazy(() =>
     default: m.DelegationPage,
   })),
 );
-const SignaturePage = lazy(() => import('../features/documents/SignaturePage').then((m) => ({ default: m.SignaturePage })));
 const SearchPage = lazy(() =>
   import('../features/search/SearchPage').then((m) => ({
     default: m.SearchPage,
@@ -121,7 +120,6 @@ const routes = () =>
               element: <TaskListPage key="archived" kind="archived" />,
             },
             { path: '/delegation', element: page(<DelegationPage />) },
-            { path: '/signature', element: page(<SignaturePage />) },
             { path: '/search', element: page(<SearchPage />) },
             { path: '/studio', element: page(<StudioHome />) },
             { path: '/studio/apps/:app', element: page(<StudioAppPage />) },

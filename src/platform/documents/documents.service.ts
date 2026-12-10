@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { ApprovalService } from '../approval/public-api';
@@ -8,21 +8,16 @@ import { currentDbContext, currentTx } from '../shared/database/request-context'
 import { isPgError } from '../shared/database/sql';
 import { conflict, forbidden, invalid, notFound } from '../shared/errors/domain-error';
 import { TaskTypeRegistry } from '../task/public-api';
-import { detectLanguage, DocxError, readPlaceholders, renderDocx, type SignatureImage, type SignatureTable, type SignerRow } from './docx';
+import { detectLanguage, DocxError, readPlaceholders, renderDocx, type SignatureTable, type SignerRow } from './docx';
+import type { PdfConverter } from './pdf';
 import { type FieldInfo, formatDate, formatTime, formatValue, type Locale, SOURCE_PATTERN, suggestMapping, SYSTEM_SOURCES } from './sources';
 
 export const IMAGE_MAX_BYTES = 262_144;
 export const DOCX_MAX_BYTES = 2_097_152;
+export const PDF_TYPE = 'application/pdf';
+/** The PDF converter the worker uses (LibreOffice); without one, documents are Word only. */
+export const PDF_CONVERTER = Symbol('PDF_CONVERTER');
 export const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-
-type ImageType = 'image/png' | 'image/jpeg';
-
-/** The image type from the bytes themselves (never from the file name). */
-export function sniffImage(data: Buffer): ImageType | null {
-  if (data.length > 8 && data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47) return 'image/png';
-  if (data.length > 3 && data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff) return 'image/jpeg';
-  return null;
-}
 
 const locale = z.enum(['ar', 'en']);
 const templateInput = z
@@ -83,6 +78,8 @@ export interface GeneratedDocumentView {
   fileName: string;
   locale: Locale;
   sizeBytes: number | null;
+  /** A PDF copy was made too (needs LibreOffice on the worker). */
+  hasPdf: boolean;
   signers: SignerSnapshot[];
   error: string;
   createdAt: string;
@@ -95,27 +92,22 @@ export interface SignerSnapshot {
   stage: string;
   onBehalfOf: string | null;
   signedAt: string;
-  signature: boolean;
 }
 
-const LABELS: Record<Locale, SignatureTable['columns'] & { signature: string; title: string; empty: string; onBehalf: string }> = {
+const LABELS: Record<Locale, SignatureTable['columns'] & { title: string; empty: string; onBehalf: string }> = {
   en: {
-    title: 'Approvals and signatures',
+    title: 'Approvals',
     name: 'Name',
     department: 'Department',
-    signature: 'Signature',
-    date: 'Date',
-    time: 'Time',
+    signedAt: 'Signed on',
     empty: 'Approved without an approval step',
     onBehalf: 'for',
   },
   ar: {
-    title: 'الاعتمادات والتوقيعات',
+    title: 'الاعتمادات',
     name: 'الاسم',
     department: 'الإدارة',
-    signature: 'التوقيع',
-    date: 'التاريخ',
-    time: 'الوقت',
+    signedAt: 'تاريخ ووقت التوقيع',
     empty: 'اعتُمد الطلب دون مرحلة اعتماد',
     onBehalf: 'نيابة عن',
   },
@@ -158,12 +150,11 @@ interface PersonRow {
 
 /**
  * Documents: a shared platform area any module can use.
- *  - People keep their signature (Arabic and English).
  *  - The Studio attaches Word templates to a service and maps each {{placeholder}} to a form
  *    field or a fact about the request. A template version is published by someone other than
  *    its author, and frozen from then on.
  *  - When a request is approved the worker fills every active template of its service, appends a
- *    table of who approved (name with their signature, department, date and time) and stores the
+ *    table of who approved at each stage (name, department, date and time) and stores the
  *    document with the request. Whoever can see the request can download it; downloads are audited.
  */
 @Injectable()
@@ -174,66 +165,8 @@ export class DocumentsService {
     private readonly catalog: CatalogService,
     private readonly approvals: ApprovalService,
     private readonly types: TaskTypeRegistry,
+    @Optional() @Inject(PDF_CONVERTER) private readonly toPdf: PdfConverter = async () => null,
   ) {}
-
-  // ------------------------------------------------------------------ signatures
-
-  async mySignatures(): Promise<{ locale: Locale; source: string; updatedAt: string }[]> {
-    const { tenantId, userId } = this.user();
-    const { rows } = await currentTx().query(
-      `SELECT locale, source, updated_at FROM app.user_signature WHERE tenant_id = $1 AND user_id = $2 ORDER BY locale`,
-      [tenantId, userId],
-    );
-    return rows.map((r) => ({ locale: r.locale, source: r.source, updatedAt: r.updated_at.toISOString() }));
-  }
-
-  async setMySignature(loc: unknown, source: unknown, data: Buffer): Promise<{ locale: Locale; source: string; updatedAt: string }[]> {
-    const l = this.parse(locale, loc);
-    const s = this.parse(z.enum(['drawn', 'uploaded']), source ?? 'uploaded');
-    const type = this.image(data);
-    const { tenantId, userId } = this.user();
-    const blob = await this.putBlob(type, data);
-    await currentTx().query(
-      `INSERT INTO app.user_signature (tenant_id, user_id, locale, blob_id, source, updated_by) VALUES ($1, $2, $3, $4, $5, $2)
-       ON CONFLICT (tenant_id, user_id, locale) DO UPDATE SET blob_id = EXCLUDED.blob_id, source = EXCLUDED.source, updated_by = EXCLUDED.updated_by`,
-      [tenantId, userId, l, blob, s],
-    );
-    return this.mySignatures();
-  }
-
-  async removeMySignature(loc: unknown): Promise<void> {
-    const { tenantId, userId } = this.user();
-    await currentTx().query(`DELETE FROM app.user_signature WHERE tenant_id = $1 AND user_id = $2 AND locale = $3`, [tenantId, userId, this.parse(locale, loc)]);
-  }
-
-  async mySignatureImage(loc: unknown): Promise<SignatureImage> {
-    const { tenantId, userId } = this.user();
-    const img = await this.signatureOf(currentTx(), tenantId, userId, this.parse(locale, loc), false);
-    if (!img) throw notFound('Signature');
-    return img;
-  }
-
-  /** People admins: which signatures a person has (not the images). */
-  async signaturesOf(userId: string): Promise<{ locale: Locale; source: string; updatedAt: string }[]> {
-    this.parse(z.uuid(), userId);
-    const { rows } = await currentTx().query(
-      `SELECT locale, source, updated_at FROM app.user_signature WHERE tenant_id = (SELECT app.ctx_tenant()) AND user_id = $1 ORDER BY locale`,
-      [userId],
-    );
-    return rows.map((r) => ({ locale: r.locale, source: r.source, updatedAt: r.updated_at.toISOString() }));
-  }
-
-  /** People admins: remove a signature someone should no longer use. */
-  async removeSignatureOf(userId: string, loc: unknown): Promise<void> {
-    this.parse(z.uuid(), userId);
-    await this.requirePeopleAdmin();
-    await currentTx().query(`DELETE FROM app.user_signature WHERE tenant_id = (SELECT app.ctx_tenant()) AND user_id = $1 AND locale = $2`, [
-      userId,
-      this.parse(locale, loc),
-    ]);
-  }
-
-
 
   // ------------------------------------------------------------------ templates (Studio)
 
@@ -419,8 +352,8 @@ export class DocumentsService {
   }
 
   /**
-   * The template filled with sample answers and the caller as the approver (with their own
-   * signature), so the designer sees the result before publishing.
+   * The template filled with sample answers and the caller as the approver, so the designer
+   * sees the result before publishing.
    */
   async sample(versionId: string): Promise<{ fileName: string; data: Buffer }> {
     const v = await this.versionScope(versionId);
@@ -473,7 +406,6 @@ export class DocumentsService {
             department: this.unitName(me, l),
             date: formatDate(now, l, tz),
             time: formatTime(now, l, tz),
-            signature: await this.signatureOf(tx, tenantId, userId, l, true),
           },
         ]
       : [];
@@ -487,7 +419,7 @@ export class DocumentsService {
   async forTask(taskId: string): Promise<GeneratedDocumentView[]> {
     this.parse(z.uuid(), taskId);
     const { rows } = await currentTx().query(
-      `SELECT g.id, g.task_id, g.status, g.file_name, g.locale, g.signers, g.error, g.created_at, b.size_bytes
+      `SELECT g.id, g.task_id, g.status, g.file_name, g.locale, g.signers, g.error, g.created_at, b.size_bytes, g.pdf_blob_id IS NOT NULL AS has_pdf
          FROM app.generated_document g
          LEFT JOIN app.document_blob b ON b.tenant_id = g.tenant_id AND b.id = g.blob_id
         WHERE g.tenant_id = (SELECT app.ctx_tenant()) AND g.task_id = $1
@@ -501,23 +433,30 @@ export class DocumentsService {
       fileName: r.file_name,
       locale: r.locale,
       sizeBytes: r.size_bytes ?? null,
+      hasPdf: r.has_pdf,
       signers: r.signers,
       error: r.error,
       createdAt: r.created_at.toISOString(),
     }));
   }
 
-  /** The file of a generated document; the read is audited. */
-  async download(id: string): Promise<{ fileName: string; data: Buffer }> {
+  /** The file of a generated document, Word or PDF; the read is audited. */
+  async download(id: string, format: unknown = 'docx'): Promise<{ fileName: string; data: Buffer; type: string }> {
     this.parse(z.uuid(), id);
+    const f = this.parse(z.enum(['docx', 'pdf']), format ?? 'docx');
     const tx = currentTx();
     const { tenantId } = this.user();
-    const { rows } = await tx.query(`SELECT file_name, blob_id, status FROM app.generated_document WHERE tenant_id = $1 AND id = $2`, [tenantId, id]);
+    const { rows } = await tx.query(`SELECT file_name, blob_id, pdf_blob_id, status FROM app.generated_document WHERE tenant_id = $1 AND id = $2`, [
+      tenantId,
+      id,
+    ]);
     const r = rows[0];
     if (!r) throw notFound('Document');
     if (r.status !== 'ready') throw conflict('document_failed', 'This document could not be made');
+    if (f === 'pdf' && !r.pdf_blob_id) throw notFound('PDF');
     await tx.query(`SELECT app.audit_read('app.generated_document', jsonb_build_object('tenant_id', $1::uuid, 'id', $2::uuid))`, [tenantId, id]);
-    return { fileName: r.file_name, data: await this.blob(tx, r.blob_id) };
+    if (f === 'pdf') return { fileName: r.file_name.replace(/\.docx$/i, '.pdf'), data: await this.blob(tx, r.pdf_blob_id), type: PDF_TYPE };
+    return { fileName: r.file_name, data: await this.blob(tx, r.blob_id), type: DOCX_TYPE };
   }
 
   /**
@@ -595,7 +534,6 @@ export class DocumentsService {
         for (const s of signed) {
           const who = people.get(s.actorId);
           const behalf = s.onBehalfOf ? people.get(s.onBehalfOf) : undefined;
-          const signature = await this.signatureOf(tx, tenantId, s.actorId, l, true);
           const name = who?.display_name ?? '';
           const department = who ? this.unitName(who, l) : '';
           rows.push({
@@ -604,7 +542,6 @@ export class DocumentsService {
             department,
             date: formatDate(s.at, l, tz),
             time: formatTime(s.at, l, tz),
-            signature,
           });
           snapshots.push({
             userId: s.actorId,
@@ -613,16 +550,18 @@ export class DocumentsService {
             stage: s.stage(l),
             onBehalfOf: s.onBehalfOf,
             signedAt: s.at.toISOString(),
-            signature: !!signature,
           });
         }
         const data = Buffer.from(renderDocx(await this.blob(tx, v.blob_id), values, v.signature_table ? this.table(l, rows) : undefined));
         if (data.length > 10 * 1024 * 1024) throw new DocxError('docx_too_large', 'The document is larger than 10 MB');
         const blob = await this.putBlob(DOCX_TYPE, data, null);
+        // The same document as PDF, for reading and printing; Word only when no converter is installed.
+        const pdf = await this.toPdf(data);
+        const pdfBlob = pdf && pdf.length <= 10 * 1024 * 1024 ? await this.putBlob(PDF_TYPE, pdf, null) : null;
         await tx.query(
-          `INSERT INTO app.generated_document (tenant_id, task_id, template_version_id, status, blob_id, file_name, locale, signers)
-           VALUES ($1, $2, $3, 'ready', $4, $5, $6, $7) ON CONFLICT (tenant_id, task_id, template_version_id) DO NOTHING`,
-          [tenantId, taskId, v.id, blob, file, l, JSON.stringify(snapshots)],
+          `INSERT INTO app.generated_document (tenant_id, task_id, template_version_id, status, blob_id, pdf_blob_id, file_name, locale, signers)
+           VALUES ($1, $2, $3, 'ready', $4, $5, $6, $7, $8) ON CONFLICT (tenant_id, task_id, template_version_id) DO NOTHING`,
+          [tenantId, taskId, v.id, blob, pdfBlob, file, l, JSON.stringify(snapshots)],
         );
         await tx.query('RELEASE SAVEPOINT generate_document');
         made += 1;
@@ -643,8 +582,8 @@ export class DocumentsService {
 
   private table(l: Locale, rows: SignerRow[]): SignatureTable {
     const t = LABELS[l];
-    const columns = { name: t.name, department: t.department, date: t.date, time: t.time };
-    return { rtl: l === 'ar', title: t.title, columns, signatureAlt: t.signature, rows, empty: t.empty };
+    const columns = { name: t.name, department: t.department, signedAt: t.signedAt };
+    return { rtl: l === 'ar', title: t.title, columns, rows, empty: t.empty };
   }
 
   private sourceValue(src: string, facts: Record<string, string>): string {
@@ -692,17 +631,6 @@ export class DocumentsService {
     return new Map(rows.map((r) => [r.id, r]));
   }
 
-  /** A person's signature in the language asked for; with fallback, the other language when that one is missing. */
-  private async signatureOf(tx: PoolClient, tenantId: string, userId: string, l: Locale, fallback: boolean): Promise<SignatureImage | null> {
-    const { rows } = await tx.query<{ content_type: ImageType; data: Buffer }>(
-      `SELECT b.content_type, b.data FROM app.user_signature s JOIN app.document_blob b ON b.tenant_id = s.tenant_id AND b.id = s.blob_id
-        WHERE s.tenant_id = $1 AND s.user_id = $2 AND ($4 OR s.locale = $3)
-        ORDER BY (s.locale = $3) DESC LIMIT 1`,
-      [tenantId, userId, l, fallback],
-    );
-    return rows[0] ? { contentType: rows[0].content_type, data: rows[0].data } : null;
-  }
-
   private async blob(tx: PoolClient, id: string): Promise<Buffer> {
     const { rows } = await tx.query<{ data: Buffer }>(`SELECT data FROM app.document_blob WHERE tenant_id = (SELECT app.ctx_tenant()) AND id = $1`, [id]);
     if (!rows[0]) throw notFound('File');
@@ -723,22 +651,23 @@ export class DocumentsService {
     return rows[0]?.tz ?? 'UTC';
   }
 
-  private image(data: Buffer): ImageType {
-    if (data.length === 0) throw invalid('image_empty', 'Choose an image');
-    if (data.length > IMAGE_MAX_BYTES) throw invalid('image_too_large', 'The image must be 256 KB or smaller');
-    const type = sniffImage(data);
-    if (!type) throw invalid('image_type', 'The image must be a PNG or JPEG file');
-    return type;
-  }
-
   private async serviceInApp(appCode: string, serviceCode: string): Promise<{ id: string; name: string; nameAr: string | null; fields: FieldInfo[] }> {
     const classes = await currentTx().query<{ sys_class_name: string }>(`SELECT sys_class_name FROM app.class_registry WHERE app_code = $1`, [appCode]);
     const versions = await this.catalog.listServiceVersions({ code: serviceCode, sysClassNames: classes.rows.map((r) => r.sys_class_name) });
-    const v = versions.find((x) => x.status === 'published') ?? versions[0];
+    // A service being designed (draft) maps to its new form; the published form's fields stay
+    // available too, so templates keep working for requests made before the new version.
+    const draft = versions.find((x) => x.status === 'draft');
+    const published = versions.find((x) => x.status === 'published');
+    const v = draft ?? published ?? versions[0];
     if (!v) throw notFound('Service');
-    const form = await this.catalog.getFormVersionAdmin(v.formVersionId);
-    const schema = form?.schema as { fields?: unknown[] } | undefined;
-    return { id: v.serviceId, name: v.name, nameAr: v.nameAr, fields: fieldInfos(schema?.fields ?? []) };
+    const fields: FieldInfo[] = [];
+    for (const sv of [draft, published]) {
+      if (!sv) continue;
+      const form = await this.catalog.getFormVersionAdmin(sv.formVersionId);
+      const schema = form?.schema as { fields?: unknown[] } | undefined;
+      for (const f of fieldInfos(schema?.fields ?? [])) if (!fields.some((x) => x.key === f.key)) fields.push(f);
+    }
+    return { id: v.serviceId, name: v.name, nameAr: v.nameAr, fields };
   }
 
   private async templateScope(id: string): Promise<{ row: TemplateRow; appCode: string; serviceCode: string }> {

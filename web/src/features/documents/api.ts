@@ -1,11 +1,5 @@
-/** Documents API shapes (signatures, Word templates, a request's documents). */
+/** Documents API shapes (Word templates, a request's documents). */
 export type DocLocale = 'ar' | 'en';
-
-export interface SignatureInfo {
-  locale: DocLocale;
-  source: 'drawn' | 'uploaded';
-  updatedAt: string;
-}
 
 export interface SignerSnapshot {
   userId: string;
@@ -14,7 +8,6 @@ export interface SignerSnapshot {
   stage: string;
   onBehalfOf: string | null;
   signedAt: string;
-  signature: boolean;
 }
 
 export interface GeneratedDocument {
@@ -24,6 +17,8 @@ export interface GeneratedDocument {
   fileName: string;
   locale: DocLocale;
   sizeBytes: number | null;
+  /** A PDF copy exists too. */
+  hasPdf: boolean;
   signers: SignerSnapshot[];
   error: string;
   createdAt: string;

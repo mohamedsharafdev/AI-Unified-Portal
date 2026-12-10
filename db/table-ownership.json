@@ -85,7 +85,6 @@
     ],
     "platform/documents": [
       "document_blob",
-      "user_signature",
       "document_template",
       "document_template_version",
       "generated_document"
