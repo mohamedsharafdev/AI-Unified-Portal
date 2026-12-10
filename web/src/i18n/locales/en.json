@@ -287,7 +287,11 @@
       "since": "Since {{time}}"
     },
     "closedOn": "Closed {{date}}",
-    "stepOf": "step {{n}} of {{total}}"
+    "stepOf": "step {{n}} of {{total}}",
+    "pathDone": "{{done}} of {{total}} done",
+    "filesList": "{{count}} files · click to preview",
+    "filesList_one": "1 file · click to preview",
+    "closeHint": "Click outside the file or press Esc to close"
   },
   "approval": {
     "yourDecision": "Your decision",

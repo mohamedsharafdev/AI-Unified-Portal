@@ -125,3 +125,7 @@
 .when {
   font-variant-numeric: tabular-nums;
 }
+
+.pathBody {
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
+}

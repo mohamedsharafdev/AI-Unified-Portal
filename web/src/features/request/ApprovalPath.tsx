@@ -11,7 +11,7 @@ type Tone = 'done' | 'bad' | 'back' | 'now' | 'next' | 'off';
 /**
  * The approval as a path: submitted, then each stage with who decided and when, the stage
  * waiting now (marked "You" when it waits for this user) and the ones still to come.
- * Across the card on wide screens, down it on a phone.
+ * Across the card on wide screens, down it on a phone or in the side panel.
  */
 export function ApprovalPath({
   approval,
@@ -19,12 +19,15 @@ export function ApprovalPath({
   submittedAt,
   nameOf,
   deadlines = {},
+  vertical,
 }: {
   approval: ApprovalView;
   requester: string;
   submittedAt: string;
   nameOf: (id: string | null | undefined) => string;
   deadlines?: Record<string, { dueAt: string | null; breached: boolean }>;
+  /** Down the card at every width (the side panel). */
+  vertical?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const lng = i18n.language;
@@ -73,7 +76,7 @@ export function ApprovalPath({
   });
 
   return (
-    <ol className={classes.path}>
+    <ol className={classes.path} data-vertical={vertical || undefined}>
       <Step n={1} tone="done" title={t('request.path.submitted')} sub={`${first(requester)}${lng === 'ar' ? '، ' : ', '}${ago(submittedAt)}`} />
       {rows.map((r) => (
         <Step key={r.key} n={r.n} tone={r.tone} title={r.title} sub={r.sub} current={r.status === 'open'} statusLabel={t(`request.path.state.${r.tone}`)} />

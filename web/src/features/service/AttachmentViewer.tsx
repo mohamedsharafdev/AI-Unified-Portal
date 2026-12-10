@@ -44,11 +44,14 @@ export function AttachmentViewer({
   files = [file],
   onMove,
   onClose,
+  fill,
 }: {
   file: AttachmentView;
   files?: AttachmentView[];
   onMove?: (f: AttachmentView) => void;
   onClose: () => void;
+  /** Fill the height it is given (the side panel's place) instead of a fixed reading height. */
+  fill?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const rtl = i18n.dir() === 'rtl';
@@ -88,8 +91,8 @@ export function AttachmentViewer({
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.focus({ preventScroll: true });
-    ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [file.id]);
+    if (!fill) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [file.id, fill]);
 
   return (
     <Card
@@ -97,6 +100,7 @@ export function AttachmentViewer({
       tabIndex={-1}
       onKeyDown={onKeyDown}
       className={classes.viewer}
+      data-fill={fill || undefined}
       padding={0}
       role="region"
       aria-label={t('files.viewing', { name: file.fileName })}

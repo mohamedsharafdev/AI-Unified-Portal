@@ -304,7 +304,16 @@
       "since": "{{time}}"
     },
     "closedOn": "أُغلق {{date}}",
-    "stepOf": "المرحلة {{n}} من {{total}}"
+    "stepOf": "المرحلة {{n}} من {{total}}",
+    "pathDone": "تم {{done}} من {{total}}",
+    "filesList": "{{count}} ملفات · اضغط للمعاينة",
+    "filesList_one": "ملف واحد · اضغط للمعاينة",
+    "closeHint": "اضغط خارج الملف أو Esc للإغلاق",
+    "filesList_two": "ملفان · اضغط للمعاينة",
+    "filesList_zero": "لا ملفات",
+    "filesList_few": "{{count}} ملفات · اضغط للمعاينة",
+    "filesList_many": "{{count}} ملفات · اضغط للمعاينة",
+    "filesList_other": "{{count}} ملف · اضغط للمعاينة"
   },
   "approval": {
     "yourDecision": "قرارك",

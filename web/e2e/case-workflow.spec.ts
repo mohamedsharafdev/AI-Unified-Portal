@@ -82,7 +82,7 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   const omar = await signIn(browser, 'omar', 'en');
   await openFromInbox(omar, number);
   await expect(omar.getByText('Your input at this stage')).toBeVisible();
-  // Opening a file shows it under the answers; the decision and approval path stay below it.
+  // In the inbox preview a file opens under the answers; the decision and approval path stay below it.
   // Arrows (buttons or keys) step to the request's other file.
   await omar.getByRole('button', { name: 'appraisal.pdf', exact: true }).click();
   const viewer = omar.getByRole('region', { name: 'File: appraisal.pdf' });
@@ -95,6 +95,24 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   await expect(viewer).toBeVisible();
   await viewer.getByRole('button', { name: 'Close file' }).click();
   await expect(viewer).toHaveCount(0);
+
+  // On the full page the file takes the side panel's place, the request readable beside it;
+  // Esc or a click outside the file puts the panel (requester, approvals, activity) back.
+  await omar.getByRole('link', { name: 'Open the full page' }).click();
+  await expect(omar).toHaveURL(/\/requests\//);
+  await expect(omar.getByRole('heading', { name: 'Approval path', exact: true })).toBeVisible();
+  const notes = omar.getByRole('region', { name: 'Attachments' }).getByRole('button', { name: /^notes\.txt/ });
+  await notes.click();
+  await expect(omar.getByRole('region', { name: 'File: notes.txt' })).toBeVisible();
+  await expect(omar.getByRole('heading', { name: 'Approval path', exact: true })).toHaveCount(0);
+  await omar.keyboard.press('Escape');
+  await expect(omar.getByRole('region', { name: 'File: notes.txt' })).toHaveCount(0);
+  await expect(omar.getByRole('heading', { name: 'Approval path', exact: true })).toBeVisible();
+  await notes.click();
+  await expect(omar.getByRole('region', { name: 'File: notes.txt' })).toBeVisible();
+  await omar.getByRole('heading', { name: 'Request details' }).click();
+  await expect(omar.getByRole('region', { name: 'File: notes.txt' })).toHaveCount(0);
+  await omar.goBack();
   await decide(omar, /^Approve$/);
   await expect(omar.getByText(/Manager recommendation is required/)).toBeVisible();
   await pick(omar, /Manager recommendation/, 'Strongly support');

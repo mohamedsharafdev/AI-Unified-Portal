@@ -171,3 +171,25 @@ export function ActivityCard({
     </Card>
   );
 }
+
+/** The approval path down the side panel, between who asked and what happened. */
+export function ApprovalCard({ approval, children }: { approval?: ApprovalView | null; children: ReactNode }) {
+  const { t } = useTranslation();
+  const stages = approval?.instance.stages ?? [];
+  const done = stages.filter((st) => approval!.steps.some((s) => s.stage_key === st.key && s.state === 'approved')).length;
+  return (
+    <Card className={classes.card} padding={0} component="section" aria-labelledby="path-title">
+      <Group justify="space-between" className={classes.head}>
+        <Title order={2} size="h5" id="path-title">
+          {t('request.approvalPath')}
+        </Title>
+        {stages.length > 0 && (
+          <Text size="sm" c="var(--app-text-muted)">
+            {t('request.pathDone', { done, total: stages.length })}
+          </Text>
+        )}
+      </Group>
+      <div className={classes.pathBody}>{children}</div>
+    </Card>
+  );
+}

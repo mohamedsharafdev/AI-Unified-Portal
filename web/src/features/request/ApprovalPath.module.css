@@ -104,29 +104,30 @@
   white-space: nowrap;
 }
 
-/* Across the card from the small tablet up: dots on one line, labels centred under them. */
+/* Across the card from the small tablet up: dots on one line, labels centred under them.
+   A path in the side panel (data-vertical) stays down the card at every width. */
 @media (min-width: $mantine-breakpoint-sm) {
-  .path {
+  .path:not([data-vertical]) {
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
-  }
 
-  .step {
-    grid-template-columns: none;
-    justify-items: center;
-    text-align: center;
-    padding-bottom: 0;
+    & .step {
+      grid-template-columns: none;
+      justify-items: center;
+      text-align: center;
+      padding-bottom: 0;
 
-    &:not(:last-child)::after {
-      top: 15px;
-      bottom: auto;
-      inset-inline-start: calc(50% + 20px);
-      width: calc(100% - 40px);
-      height: 2px;
+      &:not(:last-child)::after {
+        top: 15px;
+        bottom: auto;
+        inset-inline-start: calc(50% + 20px);
+        width: calc(100% - 40px);
+        height: 2px;
+      }
     }
-  }
 
-  .label {
-    padding-top: 0;
+    & .label {
+      padding-top: 0;
+    }
   }
 }

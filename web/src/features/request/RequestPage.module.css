@@ -165,42 +165,26 @@
   }
 }
 
-/* Files: tiles beside the open file; on a phone the tiles scroll sideways above it. */
-.files {
-  display: grid;
-  gap: var(--mantine-spacing-md);
-
-  @media (min-width: $mantine-breakpoint-sm) {
-    grid-template-columns: 10rem minmax(0, 1fr);
-  }
-}
-
-.tiles {
+/* Files: a short list of rows; the open one is outlined. */
+.fileRows {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  gap: var(--mantine-spacing-sm);
-  overflow-x: auto;
-
-  @media (min-width: $mantine-breakpoint-sm) {
-    flex-direction: column;
-    overflow: visible;
-  }
-
-  & > li {
-    flex: 0 0 9rem;
-  }
+  display: grid;
+  gap: var(--mantine-spacing-xs);
+  max-width: 30rem;
 }
 
-.tile {
-  display: grid;
-  gap: 6px;
+.fileRow {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
   width: 100%;
-  padding: var(--mantine-spacing-xs);
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
   border: 1px solid var(--app-border);
   border-radius: var(--mantine-radius-md);
   background: var(--app-surface);
+  text-align: start;
   transition: border-color var(--app-dur-1, 120ms) ease;
 
   &:hover:not(:disabled) {
@@ -208,8 +192,8 @@
   }
 
   &[data-active] {
-    border: 2px solid var(--mantine-color-brand-6);
-    padding: calc(var(--mantine-spacing-xs) - 1px);
+    border-color: var(--mantine-color-brand-6);
+    box-shadow: 0 0 0 1px var(--mantine-color-brand-6);
   }
 
   &:disabled {
@@ -218,29 +202,61 @@
   }
 }
 
-.thumb {
+.fileIcon {
+  flex: none;
   display: grid;
   place-items: center;
-  height: 4.5rem;
+  width: 36px;
+  height: 36px;
   border-radius: var(--mantine-radius-sm);
   background: var(--app-canvas);
   color: var(--mantine-color-brand-6);
 }
 
-.tileName {
-  text-align: start;
-}
-
-.stage {
+.fileText {
+  display: grid;
   min-width: 0;
 }
 
-.pick {
-  display: grid;
-  place-items: center;
-  min-height: 10rem;
-  border: 1px dashed var(--app-border);
-  border-radius: var(--mantine-radius-md);
+/* The open file in the side panel's place: it shares the row with the request (about half
+   each) and stays in view while the request scrolls. */
+.quick {
+  position: sticky;
+  top: calc(var(--app-header-height, 64px) + var(--mantine-spacing-md));
+  height: calc(100dvh - var(--app-header-height, 64px) - 2 * var(--mantine-spacing-md));
+  display: flex;
+  flex-direction: column;
+
+  /* Below the large screen: over the page, under the header, the request a click away. */
+  &[data-overlay] {
+    position: fixed;
+    inset: calc(var(--app-header-height, 64px) + var(--mantine-spacing-xs)) var(--mantine-spacing-xs) var(--mantine-spacing-xs);
+    height: auto;
+    z-index: 300;
+    box-shadow: var(--mantine-shadow-xl);
+    border-radius: var(--mantine-radius-md);
+  }
+}
+
+.closeHint {
+  position: absolute;
+  bottom: var(--mantine-spacing-sm);
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--mantine-spacing-md));
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--app-border);
+  background: color-mix(in srgb, var(--app-surface) 92%, transparent);
+  color: var(--app-text-muted);
+  pointer-events: none;
+}
+
+.layout[data-viewing] {
+  @media (min-width: $mantine-breakpoint-lg) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  }
 }
 
 @media print {

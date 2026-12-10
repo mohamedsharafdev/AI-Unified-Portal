@@ -49,3 +49,21 @@
   font-variant-numeric: tabular-nums;
   padding-inline: 2px;
 }
+
+/* In the side panel's place: as tall as the panel, the file filling what the bar leaves. */
+.viewer[data-fill] {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+
+  & .body {
+    flex: 1;
+    height: auto;
+    max-height: none;
+    min-height: 0;
+  }
+
+  & .image {
+    max-height: 100%;
+  }
+}
