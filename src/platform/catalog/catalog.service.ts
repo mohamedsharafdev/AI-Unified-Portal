@@ -349,6 +349,16 @@ export class CatalogService {
   }
 
   /** Values for pre-filled fields from a user's SSO profile (brief 6.1: name, employee id, branch, department). */
+  /** A service's code and task class by id, for areas that key their own rows by service (documents). */
+  async serviceRef(serviceId: string): Promise<{ id: string; code: string; sysClassName: string } | null> {
+    const { rows } = await currentTx().query<{ id: string; code: string; sys_class_name: string }>(
+      `SELECT id, code, sys_class_name FROM app.service WHERE tenant_id = (SELECT app.ctx_tenant()) AND id = $1`,
+      [serviceId],
+    );
+    const r = rows[0];
+    return r ? { id: r.id, code: r.code, sysClassName: r.sys_class_name } : null;
+  }
+
   async prefillFor(userId: string | undefined): Promise<PrefillValues> {
     if (!userId) return {};
     const { rows } = await currentTx().query<{ display_name: string; email: string; profile: Record<string, string> }>(

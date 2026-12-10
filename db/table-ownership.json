@@ -82,6 +82,14 @@
     "platform/tenant-settings": [
       "tenant_settings",
       "tenant_logo"
+    ],
+    "platform/documents": [
+      "document_blob",
+      "user_signature",
+      "org_unit_stamp",
+      "document_template",
+      "document_template_version",
+      "generated_document"
     ]
   }
 }
