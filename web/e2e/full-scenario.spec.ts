@@ -34,7 +34,6 @@ async function pickOption(page: Page, label: string | RegExp, option: string | R
 }
 
 async function decide(page: Page, decision: RegExp, comment?: string) {
-  await page.locator('.mantine-SegmentedControl-label', { hasText: decision }).click();
   if (comment) await page.getByLabel(/^Comment|^التعليق/).fill(comment);
   await page.getByRole('button', { name: decision }).last().click();
 }

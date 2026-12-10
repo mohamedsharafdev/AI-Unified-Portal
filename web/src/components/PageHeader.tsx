@@ -13,12 +13,15 @@ export function PageHeader({
   actions,
   eyebrow,
   back,
+  lead,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   actions?: ReactNode;
   eyebrow?: ReactNode;
   back?: { to: string; label: string };
+  /** Beside the title, before it in reading order (a deadline ring, say). */
+  lead?: ReactNode;
 }) {
   return (
     <>
@@ -29,11 +32,14 @@ export function PageHeader({
         </div>
       )}
       <Group justify="space-between" align="flex-end" gap="md" mb="lg" wrap="wrap">
-        <Stack gap={4} miw={0} style={{ flex: '1 1 18rem' }}>
-          {eyebrow && !back && <Box className={classes.eyebrow}>{eyebrow}</Box>}
-          <Title order={1}>{title}</Title>
-          {subtitle && <Text c="var(--app-text-muted)">{subtitle}</Text>}
-        </Stack>
+        <Group gap="md" wrap="nowrap" align="center" miw={0} style={{ flex: '1 1 18rem' }}>
+          {lead}
+          <Stack gap={4} miw={0}>
+            {eyebrow && !back && <Box className={classes.eyebrow}>{eyebrow}</Box>}
+            <Title order={1}>{title}</Title>
+            {subtitle && <Text c="var(--app-text-muted)">{subtitle}</Text>}
+          </Stack>
+        </Group>
         {actions && <Group gap="sm">{actions}</Group>}
       </Group>
     </>

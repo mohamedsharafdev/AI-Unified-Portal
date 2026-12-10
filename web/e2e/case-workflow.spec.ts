@@ -34,7 +34,6 @@ async function openFromInbox(page: Page, number: string) {
 }
 
 async function decide(page: Page, decision: RegExp, comment?: string) {
-  await page.locator('.mantine-SegmentedControl-label', { hasText: decision }).click();
   if (comment) await page.getByLabel(/^Comment|^التعليق/).fill(comment);
   await page.getByRole('button', { name: decision }).last().click();
 }
@@ -165,7 +164,14 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
       async () => {
         await go(layla, '/');
         await go(layla, requestPath);
-        return layla.locator('main').getByText('Closed').count();
+        // The page renders a moment after the route changes: give it that moment before counting.
+        return layla
+          .locator('main')
+          .getByText('Closed')
+          .first()
+          .waitFor({ timeout: 3000 })
+          .then(() => 1)
+          .catch(() => 0);
       },
       { timeout: 30_000 },
     )

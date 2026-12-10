@@ -88,3 +88,167 @@
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
   border-radius: var(--mantine-radius-xs);
 }
+
+/* The full page: the request on the left, who asked and what happened on the right (below on narrow screens). */
+.layout {
+  display: grid;
+  gap: var(--mantine-spacing-lg);
+  align-items: start;
+
+  @media (min-width: $mantine-breakpoint-lg) {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+}
+
+.main,
+.aside {
+  min-width: 0;
+}
+
+.aside {
+  @media (min-width: $mantine-breakpoint-lg) {
+    position: sticky;
+    top: calc(var(--app-header-height, 64px) + var(--mantine-spacing-md));
+  }
+}
+
+/* One card, banded: details, files, decision, path. */
+.sheet {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  box-shadow: var(--mantine-shadow-sm);
+  overflow: hidden;
+}
+
+.section {
+  padding: var(--mantine-spacing-lg);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    padding: var(--mantine-spacing-xl);
+  }
+
+  & + & {
+    border-top: 1px solid var(--app-border);
+  }
+
+  & > h2:first-child {
+    margin-bottom: var(--mantine-spacing-md);
+  }
+}
+
+.sectionHead {
+  margin-bottom: var(--mantine-spacing-lg);
+}
+
+/* Short answers three to a row, long text across the whole row. */
+.answerGrid {
+  margin: 0;
+  display: grid;
+  gap: var(--mantine-spacing-lg) var(--mantine-spacing-xl);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+
+  & .answer {
+    gap: 4px;
+    grid-template-columns: none;
+  }
+
+  & dd {
+    font-weight: 600;
+  }
+
+  & [data-wide] {
+    grid-column: 1 / -1;
+
+    & dd {
+      font-weight: 400;
+    }
+  }
+}
+
+/* Files: tiles beside the open file; on a phone the tiles scroll sideways above it. */
+.files {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    grid-template-columns: 10rem minmax(0, 1fr);
+  }
+}
+
+.tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: var(--mantine-spacing-sm);
+  overflow-x: auto;
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  & > li {
+    flex: 0 0 9rem;
+  }
+}
+
+.tile {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: var(--mantine-spacing-xs);
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-surface);
+  transition: border-color var(--app-dur-1, 120ms) ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--mantine-color-brand-3);
+  }
+
+  &[data-active] {
+    border: 2px solid var(--mantine-color-brand-6);
+    padding: calc(var(--mantine-spacing-xs) - 1px);
+  }
+
+  &:disabled {
+    opacity: 0.7;
+    cursor: default;
+  }
+}
+
+.thumb {
+  display: grid;
+  place-items: center;
+  height: 4.5rem;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--app-canvas);
+  color: var(--mantine-color-brand-6);
+}
+
+.tileName {
+  text-align: start;
+}
+
+.stage {
+  min-width: 0;
+}
+
+.pick {
+  display: grid;
+  place-items: center;
+  min-height: 10rem;
+  border: 1px dashed var(--app-border);
+  border-radius: var(--mantine-radius-md);
+}
+
+@media print {
+  .noPrint {
+    display: none;
+  }
+
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}

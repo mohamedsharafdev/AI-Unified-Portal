@@ -1,6 +1,5 @@
-import { useMediaQuery } from '@mantine/hooks';
-import { Alert, Button, Card, Divider, Group, SegmentedControl, Stack, Text, Textarea, Title } from '@mantine/core';
-import { IconInfoCircle } from '@tabler/icons-react';
+import { Alert, Button, Card, Divider, Group, Stack, Text, Textarea, Title } from '@mantine/core';
+import { IconCheck, IconCornerUpLeft, IconInfoCircle, IconUserShare, IconX } from '@tabler/icons-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
@@ -34,6 +33,7 @@ export function DecisionPanel({
   onDone,
   stageFields = [],
   endpoint,
+  bare = false,
 }: {
   taskId: string;
   step: { stepId: string };
@@ -44,24 +44,30 @@ export function DecisionPanel({
   stageFields?: StageField[];
   /** Where decisions go (a module's own endpoint when it adds stage fields). */
   endpoint?: string;
+  /** Inside the request's own card (the full page): a section, not a card of its own. */
+  bare?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const [edits, setEdits] = useState<Record<string, unknown>>(() => Object.fromEntries(stageFields.map((f) => [f.spec.key, f.access.value])));
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const { api, me } = useSession();
-  const [decision, setDecision] = useState<Decision>('approve');
   const [comment, setComment] = useState('');
   const [reassignTo, setReassignTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<Decision | null>(null);
+  const [reassigning, setReassigning] = useState(false);
   const key = useRef(crypto.randomUUID());
 
-  const needsComment = decision !== 'reassign' && !!stage?.commentRequired?.[decision];
+  const commentRef = useRef<HTMLTextAreaElement>(null);
+  const needsComment = (d: Decision) => d !== 'reassign' && !!stage?.commentRequired?.[d];
 
-  const submit = async () => {
+  const submit = async (decision: Decision) => {
     setError(null);
     setFieldErrors({});
-    if (needsComment && !comment.trim()) return setError(t('approval.commentRequired'));
+    if (needsComment(decision) && !comment.trim()) {
+      commentRef.current?.focus();
+      return setError(t('approval.commentRequired'));
+    }
     if (decision === 'approve') {
       const missing = stageFields.filter((f) => f.access.required && (edits[f.spec.key] === undefined || edits[f.spec.key] === ''));
       if (missing.length) {
@@ -71,7 +77,7 @@ export function DecisionPanel({
     }
     const changed = Object.fromEntries(stageFields.filter((f) => edits[f.spec.key] !== f.access.value).map((f) => [f.spec.key, edits[f.spec.key] ?? null]));
     if (decision === 'reassign' && !reassignTo) return setError(t('form.required', { label: t('approval.reassignTo') }));
-    setBusy(true);
+    setBusy(decision);
     try {
       await api.post(
         endpoint ?? `/workflows/${taskId}/decisions`,
@@ -91,23 +97,28 @@ export function DecisionPanel({
       if (e instanceof ApiError && e.fieldErrors.length) setFieldErrors(Object.fromEntries(e.fieldErrors.map((f) => [f.field, f.message])));
       setError(errorMessage(e, t));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
-  const options: { value: Decision; label: string }[] = [
-    { value: 'approve', label: t('approval.approve') },
-    { value: 'reject', label: t('approval.reject') },
-    { value: 'return', label: t('approval.return') },
-    { value: 'reassign', label: t('approval.reassign') },
-  ];
-  const narrow = useMediaQuery('(max-width: 30em)');
-  const color = decision === 'reject' ? 'red' : decision === 'return' ? 'yellow' : 'brand';
+  // What the comment box says it is for, from this stage's own rules.
+  const hint = needsComment('approve')
+    ? t('approval.commentHint.always')
+    : needsComment('reject') || needsComment('return')
+      ? t(
+          needsComment('reject') && needsComment('return')
+            ? 'approval.commentHint.rejectReturn'
+            : needsComment('reject')
+              ? 'approval.commentHint.reject'
+              : 'approval.commentHint.return',
+        )
+      : t('approval.commentHint.optional');
+  const Tag = bare ? 'section' : Card;
 
   return (
-    <Card className={classes.panel} component="section" aria-labelledby="decision-title">
+    <Tag className={bare ? classes.section : classes.panel} aria-labelledby="decision-title">
       <Stack gap="md">
-        <Title order={2} size="h3" id="decision-title">
+        <Title order={2} size="h4" id="decision-title">
           {t('approval.yourDecision')}
         </Title>
         {onBehalfOfName && (
@@ -129,7 +140,7 @@ export function DecisionPanel({
                 required={f.access.required}
                 value={edits[f.spec.key]}
                 error={fieldErrors[f.spec.key]}
-                disabled={busy}
+                disabled={!!busy}
                 files={{ taskId }}
                 onChange={(v) => {
                   key.current = crypto.randomUUID();
@@ -141,43 +152,93 @@ export function DecisionPanel({
             <Divider color="var(--app-border)" />
           </Stack>
         )}
-        <SegmentedControl
-          fullWidth
-          orientation={narrow ? 'vertical' : 'horizontal'}
-          size="md"
-          radius="md"
-          className={classes.choice}
-          value={decision}
-          onChange={(v) => {
-            setDecision(v as Decision);
-            setError(null);
-          }}
-          data={options}
-          color={color}
-          aria-label={t('approval.yourDecision')}
-        />
-        {decision === 'reassign' && (
-          <UserPicker label={t('approval.reassignTo')} value={reassignTo} onChange={setReassignTo} required exclude={[me.id, requesterId]} />
-        )}
         <Textarea
+          ref={commentRef}
           label={t('approval.comment')}
-          required={needsComment}
+          placeholder={hint}
           value={comment}
-          onChange={(e) => setComment(e.currentTarget.value)}
+          onChange={(e) => {
+            setComment(e.currentTarget.value);
+            if (error) setError(null);
+          }}
+          // Ctrl+Enter (or Cmd+Enter) approves from the comment box.
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !busy && !reassigning) {
+              e.preventDefault();
+              void submit('approve');
+            }
+          }}
           maxLength={4000}
           minRows={3}
+          autosize
+          maxRows={8}
+          error={error ?? undefined}
+          errorProps={{ role: 'alert' }}
         />
-        {error && (
-          <Text c="red" size="sm" role="alert">
-            {error}
-          </Text>
+        {reassigning ? (
+          <Stack gap="sm" className={classes.reassign}>
+            <UserPicker label={t('approval.reassignTo')} value={reassignTo} onChange={setReassignTo} required exclude={[me.id, requesterId]} />
+            <Group gap="sm">
+              <Button onClick={() => void submit('reassign')} loading={busy === 'reassign'} disabled={!!busy && busy !== 'reassign'}>
+                {t('approval.reassign')}
+              </Button>
+              <Button
+                variant="default"
+                onClick={() => {
+                  setReassigning(false);
+                  setReassignTo(null);
+                  setError(null);
+                }}
+              >
+                {t('common.cancel')}
+              </Button>
+            </Group>
+          </Stack>
+        ) : (
+          <div className={classes.actions}>
+            <Button
+              leftSection={<IconCheck size={18} />}
+              onClick={() => void submit('approve')}
+              loading={busy === 'approve'}
+              disabled={!!busy && busy !== 'approve'}
+              data-enter="skip"
+            >
+              {t('approval.approve')}
+            </Button>
+            <Button
+              variant="outline"
+              color="red"
+              leftSection={<IconX size={18} />}
+              onClick={() => void submit('reject')}
+              loading={busy === 'reject'}
+              disabled={!!busy && busy !== 'reject'}
+            >
+              {t('approval.reject')}
+            </Button>
+            <Button
+              variant="default"
+              leftSection={<IconCornerUpLeft size={18} />}
+              onClick={() => void submit('return')}
+              loading={busy === 'return'}
+              disabled={!!busy && busy !== 'return'}
+            >
+              {t('approval.return')}
+            </Button>
+            <Button
+              variant="subtle"
+              className={classes.reassignToggle}
+              leftSection={<IconUserShare size={18} />}
+              onClick={() => setReassigning(true)}
+              disabled={!!busy}
+            >
+              {t('approval.reassign')}
+            </Button>
+          </div>
         )}
-        <Group justify="flex-end">
-          <Button color={color} onClick={() => void submit()} loading={busy} fullWidth className={classes.confirm}>
-            {options.find((o) => o.value === decision)!.label}
-          </Button>
-        </Group>
+        <Text size="xs" c="var(--app-text-muted)" className={classes.shortcut}>
+          {t('approval.shortcut')}
+        </Text>
       </Stack>
-    </Card>
+    </Tag>
   );
 }

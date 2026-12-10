@@ -149,10 +149,6 @@ test('A rejected request closes with the outcome shown to the requester', async 
   const omar = await signIn(browser, 'omar', 'en');
   await openMenuItem(omar, /Inbox/);
   await omar.getByRole('link', { name: number }).click();
-  await omar
-    .locator('label')
-    .filter({ hasText: /^Reject$/ })
-    .click();
   await omar.getByRole('button', { name: /^Reject$/ }).click();
   await expect(omar.getByText('A comment is required for this decision.')).toBeVisible();
   await omar.getByLabel(/Comment/).fill('Please ask your team lead to request shared access instead.');

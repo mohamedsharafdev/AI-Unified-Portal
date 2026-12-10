@@ -61,7 +61,6 @@ test('Approved leave hands the requester approvals to the stand-in for those day
   const omar = await signIn(browser, 'omar', 'en');
   await openMenuItem(omar, /Inbox/);
   await omar.getByRole('link', { name: number }).click();
-  await omar.locator('.mantine-SegmentedControl-label', { hasText: /^Approve$/ }).click();
   await omar
     .getByRole('button', { name: /^Approve$/ })
     .last()

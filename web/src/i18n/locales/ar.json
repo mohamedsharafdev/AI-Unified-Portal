@@ -241,7 +241,54 @@
     "cancelled": "تم إلغاء الطلب",
     "noApproval": "لا تتضمن هذه الخدمة خطوة موافقة.",
     "children": "طلبات مرتبطة",
-    "empty": "لم تتم الإجابة"
+    "empty": "لم تتم الإجابة",
+    "approvalPath": "مسار الموافقة",
+    "attachments": "المرفقات",
+    "filesHint": "{{count}} ملفات · استخدم ← → للتنقل",
+    "filesHint_one": "ملف واحد",
+    "requester": "مقدم الطلب",
+    "submittedOn": "تاريخ التقديم",
+    "print": "طباعة",
+    "previous": "السابق",
+    "next": "الطلب التالي",
+    "subtitle": "قدّمه {{name}} · {{ago}}",
+    "leftForYou": "باقٍ {{time}} على قرارك",
+    "lateForYou": "قرارك متأخر {{time}}",
+    "inbox": "الوارد",
+    "pickFile": "اختر ملفاً لعرضه هنا.",
+    "path": {
+      "submitted": "تم التقديم",
+      "you": "أنت",
+      "next": "التالي",
+      "due": "الموعد {{date}}",
+      "state": {
+        "done": "تم",
+        "bad": "مرفوض",
+        "back": "مُعاد",
+        "now": "بانتظار القرار الآن",
+        "next": "لاحقاً",
+        "off": "تم تخطيه"
+      }
+    },
+    "activity": {
+      "title": "النشاط",
+      "count_zero": "لا أحداث",
+      "count_one": "حدث واحد",
+      "count_two": "حدثان",
+      "count_few": "{{count}} أحداث",
+      "count_many": "{{count}} حدثاً",
+      "count_other": "{{count}} حدث",
+      "approve": "وافق {{name}}",
+      "reject": "رفض {{name}}",
+      "return": "أعاده {{name}}",
+      "reassign": "أعاد {{name}} إسناده",
+      "for": "نيابة عن {{name}}",
+      "file": "أُضيف {{name}}",
+      "submitted": "تم تقديم الطلب",
+      "waitingForYou": "بانتظارك",
+      "since": "{{time}}"
+    },
+    "closedOn": "أُغلق {{date}}"
   },
   "approval": {
     "yourDecision": "قرارك",
@@ -250,7 +297,7 @@
     "commentRequired": "هذا القرار يتطلب ملاحظة.",
     "approve": "موافقة",
     "reject": "رفض",
-    "return": "إعادة إلى مقدم الطلب",
+    "return": "إعادة للتعديل",
     "reassign": "إعادة إسناد",
     "reassignTo": "إعادة الإسناد إلى",
     "confirm": "تأكيد",
@@ -281,7 +328,15 @@
     "notYourTurn": "لا يوجد قرار مطلوب منك على هذا الطلب حاليًا.",
     "stageFields": "مدخلاتك في هذه المرحلة",
     "dueBy": "مستحق في {{date}}",
-    "overdueSince": "متأخر منذ {{date}}"
+    "overdueSince": "متأخر منذ {{date}}",
+    "shortcut": "Ctrl + Enter في التعليق يوافق على الطلب.",
+    "commentHint": {
+      "optional": "أضف تعليقاً (اختياري)",
+      "reject": "أضف تعليقاً (اختياري للموافقة، مطلوب للرفض)",
+      "return": "أضف تعليقاً (اختياري للموافقة، مطلوب للإعادة)",
+      "rejectReturn": "أضف تعليقاً (اختياري للموافقة، مطلوب للرفض أو الإعادة)",
+      "always": "أضف تعليقاً (مطلوب)"
+    }
   },
   "delegation": {
     "title": "التفويض",

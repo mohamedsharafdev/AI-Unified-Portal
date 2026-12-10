@@ -1,12 +1,18 @@
 .panel {
   background: var(--app-surface);
   border-color: var(--mantine-color-brand-3);
+  border-top: 3px solid var(--mantine-color-brand-6);
   box-shadow: var(--mantine-shadow-sm);
 }
 
-.confirm {
-  @media (min-width: $mantine-breakpoint-xs) {
-    width: auto;
+/* Inside the request's card: a band of its own, a shade off the details above it. */
+.section {
+  padding: var(--mantine-spacing-lg);
+  border-top: 1px solid var(--app-border);
+  background: color-mix(in srgb, var(--app-canvas) 45%, var(--app-surface));
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    padding: var(--mantine-spacing-xl);
   }
 }
 
@@ -17,16 +23,38 @@
   min-width: 0;
 }
 
-/* The four choices: a raised segmented bar; the chosen one takes its meaning's colour. */
-.choice {
-  background: var(--app-canvas);
-  padding: 4px;
+/* Approve, Reject, Return side by side; Reassign at the far end. On a phone they stack, Approve first. */
+.actions {
+  display: grid;
+  gap: var(--mantine-spacing-sm);
 
-  & label {
-    font-weight: 600;
+  @media (min-width: $mantine-breakpoint-xs) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  & :global(.mantine-Button-root) {
+    min-height: 44px;
   }
 }
 
-.panel {
-  border-top: 3px solid var(--mantine-color-brand-6);
+.reassignToggle {
+  @media (min-width: $mantine-breakpoint-xs) {
+    margin-inline-start: auto;
+  }
+}
+
+.reassign {
+  padding: var(--mantine-spacing-md);
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-surface);
+}
+
+/* The keyboard shortcut is for keyboards. */
+.shortcut {
+  @media (hover: none) {
+    display: none;
+  }
 }

@@ -231,7 +231,50 @@
     "cancelled": "Request cancelled",
     "noApproval": "This service has no approval step.",
     "children": "Linked requests",
-    "empty": "Not answered"
+    "empty": "Not answered",
+    "approvalPath": "Approval path",
+    "attachments": "Attachments",
+    "filesHint": "{{count}} files · use ← → to move",
+    "filesHint_one": "1 file",
+    "requester": "Requester",
+    "submittedOn": "Submitted",
+    "print": "Print",
+    "previous": "Previous",
+    "next": "Next request",
+    "subtitle": "Submitted by {{name}} · {{ago}}",
+    "leftForYou": "{{time}} left for your decision",
+    "lateForYou": "Your decision is {{time}} late",
+    "inbox": "Inbox",
+    "pickFile": "Pick a file to view it here.",
+    "path": {
+      "submitted": "Submitted",
+      "you": "You",
+      "next": "Next",
+      "due": "due {{date}}",
+      "state": {
+        "done": "done",
+        "bad": "rejected",
+        "back": "returned",
+        "now": "waiting now",
+        "next": "still to come",
+        "off": "skipped"
+      }
+    },
+    "activity": {
+      "title": "Activity",
+      "count_one": "1 event",
+      "count_other": "{{count}} events",
+      "approve": "{{name}} approved",
+      "reject": "{{name}} rejected",
+      "return": "{{name}} returned it",
+      "reassign": "{{name}} reassigned it",
+      "for": "for {{name}}",
+      "file": "Added {{name}}",
+      "submitted": "Request submitted",
+      "waitingForYou": "Waiting for you",
+      "since": "Since {{time}}"
+    },
+    "closedOn": "Closed {{date}}"
   },
   "approval": {
     "yourDecision": "Your decision",
@@ -240,7 +283,7 @@
     "commentRequired": "A comment is required for this decision.",
     "approve": "Approve",
     "reject": "Reject",
-    "return": "Return to requester",
+    "return": "Return for changes",
     "reassign": "Reassign",
     "reassignTo": "Reassign to",
     "confirm": "Confirm",
@@ -271,7 +314,15 @@
     "notYourTurn": "You have no decision to make on this request right now.",
     "stageFields": "Your input at this stage",
     "dueBy": "Due {{date}}",
-    "overdueSince": "Overdue since {{date}}"
+    "overdueSince": "Overdue since {{date}}",
+    "shortcut": "Ctrl + Enter in the comment approves.",
+    "commentHint": {
+      "optional": "Add a comment (optional)",
+      "reject": "Add a comment (optional to approve, required to reject)",
+      "return": "Add a comment (optional to approve, required to return)",
+      "rejectReturn": "Add a comment (optional to approve, required to reject or return)",
+      "always": "Add a comment (required)"
+    }
   },
   "delegation": {
     "title": "Delegation",

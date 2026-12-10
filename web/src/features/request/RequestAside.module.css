@@ -1,0 +1,122 @@
+.card {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  box-shadow: var(--mantine-shadow-sm);
+}
+
+.who {
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
+}
+
+.whoText {
+  min-width: 0;
+}
+
+.email {
+  text-align: start;
+
+  [dir='rtl'] & {
+    text-align: end;
+  }
+}
+
+.facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-top: 1px solid var(--app-border);
+
+  & > div {
+    padding: var(--mantine-spacing-sm) var(--mantine-spacing-lg);
+    min-width: 0;
+  }
+
+  & > div + div {
+    border-inline-start: 1px solid var(--app-border);
+  }
+
+  & dt {
+    font-size: var(--mantine-font-size-xs);
+    color: var(--app-text-muted);
+  }
+
+  & dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+.head {
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.events {
+  list-style: none;
+  margin: 0;
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
+  display: grid;
+}
+
+.event {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px 1fr;
+  gap: var(--mantine-spacing-sm);
+  padding-bottom: var(--mantine-spacing-md);
+
+  &:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    inset-inline-start: 13px;
+    top: 30px;
+    bottom: 2px;
+    width: 2px;
+    background: var(--app-border);
+  }
+
+  &:last-child {
+    padding-bottom: 0;
+  }
+}
+
+.icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--app-canvas);
+  color: var(--app-text-muted);
+
+  [data-tone='done'] & {
+    background: var(--mantine-color-brand-6);
+    color: var(--mantine-color-white);
+  }
+
+  [data-tone='bad'] & {
+    background: var(--app-danger);
+    color: var(--mantine-color-white);
+  }
+
+  [data-tone='back'] &,
+  [data-tone='wait'] & {
+    background: color-mix(in srgb, var(--app-gold) 22%, var(--app-surface));
+    color: var(--mantine-color-yellow-9);
+  }
+}
+
+.eventText {
+  min-width: 0;
+  padding-top: 3px;
+}
+
+.comment {
+  margin-top: var(--mantine-spacing-xs);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  background: var(--app-canvas);
+  border-radius: var(--mantine-radius-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

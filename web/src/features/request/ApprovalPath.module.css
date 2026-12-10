@@ -1,0 +1,132 @@
+/* Down the card on a phone: dot, line, label. */
+.path {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: var(--mantine-spacing-sm);
+  padding-bottom: var(--mantine-spacing-md);
+
+  /* The line to the next step. */
+  &:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    inset-inline-start: 15px;
+    top: 34px;
+    bottom: 2px;
+    width: 2px;
+    background: var(--app-border);
+  }
+
+  &[data-tone='done']:not(:last-child)::after,
+  &[data-tone='back']:not(:last-child)::after {
+    background: var(--mantine-color-brand-6);
+  }
+
+  &:last-child {
+    padding-bottom: 0;
+  }
+}
+
+.dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border: 2px solid var(--app-border);
+  background: var(--app-surface);
+  color: var(--app-text-muted);
+
+  [data-tone='done'] & {
+    background: var(--mantine-color-brand-6);
+    border-color: var(--mantine-color-brand-6);
+    color: var(--mantine-color-white);
+  }
+
+  [data-tone='bad'] & {
+    background: var(--app-danger);
+    border-color: var(--app-danger);
+    color: var(--mantine-color-white);
+  }
+
+  [data-tone='back'] & {
+    border-color: var(--app-gold);
+    color: var(--mantine-color-yellow-9);
+  }
+
+  [data-tone='now'] & {
+    border-color: var(--app-gold);
+    color: var(--mantine-color-text);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--app-gold) 22%, transparent);
+  }
+}
+
+.label {
+  display: grid;
+  gap: 2px;
+  padding-top: 4px;
+  min-width: 0;
+}
+
+.title {
+  font-weight: 600;
+
+  [data-tone='next'] &,
+  [data-tone='off'] & {
+    font-weight: 500;
+    color: var(--app-text-muted);
+  }
+}
+
+.sub {
+  font-size: var(--mantine-font-size-sm);
+  color: var(--app-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Across the card from the small tablet up: dots on one line, labels centred under them. */
+@media (min-width: $mantine-breakpoint-sm) {
+  .path {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+
+  .step {
+    grid-template-columns: none;
+    justify-items: center;
+    text-align: center;
+    padding-bottom: 0;
+
+    &:not(:last-child)::after {
+      top: 15px;
+      bottom: auto;
+      inset-inline-start: calc(50% + 20px);
+      width: calc(100% - 40px);
+      height: 2px;
+    }
+  }
+
+  .label {
+    padding-top: 0;
+  }
+}
