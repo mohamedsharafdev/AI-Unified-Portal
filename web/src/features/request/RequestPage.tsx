@@ -437,7 +437,7 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
           </QuickPanel>
         ) : (
           <Stack gap="lg" className={classes.aside}>
-            <RequesterCard user={requester.data?.[0]} name={nameOf(d.openedBy)} service={d.service?.name} submittedAt={d.createdAt} />
+            <RequesterCard userId={d.openedBy} user={requester.data?.[0]} name={nameOf(d.openedBy)} service={d.service?.name} submittedAt={d.createdAt} />
             {d.sysClassName !== 'case_fulfilment' && (
               <ApprovalCard approval={a}>
                 <QueryState isLoading={approval.isLoading} error={approval.error} retry={() => void approval.refetch()}>

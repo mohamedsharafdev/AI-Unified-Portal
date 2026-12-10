@@ -77,7 +77,8 @@
     ],
     "platform/people": [
       "directory_sync_run",
-      "access_review"
+      "access_review",
+      "user_photo"
     ],
     "platform/tenant-settings": [
       "tenant_settings",

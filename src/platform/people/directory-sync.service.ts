@@ -3,7 +3,7 @@ import type { PoolClient } from 'pg';
 import { APP_CONFIG, type AppConfig } from '../shared/config/config';
 import { DatabaseService } from '../shared/database/database.service';
 import { invalid, notFound } from '../shared/errors/domain-error';
-import { type DirectoryPerson, type DirectorySnapshot, GraphDirectoryClient } from './directory-client';
+import { type DirectoryPerson, type DirectoryPhoto, type DirectorySnapshot, GraphDirectoryClient } from './directory-client';
 
 export type SyncTrigger = 'schedule' | 'manual' | 'person_added';
 
@@ -26,6 +26,12 @@ interface Source {
 
 /** Stands in for Graph in tests: returns the snapshot for a tenant. */
 export type DirectoryReader = (source: { issuer: string; directoryUrl: string }) => Promise<DirectorySnapshot>;
+/** Stands in for Graph photos in tests. */
+export type PhotoReader = (source: { issuer: string; directoryUrl: string }, externalIds: string[]) => Promise<Map<string, DirectoryPhoto>>;
+
+/** Photos are asked for again after a week; at most this many per sync run. */
+const PHOTO_REFRESH = '7 days';
+const PHOTO_BATCH = 300;
 
 const DISABLED_IN_DIRECTORY = 'Disabled in the directory';
 const REMOVED_FROM_DIRECTORY = 'Removed from the directory';
@@ -41,6 +47,7 @@ const SNAPSHOT_TTL_MS = 60_000;
 export class DirectorySyncService implements OnApplicationShutdown {
   private readonly logger = new Logger(DirectorySyncService.name);
   private reader?: DirectoryReader;
+  private photoReader?: PhotoReader;
   private readonly cache = new Map<string, { at: number; snapshot: DirectorySnapshot }>();
   private timer?: NodeJS.Timeout;
   private running?: Promise<void>;
@@ -52,12 +59,14 @@ export class DirectorySyncService implements OnApplicationShutdown {
     if (config.DIRECTORY_CLIENT_ID && config.DIRECTORY_CLIENT_SECRET) {
       const client = new GraphDirectoryClient(config.DIRECTORY_CLIENT_ID, config.DIRECTORY_CLIENT_SECRET);
       this.reader = (s) => client.snapshot(s);
+      this.photoReader = (s, ids) => client.photos(s, ids);
     }
   }
 
-  /** Tests replace Graph with a fixed snapshot. */
-  useReader(reader: DirectoryReader): void {
+  /** Tests replace Graph with a fixed snapshot (and, optionally, fixed photos). */
+  useReader(reader: DirectoryReader, photos?: PhotoReader): void {
     this.reader = reader;
+    this.photoReader = photos;
     this.cache.clear();
   }
 
@@ -134,11 +143,44 @@ export class DirectorySyncService implements OnApplicationShutdown {
         this.apply(tx, tenantId, source.company_id, snapshot, addExternalId),
       );
       await this.finish(tenantId, runId, 'succeeded', result.counts, null);
+      // Photos are a nicety: a failure there never fails the sync.
+      await this.syncPhotos(tenantId, source).catch((e: Error) => this.logger.warn(`directory photos failed: ${e.message}`));
       return { runId, ...result };
     } catch (e) {
       await this.finish(tenantId, runId, 'failed', null, (e as Error).message.slice(0, 2000)).catch(() => undefined);
       throw e;
     }
+  }
+
+  /** Fetches photos for active people who have none yet, or whose photo is a week old. */
+  async syncPhotos(tenantId: string, s: { issuer: string; directory_url: string }): Promise<number> {
+    if (!this.photoReader) return 0;
+    const due = await this.db.transaction('worker', { tenantId }, (tx) =>
+      tx.query<{ id: string; external_id: string }>(
+        `SELECT u.id, u.external_id FROM app.app_user u
+           LEFT JOIN app.user_photo p ON p.tenant_id = u.tenant_id AND p.user_id = u.id
+          WHERE u.tenant_id = $1 AND u.active AND NOT u.is_system
+            AND (p.user_id IS NULL OR p.fetched_at < now() - $2::interval)
+          ORDER BY p.fetched_at NULLS FIRST
+          LIMIT $3`,
+        [tenantId, PHOTO_REFRESH, PHOTO_BATCH],
+      ),
+    );
+    if (!due.rows.length) return 0;
+    const photos = await this.photoReader({ issuer: s.issuer, directoryUrl: s.directory_url }, due.rows.map((r) => r.external_id));
+    const rows = due.rows.filter((r) => photos.has(r.external_id));
+    if (!rows.length) return 0;
+    await this.db.transaction('worker', { tenantId }, async (tx) => {
+      for (const r of rows) {
+        const p = photos.get(r.external_id) ?? null;
+        await tx.query(
+          `INSERT INTO app.user_photo (tenant_id, user_id, content_type, bytes, fetched_at) VALUES ($1, $2, $3, $4, now())
+           ON CONFLICT (tenant_id, user_id) DO UPDATE SET content_type = EXCLUDED.content_type, bytes = EXCLUDED.bytes, fetched_at = now()`,
+          [tenantId, r.id, p?.contentType ?? null, p?.bytes ?? null],
+        );
+      }
+    });
+    return rows.length;
   }
 
   private async finish(tenantId: string, runId: string, status: 'succeeded' | 'failed', counts: SyncCounts | null, error: string | null) {

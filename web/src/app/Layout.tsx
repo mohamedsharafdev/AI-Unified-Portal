@@ -1,6 +1,5 @@
 import {
   ActionIcon,
-  Avatar,
   Box,
   Button,
   Divider,
@@ -36,6 +35,7 @@ import { NotificationsMenu } from '../components/NotificationsMenu';
 import { QuickSearch } from '../features/search/QuickSearch';
 import { logoUrl, useBranding, usePortalName } from './branding';
 import { formatNumber } from './format';
+import { PersonAvatar } from '../components/PersonAvatar';
 import classes from './Layout.module.css';
 import { useSession } from './session';
 
@@ -175,7 +175,7 @@ export function Layout() {
   const profilePanel = (
     <Popover.Dropdown p={6} role="dialog" aria-label={t('header.account')}>
       <Group gap="sm" px="sm" py="xs" wrap="nowrap">
-        <Avatar size={38} radius="xl" color="brand" variant="filled" name={me.displayName} aria-hidden />
+        <PersonAvatar userId={me.id} size={38} radius="xl" color="brand" variant="filled" name={me.displayName} aria-hidden />
         <Box miw={0}>
           <Text fw={600} size="sm" truncate>
             {me.displayName}
@@ -244,7 +244,16 @@ export function Layout() {
               aria-haspopup="dialog"
             >
               <span className={classes.railIcon}>
-                <Avatar size={phone ? 30 : 44} radius="xl" color="brand" variant="filled" name={me.displayName} className={classes.railAvatar} aria-hidden />
+                <PersonAvatar
+                  userId={me.id}
+                  size={phone ? 30 : 44}
+                  radius="xl"
+                  color="brand"
+                  variant="filled"
+                  name={me.displayName}
+                  className={classes.railAvatar}
+                  aria-hidden
+                />
               </span>
               <span className={classes.railLabel}>{t('nav.profile')}</span>
             </UnstyledButton>

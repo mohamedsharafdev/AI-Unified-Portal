@@ -22,9 +22,10 @@
  *     --cert .tmp/idp-cert.pem --key .tmp/idp-key.pem --audience api://unified-portal
  */
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:https';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 
@@ -186,6 +187,16 @@ const server = createServer({ cert: readFileSync(args.cert), key: readFileSync(a
         return json(res, 200, { token_type: 'Bearer', access_token: token, expires_in: 3600 });
       }
       return json(res, 400, { error: 'unsupported_grant_type' });
+    }
+    // Graph photos: /users/{id}/photos/96x96/$value, from the photos folder next to this file.
+    const photo = url.pathname.match(/^\/v1\.0\/users\/([^/]+)\/photos\/96x96\/\$value$/);
+    if (photo) {
+      const auth = req.headers.authorization ?? '';
+      if (!directoryTokens.has(auth.replace(/^Bearer /, ''))) return json(res, 401, { error: { code: 'InvalidAuthenticationToken' } });
+      const file = path.join(path.dirname(fileURLToPath(import.meta.url)), 'photos', `${path.basename(decodeURIComponent(photo[1]))}.jpg`);
+      if (!existsSync(file)) return json(res, 404, { error: { code: 'ImageNotFound' } });
+      res.writeHead(200, { 'Content-Type': 'image/jpeg' });
+      return res.end(readFileSync(file));
     }
     if (url.pathname === '/v1.0/users' || url.pathname === '/v1.0/groups') {
       const auth = req.headers.authorization ?? '';

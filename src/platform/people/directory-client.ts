@@ -24,6 +24,11 @@ export interface DirectorySnapshot {
   groups: DirectoryGroup[];
 }
 
+/** A directory photo, or null when the person has none. */
+export type DirectoryPhoto = { contentType: 'image/jpeg' | 'image/png'; bytes: Buffer } | null;
+
+export const PHOTO_MAX_BYTES = 102_400;
+
 export interface DirectorySource {
   issuer: string;
   directoryUrl: string;
@@ -96,6 +101,38 @@ export class GraphDirectoryClient {
         memberExternalIds: (g.members ?? []).filter((m) => !m['@odata.type'] || m['@odata.type'] === '#microsoft.graph.user').map((m) => m.id),
       })),
     };
+  }
+
+  /**
+   * The 96x96 photos of the given people (Graph: /users/{id}/photos/96x96/$value). Needs
+   * ProfilePhoto.Read.All or User.Read.All on the app registration. A person with no photo
+   * (404) maps to null; any other failure leaves the person out, to be tried next time.
+   */
+  async photos(source: DirectorySource, externalIds: string[]): Promise<Map<string, DirectoryPhoto>> {
+    const out = new Map<string, DirectoryPhoto>();
+    if (!externalIds.length) return out;
+    const token = await this.token(source);
+    const base = source.directoryUrl.replace(/\/+$/, '');
+    const queue = [...externalIds];
+    const one = async (id: string) => {
+      const res = await this.fetchFn(`${base}/users/${encodeURIComponent(id)}/photos/96x96/$value`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (res.status === 404) return out.set(id, null);
+      if (!res.ok) return;
+      const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
+      const bytes = Buffer.from(await res.arrayBuffer());
+      if ((type !== 'image/jpeg' && type !== 'image/png') || bytes.length === 0 || bytes.length > PHOTO_MAX_BYTES) return out.set(id, null);
+      out.set(id, { contentType: type, bytes });
+    };
+    // A few at a time: Graph throttles bursts.
+    await Promise.all(
+      Array.from({ length: Math.min(4, queue.length) }, async () => {
+        for (let id = queue.shift(); id; id = queue.shift()) await one(id).catch(() => undefined);
+      }),
+    );
+    return out;
   }
 
   private async token(source: DirectorySource): Promise<string> {

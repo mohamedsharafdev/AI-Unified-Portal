@@ -1,10 +1,11 @@
-import { Avatar, Card, Group, Text, Title } from '@mantine/core';
+import { Card, Group, Text, Title } from '@mantine/core';
 import { IconCheck, IconClock, IconCornerUpLeft, IconFileText, IconPaperclip, IconUserShare, IconX } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ApprovalView, AttachmentView, DirectoryUser } from '../../api/types';
 import { formatDate, formatDateTime } from '../../app/format';
 import { waited } from '../inbox/quick';
+import { PersonAvatar } from '../../components/PersonAvatar';
 import classes from './RequestAside.module.css';
 
 const initials = (name: string) =>
@@ -17,14 +18,26 @@ const initials = (name: string) =>
     .toUpperCase();
 
 /** Who asked, and the two facts an approver looks for first. */
-export function RequesterCard({ user, name, service, submittedAt }: { user?: DirectoryUser; name: string; service?: string; submittedAt: string }) {
+export function RequesterCard({
+  userId,
+  user,
+  name,
+  service,
+  submittedAt,
+}: {
+  userId: string;
+  user?: DirectoryUser;
+  name: string;
+  service?: string;
+  submittedAt: string;
+}) {
   const { t, i18n } = useTranslation();
   return (
     <Card className={classes.card} padding={0} component="section" aria-label={t('request.requester')}>
       <Group gap="md" wrap="nowrap" className={classes.who}>
-        <Avatar radius="md" size={48} color="brand" variant="light" aria-hidden>
+        <PersonAvatar userId={userId} radius="md" size={48} color="brand" variant="light" name={name} aria-hidden>
           {initials(name)}
-        </Avatar>
+        </PersonAvatar>
         <div className={classes.whoText}>
           <Text fw={600} truncate>
             <bdi>{name}</bdi>
