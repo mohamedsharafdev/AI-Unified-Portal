@@ -30,6 +30,8 @@ describe('outbox relay and event consumers (BullMQ)', () => {
     await ctx.init();
     ctx.get(SubscriptionRegistry).register({
       consumer: 'test.recorder',
+      // One job at a time: the order test relies on it (the documented way to keep order).
+      concurrency: 1,
       eventTypes: ['task.created.v1', 'task.state_changed.v1'],
       handler: async (event, tx) => {
         if (failNext) {
