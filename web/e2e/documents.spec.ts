@@ -17,6 +17,8 @@ async function shot(page: Page, name: string, fullPage = true) {
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${shots}/${name}.png`, fullPage, animations: 'disabled' });
 }
+/** The local stack's worker has LibreOffice; CI's has not. */
+const pdfExpected = !process.env.CI;
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
 test.describe.configure({ mode: 'serial' });
@@ -57,7 +59,7 @@ test('While designing Leave request, Huda adds her own Arabic Word letter and ma
   // Back to the design step, where the template is listed; then leave the service as it was.
   await huda.getByRole('link', { name: 'Back to the service design' }).click();
   await huda.waitForURL((u) => u.pathname === designUrl.pathname && u.search.includes('step=documents'));
-  await expect(huda.getByRole('link', { name: /Leave approval letter/ })).toBeVisible();
+  await expect(huda.getByRole('link', { name: /Leave approval letter/ }).first()).toBeVisible();
   await shot(huda, 'd02-design-step-en');
   await huda.getByRole('button', { name: 'Discard draft' }).click();
   await huda.getByRole('dialog').getByRole('button', { name: 'Discard draft' }).click();
@@ -123,7 +125,9 @@ test('Once a leave request is approved and complete, its letter downloads as PDF
     return (await readFile(saved)).subarray(0, 5).toString('latin1');
   };
   // PDF to read and print (the worker makes it with LibreOffice), Word (a zip: PK) to edit.
-  expect(await fetchFile(/بصيغة PDF$/, 'letter.pdf')).toBe('%PDF-');
+  // CI machines have no LibreOffice: there the letter is offered as Word only.
+  if (pdfExpected) expect(await fetchFile(/بصيغة PDF$/, 'letter.pdf')).toBe('%PDF-');
+  else await expect(docs.getByRole('button', { name: /بصيغة PDF$/ })).toHaveCount(0);
   expect((await fetchFile(/بصيغة Word$/, 'letter.docx')).slice(0, 2)).toBe('PK');
 
   await go(layla, '/');
@@ -141,7 +145,7 @@ test('Once a leave request is approved and complete, its letter downloads as PDF
   const phone = await signIn(browser, 'layla', 'ar', { viewport: { width: 412, height: 915 }, isMobile: true });
   await go(phone, requestPath);
   const phoneDocs = phone.getByRole('region', { name: 'المستندات' });
-  await expect(phoneDocs.getByRole('button', { name: /بصيغة PDF$/ })).toBeVisible();
+  await expect(phoneDocs.getByRole('button', { name: /بصيغة Word$/ })).toBeVisible();
   await phoneDocs.scrollIntoViewIfNeeded();
   // The screen as seen (a full-page picture would repeat the sticky top bar mid-page).
   await shot(phone, 'd08-request-documents-phone-ar', false);
