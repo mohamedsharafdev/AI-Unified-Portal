@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -8,6 +9,22 @@ import { pathToFileURL } from 'node:url';
 export type PdfConverter = (docx: Uint8Array) => Promise<Buffer | null>;
 
 const TIMEOUT_MS = 90_000;
+
+/**
+ * LibreOffice's PDF export options: the PDF is locked against changes (no editing, no form filling,
+ * no comments, no copying; printing allowed) behind a random permissions password that is never
+ * kept, so nobody can lift the lock in a standard PDF reader.
+ */
+function lockedExport(): string {
+  const options = {
+    RestrictPermissions: { type: 'boolean', value: 'true' },
+    PermissionPassword: { type: 'string', value: randomBytes(24).toString('base64url') },
+    Changes: { type: 'long', value: '0' },
+    EnableCopyingOfContent: { type: 'boolean', value: 'false' },
+    Printing: { type: 'long', value: '2' },
+  };
+  return `pdf:writer_pdf_Export:${JSON.stringify(options)}`;
+}
 
 /**
  * PDF through LibreOffice in headless mode (`soffice`), run by the worker. Each conversion gets its
@@ -24,7 +41,7 @@ export function libreOfficePdf(binary: string, onError: (message: string) => voi
       await new Promise<void>((resolve, reject) => {
         execFile(
           binary,
-          [`-env:UserInstallation=${pathToFileURL(path.join(dir, 'profile')).href}`, '--headless', '--norestore', '--convert-to', 'pdf', '--outdir', dir, input],
+          [`-env:UserInstallation=${pathToFileURL(path.join(dir, 'profile')).href}`, '--headless', '--norestore', '--convert-to', lockedExport(), '--outdir', dir, input],
           { timeout: TIMEOUT_MS, windowsHide: true },
           (err) => (err ? reject(err) : resolve()),
         );

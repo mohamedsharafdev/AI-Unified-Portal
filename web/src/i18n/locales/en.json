@@ -1764,14 +1764,14 @@
   "documents": {
     "request": {
       "title": "Documents",
-      "hint": "Made when the request was approved, with who approved it at each stage.",
+      "hint": "Made when the request was approved, with who approved it at each stage. The PDF cannot be edited.",
       "failed": "Could not be made",
       "approvals_one": "Approved at {{n}} stage",
       "approvals_other": "Approved at {{n}} stages",
-      "downloadPdf": "PDF",
-      "downloadPdfNamed": "Download {{name}} as PDF",
-      "downloadWord": "Word",
-      "downloadWordNamed": "Download {{name}} as Word"
+      "downloadPdf": "Download PDF",
+      "downloadPdfNamed": "Download PDF: {{name}}",
+      "pdf": "PDF",
+      "noPdf": "PDF not ready"
     },
     "studio": {
       "title": "Word documents",

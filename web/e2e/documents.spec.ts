@@ -7,7 +7,7 @@ import { expectAccessible, go, signIn } from './support/portal';
 /**
  * Word documents: while designing the Leave request service, Huda adds her own Arabic Word letter
  *  and maps its tags; Sara publishes it; Layla asks for leave, Omar approves, and the completed
- *  request offers the letter, with the approvals table at the bottom, as PDF and Word.
+ *  request offers the letter, with the approvals table at the bottom, as a locked PDF.
  */
 const here = path.dirname(fileURLToPath(import.meta.url));
 const shots = process.env.SHOTS_DIR;
@@ -78,7 +78,7 @@ test('While designing Leave request, Huda adds her own Arabic Word letter and ma
   await sara.context().close();
 });
 
-test('Once a leave request is approved and complete, its letter downloads as PDF and Word', async ({ browser }, info) => {
+test('Once a leave request is approved and complete, its letter downloads as a PDF that cannot be edited', async ({ browser }, info) => {
   test.setTimeout(180_000);
   test.skip(info.project.name === 'phone', 'one run is enough for the flow');
   const layla = await signIn(browser, 'layla', 'en');
@@ -115,20 +115,25 @@ test('Once a leave request is approved and complete, its letter downloads as PDF
   const docs = omar.getByRole('region', { name: 'المستندات' });
   await expect(docs.getByText(/خطاب الموافقة على الإجازة REQ/)).toBeVisible();
   await shot(omar, 'd06-request-documents-ar');
-  const fetchFile = async (button: RegExp, name: string) => {
+  // Only a PDF, locked against changes, by the request's title (next to Print) and in the card.
+  // CI machines have no LibreOffice: there the card says the PDF is not ready and no button shows.
+  await expect(docs.getByRole('button', { name: /بصيغة Word/ })).toHaveCount(0);
+  if (pdfExpected) {
     const download = omar.waitForEvent('download');
-    await docs.getByRole('button', { name: button }).click();
-    const saved = test.info().outputPath(name);
+    await omar
+      .getByRole('button', { name: /^تحميل PDF: خطاب الموافقة على الإجازة/ })
+      .first()
+      .click();
     const file = await download;
+    const saved = test.info().outputPath('letter.pdf');
     await file.saveAs(saved);
-    if (shots) await file.saveAs(`${shots}/approved-${name}`);
-    return (await readFile(saved)).subarray(0, 5).toString('latin1');
-  };
-  // PDF to read and print (the worker makes it with LibreOffice), Word (a zip: PK) to edit.
-  // CI machines have no LibreOffice: there the letter is offered as Word only.
-  if (pdfExpected) expect(await fetchFile(/بصيغة PDF$/, 'letter.pdf')).toBe('%PDF-');
-  else await expect(docs.getByRole('button', { name: /بصيغة PDF$/ })).toHaveCount(0);
-  expect((await fetchFile(/بصيغة Word$/, 'letter.docx')).slice(0, 2)).toBe('PK');
+    if (shots) await file.saveAs(`${shots}/approved-letter.pdf`);
+    const pdf = (await readFile(saved)).toString('latin1');
+    expect(pdf.slice(0, 5)).toBe('%PDF-');
+    expect(pdf).toContain('/Encrypt');
+  } else {
+    await expect(docs.getByText('ملف PDF غير جاهز')).toBeVisible();
+  }
 
   await go(layla, '/');
   await go(layla, requestPath);
@@ -145,7 +150,7 @@ test('Once a leave request is approved and complete, its letter downloads as PDF
   const phone = await signIn(browser, 'layla', 'ar', { viewport: { width: 412, height: 915 }, isMobile: true });
   await go(phone, requestPath);
   const phoneDocs = phone.getByRole('region', { name: 'المستندات' });
-  await expect(phoneDocs.getByRole('button', { name: /بصيغة Word$/ })).toBeVisible();
+  await expect(phoneDocs.getByText(/خطاب الموافقة على الإجازة/)).toBeVisible();
   await phoneDocs.scrollIntoViewIfNeeded();
   // The screen as seen (a full-page picture would repeat the sticky top bar mid-page).
   await shot(phone, 'd08-request-documents-phone-ar', false);

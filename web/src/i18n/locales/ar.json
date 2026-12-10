@@ -1809,7 +1809,7 @@
   "documents": {
     "request": {
       "title": "المستندات",
-      "hint": "صدرت عند اعتماد الطلب، ومعها من اعتمده في كل مرحلة.",
+      "hint": "صدرت عند اعتماد الطلب، ومعها من اعتمده في كل مرحلة. ملف PDF لا يمكن تعديله.",
       "failed": "تعذّر إصداره",
       "approvals_zero": "بدون مراحل اعتماد",
       "approvals_one": "اعتُمد في مرحلة واحدة",
@@ -1817,10 +1817,10 @@
       "approvals_few": "اعتُمد في {{n}} مراحل",
       "approvals_many": "اعتُمد في {{n}} مرحلة",
       "approvals_other": "اعتُمد في {{n}} مرحلة",
-      "downloadPdf": "PDF",
-      "downloadPdfNamed": "تنزيل {{name}} بصيغة PDF",
-      "downloadWord": "Word",
-      "downloadWordNamed": "تنزيل {{name}} بصيغة Word"
+      "downloadPdf": "تحميل PDF",
+      "downloadPdfNamed": "تحميل PDF: {{name}}",
+      "pdf": "PDF",
+      "noPdf": "ملف PDF غير جاهز"
     },
     "studio": {
       "title": "مستندات Word",

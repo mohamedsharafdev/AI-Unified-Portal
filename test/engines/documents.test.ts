@@ -127,7 +127,15 @@ describe('Documents engine', () => {
       ['Omar Haddad', 'المبيعات', 'المدير'],
       ['director', '', 'المدير العام'],
     ]);
-    const file = await asUser(t, t.alice, () => docs.download(list[0]!.id));
+    // People get the PDF only; the Word file stays inside (checked here through the database).
+    const pdf = await asUser(t, t.alice, () => docs.download(list[0]!.id));
+    expect(pdf).toMatchObject({ fileName: `خطاب إجازة ${r.number}.pdf`, type: 'application/pdf' });
+    expect(pdf.data.subarray(0, 5).toString()).toBe('%PDF-');
+    const word = await m().query(
+      `SELECT b.data FROM app.generated_document g JOIN app.document_blob b ON b.tenant_id = g.tenant_id AND b.id = g.blob_id WHERE g.tenant_id = $1 AND g.id = $2`,
+      [t.tenantId, list[0]!.id],
+    );
+    const file = { data: word.rows[0].data as Buffer };
     const text = bodyText(file.data);
     expect(text).toContain('الموظف: Layla & Co');
     expect(text).toContain('(سنوية)');
@@ -139,11 +147,8 @@ describe('Documents engine', () => {
     const files = unzipSync(file.data);
     expect(Object.keys(files).filter((k) => k.startsWith('word/media/'))).toHaveLength(0);
     expect(strFromU8(files['word/document.xml']!)).toContain('<w:bidiVisual/>');
-    const pdf = await asUser(t, t.alice, () => docs.download(list[0]!.id, 'pdf'));
-    expect(pdf).toMatchObject({ fileName: `خطاب إجازة ${r.number}.pdf`, type: 'application/pdf' });
-    expect(pdf.data.subarray(0, 5).toString()).toBe('%PDF-');
     const audit = await m().query(`SELECT count(*)::int AS n FROM app.sys_audit WHERE tenant_id = $1 AND action = 'read' AND table_name = 'app.generated_document'`, [t.tenantId]);
-    expect(audit.rows[0].n).toBe(2);
+    expect(audit.rows[0].n).toBe(1);
     // Someone who cannot see the request sees no documents.
     expect(await asUser(t, t.carol, () => docs.forTask(r.id))).toEqual([]);
     // Once only.

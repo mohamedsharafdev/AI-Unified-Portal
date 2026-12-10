@@ -18,9 +18,15 @@ describe('PDF from Word', () => {
   });
 
   // Needs LibreOffice (the worker image, the local stack); a machine without it skips this one.
-  it('converts a Word document with LibreOffice', async (ctx) => {
+  it('converts a Word document with LibreOffice, locked against changes', async (ctx) => {
     if (!installed) ctx.skip();
     const pdf = await libreOfficePdf(binary)(minimalDocx(['مرحبا', 'Hello']));
     expect(pdf?.subarray(0, 5).toString()).toBe('%PDF-');
+    // Encrypted with permissions: no changes (bit 4 of /P is off), printing allowed (bit 3 on).
+    const text = pdf!.toString('latin1');
+    expect(text).toContain('/Encrypt');
+    const p = Number(/\/P (-?\d+)/.exec(text)![1]);
+    expect(p & 8).toBe(0);
+    expect(p & 4).toBe(4);
   }, 120_000);
 });

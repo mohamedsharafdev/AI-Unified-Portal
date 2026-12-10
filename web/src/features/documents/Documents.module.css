@@ -6,25 +6,6 @@
   border-bottom: 1px solid var(--app-border);
 }
 
-/* A request's document: name and approvals, then the download buttons under them. */
-.docItem {
-  composes: docRow;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--mantine-spacing-xs);
-}
-
-.docHead {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--mantine-spacing-sm);
-}
-
-/* Under the name, lined up with it (past the icon). */
-.docActions {
-  padding-inline-start: calc(36px + var(--mantine-spacing-sm));
-}
-
 .docRow:last-child {
   border-bottom: 0;
 }

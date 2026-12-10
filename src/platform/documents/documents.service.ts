@@ -440,10 +440,12 @@ export class DocumentsService {
     }));
   }
 
-  /** The file of a generated document, Word or PDF; the read is audited. */
-  async download(id: string, format: unknown = 'docx'): Promise<{ fileName: string; data: Buffer; type: string }> {
+  /**
+   * A generated document, as the PDF locked against changes (the Word file it was made from stays
+   * inside the platform); the read is audited.
+   */
+  async download(id: string): Promise<{ fileName: string; data: Buffer; type: string }> {
     this.parse(z.uuid(), id);
-    const f = this.parse(z.enum(['docx', 'pdf']), format ?? 'docx');
     const tx = currentTx();
     const { tenantId } = this.user();
     const { rows } = await tx.query(`SELECT file_name, blob_id, pdf_blob_id, status FROM app.generated_document WHERE tenant_id = $1 AND id = $2`, [
@@ -453,10 +455,9 @@ export class DocumentsService {
     const r = rows[0];
     if (!r) throw notFound('Document');
     if (r.status !== 'ready') throw conflict('document_failed', 'This document could not be made');
-    if (f === 'pdf' && !r.pdf_blob_id) throw notFound('PDF');
+    if (!r.pdf_blob_id) throw conflict('document_no_pdf', 'The PDF of this document could not be made');
     await tx.query(`SELECT app.audit_read('app.generated_document', jsonb_build_object('tenant_id', $1::uuid, 'id', $2::uuid))`, [tenantId, id]);
-    if (f === 'pdf') return { fileName: r.file_name.replace(/\.docx$/i, '.pdf'), data: await this.blob(tx, r.pdf_blob_id), type: PDF_TYPE };
-    return { fileName: r.file_name, data: await this.blob(tx, r.blob_id), type: DOCX_TYPE };
+    return { fileName: r.file_name.replace(/\.docx$/i, '.pdf'), data: await this.blob(tx, r.pdf_blob_id), type: PDF_TYPE };
   }
 
   /**

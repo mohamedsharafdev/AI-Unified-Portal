@@ -94,10 +94,10 @@ export class DocumentsController {
     return this.documents.forTask(taskId);
   }
 
-  /** ?format=docx (default) or pdf. */
+  /** The PDF (locked against changes). */
   @Get(':id/file')
   @Header('Cache-Control', 'private, no-store')
-  async download(@Param('id') id: string, @Query('format') format: string | undefined) {
-    return file(await this.documents.download(id, format));
+  async download(@Param('id') id: string) {
+    return file(await this.documents.download(id));
   }
 }
