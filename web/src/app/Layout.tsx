@@ -124,10 +124,10 @@ export function Layout() {
       <img src="/brand-mark.png" width={phone ? 32 : 44} height={phone ? 32 : 44} alt="" className={classes.brandMark} />
     );
 
-  // The profile panel: what is not on the rail. Studio joins it on phones, where the bottom bar has no room.
+  // The profile panel: what is not on the rail. Studio and Settings join it on phones, where the bottom bar has no room.
   const lists = [
     ...(phone && studio ? [{ to: '/studio', label: t('nav.studio'), icon: <IconTopologyStar3 size={18} stroke={1.6} />, n: undefined }] : []),
-    ...(admin ? [{ to: '/studio/settings', label: t('nav.settings'), icon: <IconSettings size={18} stroke={1.6} />, n: undefined }] : []),
+    ...(phone && admin ? [{ to: '/studio/settings', label: t('nav.settings'), icon: <IconSettings size={18} stroke={1.6} />, n: undefined }] : []),
     { to: '/tasks/archived', label: t('nav.archived'), icon: <IconArchive size={18} stroke={1.6} />, n: c?.archived },
     { to: '/delegation', label: t('nav.delegation'), icon: <IconUserShare size={18} stroke={1.6} />, n: undefined },
   ];
@@ -264,6 +264,8 @@ export function Layout() {
         {rail.map(railItem)}
         {tools.length > 0 && <span className={classes.railSep} aria-hidden />}
         {tools.filter((l) => !(phone && l.to === '/studio')).map(railItem)}
+        {/* Settings sit at the foot of the rail card, apart from the daily lists. */}
+        {admin && !phone && <div className={classes.railFoot}>{railItem({ to: '/studio/settings', label: t('nav.settings'), icon: IconSettings })}</div>}
       </nav>
       <div className={classes.frame}>
         <header className={classes.header}>

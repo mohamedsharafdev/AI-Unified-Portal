@@ -130,6 +130,15 @@
   }
 }
 
+.railFoot {
+  margin-top: auto;
+  padding-top: 12px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  border-top: 1px solid var(--app-border);
+}
+
 .railProfile {
   @media (max-width: 47.99em) {
     order: 99;
