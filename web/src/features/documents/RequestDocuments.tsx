@@ -73,14 +73,12 @@ export function RequestDocuments({ taskId, approved }: { taskId: string; approve
                             <bdi>{s.name}</bdi>
                           </Text>
                           <Text size="xs" c="var(--app-text-muted)" mb={6}>
-                            {[s.stage, s.department, formatDateTime(s.signedAt, i18n.language)]
-                              .filter(Boolean)
-                              .map((part, i) => (
-                                <span key={i}>
-                                  {i > 0 && ' · '}
-                                  <bdi>{part}</bdi>
-                                </span>
-                              ))}
+                            {[s.stage, s.department, formatDateTime(s.signedAt, i18n.language)].filter(Boolean).map((part, i) => (
+                              <span key={i}>
+                                {i > 0 && ' · '}
+                                <bdi>{part}</bdi>
+                              </span>
+                            ))}
                             {!s.signature && ` · ${t('documents.request.noSignature')}`}
                           </Text>
                         </li>

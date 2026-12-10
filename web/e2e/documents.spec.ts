@@ -63,7 +63,10 @@ test('Omar keeps his signatures and the Sales stamp', async ({ browser }, info) 
   await expectAccessible(omar, 'signature page');
 
   await go(omar, '/studio/departments');
-  await omar.getByRole('link', { name: /^Sales/ }).first().click();
+  await omar
+    .getByRole('link', { name: /^Sales/ })
+    .first()
+    .click();
   const modal = omar.getByRole('dialog');
   await modal.getByRole('button', { name: /^Make (again )?from the name/ }).click();
   await expect(modal.getByAltText(/Stamp of/)).toBeVisible();
@@ -125,7 +128,10 @@ test('Approving a leave request makes the signed letter', async ({ browser }, in
 
   const omar = await signIn(browser, 'omar', 'ar');
   await go(omar, requestPath);
-  await omar.getByRole('button', { name: /^موافقة$/ }).last().click();
+  await omar
+    .getByRole('button', { name: /^موافقة$/ })
+    .last()
+    .click();
   await expect(omar.getByRole('button', { name: /^موافقة$/ })).toHaveCount(0);
 
   // Made by the worker a moment after approval.
@@ -154,7 +160,10 @@ test('Approving a leave request makes the signed letter', async ({ browser }, in
   await go(layla, '/');
   await go(layla, requestPath);
   await expect(layla.getByRole('region', { name: 'Documents' })).toBeVisible();
-  await layla.getByRole('region', { name: 'Documents' }).getByRole('button', { name: /Signed by/ }).click();
+  await layla
+    .getByRole('region', { name: 'Documents' })
+    .getByRole('button', { name: /Signed by/ })
+    .click();
   await expect(layla.getByText(/Line manager · Sales|المدير المباشر/).first()).toBeVisible();
   await shot(layla, 'd07-request-documents-en');
   await expectAccessible(layla, 'request documents');
