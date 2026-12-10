@@ -1,25 +1,27 @@
-import { Card, SimpleGrid, Text, Title, VisuallyHidden } from '@mantine/core';
-import { IconTrendingDown, IconTrendingUp } from '@tabler/icons-react';
+import { Card, Kbd, Text, TextInput, Title, VisuallyHidden } from '@mantine/core';
+import { IconSearch } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { type TFunction } from 'i18next';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import type { PopularService } from '../../api/types';
 import { formatNumber } from '../../app/format';
 import { useSession } from '../../app/session';
-import { PageHeader } from '../../components/PageHeader';
 import classes from './NewRequestPage.module.css';
 import { ServiceCatalog } from './ServiceCatalog';
 import { serviceIcon } from './serviceIcon';
 
 /**
- * New request (the + in the header): the five services the organisation requests most, with
- * what the numbers say about each, then every other service. Usage is counted by the
- * database (counts only, never whose requests), so nothing here costs an AI call.
+ * New request (the + in the header): one search over every service, the five services the
+ * organisation requests most (with what the numbers say about each), then every service by
+ * area. Usage is counted by the database (counts only, never whose requests).
  */
 export function NewRequestPage() {
   const { t } = useTranslation();
   const { api, language } = useSession();
+  const [query, setQuery] = useState('');
+  const search = useRef<HTMLInputElement>(null);
   const popular = useQuery({
     queryKey: ['catalog', 'popular', language],
     queryFn: () => api.get<PopularService[]>('/catalog/services/popular'),
@@ -27,37 +29,76 @@ export function NewRequestPage() {
     refetchOnMount: 'always',
   });
   const top = popular.data ?? [];
+  const max = Math.max(1, ...top.map((s) => s.recent));
+
+  // "/" anywhere on the page (outside a field) jumps to the search.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement;
+      if (el.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      search.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   return (
     <>
-      <PageHeader title={t('newRequest.title')} subtitle={t('newRequest.hint')} />
-      {top.length > 0 && (
+      <Title order={1} mb="md">
+        {t('newRequest.title')}
+      </Title>
+      <TextInput
+        ref={search}
+        type="search"
+        size="lg"
+        value={query}
+        onChange={(e) => setQuery(e.currentTarget.value)}
+        placeholder={t('newRequest.searchPlaceholder')}
+        aria-label={t('home.searchServices')}
+        leftSection={<IconSearch size={20} />}
+        rightSection={
+          query ? undefined : (
+            <Kbd size="sm" className={classes.slash}>
+              /
+            </Kbd>
+          )
+        }
+        className={classes.search}
+      />
+      {top.length > 0 && !query.trim() && (
         <section aria-labelledby="popular-title" className={classes.popular}>
-          <Title order={2} id="popular-title">
-            {t('newRequest.popular')}
-          </Title>
-          <Text size="sm" c="var(--app-text-muted)" mb="md">
-            {t('newRequest.popularHint')}
-          </Text>
-          <SimpleGrid component="ol" cols={{ base: 1, xs: 2, md: 3, xl: 5 }} spacing="md" className={classes.list}>
+          <div className={classes.sectionHead}>
+            <Title order={2} id="popular-title" size="h3">
+              {t('newRequest.popular')}
+            </Title>
+            <Text size="sm" c="var(--app-text-muted)">
+              {t('newRequest.popularHint')}
+            </Text>
+          </div>
+          <ol className={classes.list} style={{ '--popular-rest': Math.max(1, top.length - 1) } as CSSProperties}>
             {top.map((s, i) => (
               <li key={s.code}>
-                <PopularCard s={s} rank={i + 1} lng={language} />
+                <PopularCard s={s} rank={i + 1} share={s.recent / max} lng={language} />
               </li>
             ))}
-          </SimpleGrid>
+          </ol>
         </section>
       )}
-      <ServiceCatalog title={top.length > 0 ? t('newRequest.all') : t('home.services')} />
+      <ServiceCatalog title={top.length > 0 ? t('newRequest.all') : t('home.services')} query={query} />
     </>
   );
 }
 
-function PopularCard({ s, rank, lng }: { s: PopularService; rank: number; lng: string }) {
+function PopularCard({ s, rank, share, lng }: { s: PopularService; rank: number; share: number; lng: string }) {
   const { t } = useTranslation();
   const change = s.previous > 0 ? Math.round(((s.recent - s.previous) / s.previous) * 100) : null;
+  const facts = [t('newRequest.requestsShort', { count: s.recent, n: formatNumber(s.recent, lng) }), s.medianHours !== null && duration(s.medianHours, t)]
+    .filter(Boolean)
+    .join(' · ');
   return (
-    <Card component={Link} to={`/services/${encodeURIComponent(s.code)}`} className={classes.card} padding="lg">
+    <Card component={Link} to={`/services/${encodeURIComponent(s.code)}`} className={classes.card} padding="lg" data-lead={rank === 1 || undefined}>
       <span className={classes.top}>
         <span className={classes.icon} aria-hidden>
           {serviceIcon(`${s.code} ${s.category} ${(s.keywords ?? []).join(' ')}`)}
@@ -70,25 +111,33 @@ function PopularCard({ s, rank, lng }: { s: PopularService; rank: number; lng: s
         <VisuallyHidden>{t('newRequest.rank', { n: rank })}: </VisuallyHidden>
         <bdi>{s.name}</bdi>
       </Text>
-      <Text size="xs" c="var(--app-text-muted)" mb="sm">
-        {s.category}
+      <Text size="sm" className={classes.facts}>
+        {facts}
       </Text>
-      <span className={classes.figure}>
-        <span className={classes.value}>{formatNumber(s.recent, lng)}</span>
-        <Text span size="sm" c="var(--app-text-muted)">
-          {t('newRequest.requests', { count: s.recent })}
-        </Text>
+      <span className={classes.share} aria-hidden>
+        <i style={{ inlineSize: `${Math.max(4, share * 100)}%` }} />
       </span>
-      <span className={classes.facts}>
-        {change !== null && change !== 0 && (
+      <Text size="sm" className={classes.trendLine}>
+        {change !== null && change !== 0 ? (
           <span className={classes.trend} data-up={change > 0 || undefined}>
-            {change > 0 ? <IconTrendingUp size={14} aria-hidden /> : <IconTrendingDown size={14} aria-hidden />}
-            {t(change > 0 ? 'newRequest.up' : 'newRequest.down', { n: formatNumber(Math.abs(change), lng) })}
+            {change > 0 ? '+' : '−'}
+            {formatNumber(Math.abs(change), lng)}%
           </span>
-        )}
-        {s.medianHours !== null && <span>{t('newRequest.usually', { time: duration(s.medianHours, t) })}</span>}
-        {s.mine > 0 && <span>{t('newRequest.mine', { count: s.mine })}</span>}
-      </span>
+        ) : null}
+        <span className={classes.trendText}>
+          {[
+            change === null ? t('newRequest.new') : change === 0 ? t('newRequest.same') : t('newRequest.vsLast'),
+            s.mine > 0 && t('newRequest.mine', { count: s.mine }),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
+      </Text>
+      {rank === 1 && (
+        <span className={classes.start} aria-hidden>
+          {t('newRequest.start')}
+        </span>
+      )}
     </Card>
   );
 }

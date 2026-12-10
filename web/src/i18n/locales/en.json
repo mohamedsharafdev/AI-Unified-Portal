@@ -113,7 +113,8 @@
     "recentCount_one": "{{n}} request this month",
     "recentCount_other": "{{n}} requests this month",
     "allServices": "All services",
-    "inReview": "In review"
+    "inReview": "In review",
+    "areas": "Areas"
   },
   "service": {
     "start": "Start request",
@@ -1664,7 +1665,17 @@
     "days_other": "{{count}} days",
     "mine_one": "You sent it once",
     "mine_other": "You sent it {{count}} times",
-    "button": "New request"
+    "button": "New request",
+    "searchPlaceholder": "What do you need? Try \"leave\", \"laptop\" or \"access\"",
+    "requestsShort_one": "{{n}} request",
+    "requestsShort_other": "{{n}} requests",
+    "vsLast": "vs the 30 days before",
+    "same": "same as the 30 days before",
+    "new": "new this month",
+    "start": "Start request",
+    "services_one": "{{count}} service",
+    "services_other": "{{count}} services",
+    "allAreas": "All"
   },
   "notifications": {
     "title": "Notifications",

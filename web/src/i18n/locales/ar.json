@@ -107,7 +107,8 @@
     "usedTimes": "استخدمتها {{n}} مرة",
     "recentCount": "{{n}} طلب هذا الشهر",
     "allServices": "كل الخدمات",
-    "inReview": "قيد المراجعة"
+    "inReview": "قيد المراجعة",
+    "areas": "المجالات"
   },
   "service": {
     "start": "ابدأ الطلب",
@@ -1685,7 +1686,25 @@
     "mine_few": "أرسلتها {{count}} مرات",
     "mine_many": "أرسلتها {{count}} مرة",
     "mine_other": "أرسلتها {{count}} مرة",
-    "button": "طلب جديد"
+    "button": "طلب جديد",
+    "searchPlaceholder": "ماذا تحتاج؟ جرّب «إجازة» أو «حاسوب» أو «صلاحية»",
+    "requestsShort_zero": "لا طلبات",
+    "requestsShort_one": "طلب واحد",
+    "requestsShort_two": "طلبان",
+    "requestsShort_few": "{{n}} طلبات",
+    "requestsShort_many": "{{n}} طلباً",
+    "requestsShort_other": "{{n}} طلب",
+    "vsLast": "مقارنة بالثلاثين يوماً السابقة",
+    "same": "مثل الثلاثين يوماً السابقة",
+    "new": "جديدة هذا الشهر",
+    "start": "ابدأ الطلب",
+    "services_zero": "لا خدمات",
+    "services_one": "خدمة واحدة",
+    "services_two": "خدمتان",
+    "services_few": "{{count}} خدمات",
+    "services_many": "{{count}} خدمة",
+    "services_other": "{{count}} خدمة",
+    "allAreas": "الكل"
   },
   "notifications": {
     "title": "الإشعارات",

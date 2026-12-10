@@ -1,4 +1,4 @@
-import { Card, Group, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
+import { Card, Chip, Group, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
 import { IconArrowNarrowRight, IconSearch } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useDeferredValue, useMemo, useState } from 'react';
@@ -51,11 +51,13 @@ function group(items: CatalogItem[], lng: string, other: string): ModuleGroup[] 
  * descriptions and the words people use for a service, in both languages). On Home and
  * on the New request page.
  */
-export function ServiceCatalog({ title, hint }: { title?: string; hint?: string }) {
+export function ServiceCatalog({ title, query: outside }: { title?: string; /** The page's own search, when it has one. */ query?: string }) {
   const { t } = useTranslation();
   const { api, language } = useSession();
-  const [query, setQuery] = useState('');
+  const [own, setOwn] = useState('');
+  const query = outside ?? own;
   const q = useDeferredValue(query);
+  const [area, setArea] = useState<string | null>(null);
   const services = useQuery({
     queryKey: ['catalog', language],
     queryFn: () => api.get<CatalogItem[]>('/catalog/services'),
@@ -63,35 +65,53 @@ export function ServiceCatalog({ title, hint }: { title?: string; hint?: string 
   const all = useMemo(() => services.data ?? [], [services.data]);
   const shown = useMemo(() => {
     const words = fold(q).split(/\s+/).filter(Boolean);
-    if (!words.length) return all;
-    return all.filter((s) => {
+    const inArea = area ? all.filter((s) => s.category === area) : all;
+    if (!words.length) return inArea;
+    return inArea.filter((s) => {
       const text = fold([s.name, s.description, s.category, s.module?.name ?? '', ...(s.keywords ?? [])].join(' '));
       return words.every((w) => text.includes(w));
     });
-  }, [all, q]);
+  }, [all, q, area]);
+  const areas = useMemo(() => [...new Set(all.map((s) => s.category))].sort((a, b) => a.localeCompare(b, language)), [all, language]);
   const groups = useMemo(() => group(shown, language, t('home.otherServices')), [shown, language, t]);
 
   return (
     <section aria-labelledby="home-services">
-      <Group justify="space-between" align="flex-end" mb="md" gap="sm">
-        <div>
-          <Title order={2} id="home-services">
+      <Group justify="space-between" align="center" mb="md" gap="sm">
+        <Group gap="sm" align="baseline">
+          <Title order={2} size="h3" id="home-services">
             {title ?? t('home.services')}
           </Title>
-          <Text size="sm" c="var(--app-text-muted)">
-            {hint ?? t('home.servicesHint')}
-          </Text>
-        </div>
-        {all.length > 0 && (
+          {all.length > 0 && (
+            <Text size="sm" c="var(--app-text-muted)">
+              {t('newRequest.services', { count: all.length })}
+            </Text>
+          )}
+        </Group>
+        {outside === undefined && all.length > 0 && (
           <TextInput
             type="search"
-            value={query}
-            onChange={(e) => setQuery(e.currentTarget.value)}
+            value={own}
+            onChange={(e) => setOwn(e.currentTarget.value)}
             placeholder={t('home.searchPlaceholder')}
             aria-label={t('home.searchServices')}
             leftSection={<IconSearch size={16} />}
             className={classes.search}
           />
+        )}
+        {areas.length > 1 && (
+          <Chip.Group value={area ?? ''} onChange={(v) => setArea((v as string) || null)}>
+            <Group gap={6} className={classes.areas} role="group" aria-label={t('home.areas')}>
+              <Chip value="" variant="outline" radius="xl" classNames={{ iconWrapper: classes.chipIcon, label: classes.chipLabel }}>
+                {t('newRequest.allAreas')}
+              </Chip>
+              {areas.map((a) => (
+                <Chip key={a} value={a} variant="outline" radius="xl" classNames={{ iconWrapper: classes.chipIcon, label: classes.chipLabel }}>
+                  {a}
+                </Chip>
+              ))}
+            </Group>
+          </Chip.Group>
         )}
       </Group>
       <QueryState isLoading={services.isLoading} error={services.error} retry={() => void services.refetch()}>
@@ -107,15 +127,20 @@ export function ServiceCatalog({ title, hint }: { title?: string; hint?: string 
           <Stack gap="xl" aria-live="polite">
             {groups.map((m) => (
               <section key={m.code} aria-labelledby={`module-${m.code}`}>
-                <Title order={3} size="h4" id={`module-${m.code}`} mb="sm" className={classes.module}>
+                <Title order={3} size="h4" id={`module-${m.code}`} mb="sm" className={groups.length > 1 ? classes.module : classes.srOnly}>
                   {m.name}
                 </Title>
                 <div className={classes.categories}>
                   {m.categories.map((c) => (
                     <Card key={c.name} className={classes.category} padding={0} component="section" aria-label={c.name}>
-                      <Text size="xs" fw={600} c="brand.7" tt="uppercase" lts={0.5} className={classes.categoryName}>
-                        {c.name}
-                      </Text>
+                      <Group justify="space-between" className={classes.categoryHead}>
+                        <Text fw={700} className={classes.categoryName}>
+                          {c.name}
+                        </Text>
+                        <Text size="sm" c="var(--app-text-muted)">
+                          {c.services.length}
+                        </Text>
+                      </Group>
                       <ul className={classes.serviceList}>
                         {c.services.map((s) => (
                           <li key={s.code}>
@@ -147,7 +172,7 @@ function ServiceLink({ s }: { s: CatalogItem }) {
           {s.name}
         </Text>
         {s.description && (
-          <Text size="sm" c="var(--app-text-muted)" lineClamp={2} component="span" display="block">
+          <Text size="sm" c="var(--app-text-muted)" lineClamp={1} component="span">
             <bdi>{s.description}</bdi>
           </Text>
         )}
