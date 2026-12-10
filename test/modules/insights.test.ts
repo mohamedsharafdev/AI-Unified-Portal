@@ -121,6 +121,18 @@ describe('insights: dashboard, module report, activity', () => {
     expect(list.rows.every((x) => typeof x.values.item === 'string')).toBe(true);
   });
 
+  it('gives the reports page its figures and chart series', async () => {
+    const o = await asStudioAdmin(() => insights.overview('cw', 30));
+    expect(o).toMatchObject({ submitted: 4, submittedBefore: 0, overdue: 1 });
+    expect(o.weeks).toHaveLength(12);
+    expect(o.weeks.at(-1)!.count).toBe(4);
+    expect(o.outcomes).toMatchObject({ approved: 1, rejected: 1 });
+    expect(o.services).toEqual([expect.objectContaining({ key: 'stationery', decided: 2 })]);
+    expect(o.mostReturned).toMatchObject({ label: { en: 'Stationery' }, count: 1 });
+    expect(o.waiting.every((w) => w.waiting > 0)).toBe(true);
+    await expect(asStudioAdmin(() => insights.overview('nope', 30))).rejects.toMatchObject({ status: 404 });
+  });
+
   it('lists what a person did, newest first, without the changed values', async () => {
     const hr = await asStudioAdmin(() => insights.activity(u.hr!));
     const decisions = hr.items.filter((i) => i.kind === 'decision');

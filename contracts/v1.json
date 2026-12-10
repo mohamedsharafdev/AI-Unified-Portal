@@ -43,6 +43,7 @@
     "GET /api/v1/studio/insights/activity/:userId",
     "GET /api/v1/studio/insights/dashboard",
     "GET /api/v1/studio/insights/reports/:app",
+    "GET /api/v1/studio/insights/reports/:app/overview",
     "GET /api/v1/studio/insights/reports/:app/requests",
     "GET /api/v1/studio/me",
     "GET /api/v1/studio/notifications/catalog",

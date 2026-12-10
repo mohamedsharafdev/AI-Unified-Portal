@@ -47,6 +47,29 @@ export interface ReportRequest {
   values: Record<string, unknown>;
 }
 
+/** The reports page at a glance: headline figures and the series behind its four charts. */
+export interface ReportOverview {
+  submitted: number;
+  submittedBefore: number;
+  /** Median hours from submission to the final decision, this period and the one before. */
+  medianHours: number | null;
+  medianHoursBefore: number | null;
+  /** Share of decided requests decided within their time limit (null when none had one). */
+  onTimePct: number | null;
+  overdue: number;
+  /** The stage holding most of the overdue requests, and how many. */
+  overdueStage: { label: Bilingual; count: number } | null;
+  /** Requests per week, oldest first (12 weeks, week starting Monday). */
+  weeks: { start: string; count: number; onTimePct: number | null }[];
+  /** Median hours to the final decision by service, with the service's usual time limit. */
+  services: { key: string; label: Bilingual; medianHours: number; limitHours: number | null; decided: number }[];
+  /** Approvers with the most requests waiting on them now. */
+  waiting: { userId: string; waiting: number; overdue: number; medianHours: number }[];
+  outcomes: { approved: number; open: number; returned: number; rejected: number };
+  /** The service sent back most often in the period. */
+  mostReturned: { label: Bilingual; count: number } | null;
+}
+
 /**
  * A module's report for the Studio: one table, a row per service (or whatever the
  * module groups by), plus a totals row. Runs tenant-wide inside a read-only worker
@@ -59,6 +82,8 @@ export interface ReportProvider {
   run(tx: PoolClient, tenantId: string, since: Date): Promise<{ rows: ReportRow[]; totals: Record<string, number | null> }>;
   /** Optional: the requests behind the report, one row each with their form answers (for Excel and Word export). */
   requests?(tx: PoolClient, tenantId: string, since: Date, limit: number): Promise<{ fields: ReportFormField[]; rows: ReportRequest[]; truncated: boolean }>;
+  /** Optional: the overview behind the reports page's figures and charts (before = the start of the period before). */
+  overview?(tx: PoolClient, tenantId: string, since: Date, before: Date): Promise<ReportOverview>;
 }
 
 /** Where modules register their reports (one per app). */

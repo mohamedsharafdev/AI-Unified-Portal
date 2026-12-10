@@ -1,4 +1,4 @@
-import type { ReportFormField, ReportProvider, ReportRequest } from '../../platform/insights/public-api';
+import type { ReportFormField, ReportOverview, ReportProvider, ReportRequest } from '../../platform/insights/public-api';
 
 const COLUMNS: ReportProvider['columns'] = [
   { key: 'submitted', label: { en: 'Submitted', ar: 'المقدمة' }, unit: 'count' },
@@ -32,10 +32,143 @@ interface Row {
  * from app.task_is_late() (SLA area) and service names from app.service_label() and form fields from
  * app.form_version_schemas() (both catalog).
  */
+const n = (s: string | number | null | undefined) => (s === null || s === undefined ? 0 : Number(s));
+const hours = (s: string | number | null | undefined) => (s === null || s === undefined ? null : Math.round(Number(s) * 10) / 10);
+
+/**
+ * The reports page for Case Workflow: headline figures (this period against the one before),
+ * requests per week, decision time by service against its limit, where requests wait now and
+ * how they ended. Reads its own tables; deadlines come from the SLA area's functions
+ * (task_is_late, task_limit_hours, step_deadline) and service names from the catalog's.
+ */
+async function overview(tx: Parameters<NonNullable<ReportProvider['overview']>>[0], tenantId: string, since: Date, before: Date): Promise<ReportOverview> {
+  // One pass over the two periods' requests.
+  const cases = `
+    SELECT c.id, c.service_id, c.created_at, c.outcome, c.case_state, t.closed_at,
+           (SELECT max(k.decided_at) FROM app.case_task k
+             WHERE k.tenant_id = c.tenant_id AND k.case_id = c.id AND k.decision IS NOT NULL) AS decided_at,
+           app.task_is_late(c.tenant_id, c.id) AS late,
+           app.task_limit_hours(c.tenant_id, c.id) AS limit_hours
+      FROM app.workflow_case c JOIN app.task t ON t.tenant_id = c.tenant_id AND t.id = c.id
+     WHERE c.tenant_id = $1 AND c.created_at >= $3 AND c.case_state <> 'draft' AND t.deleted_at IS NULL`;
+  const head = (
+    await tx.query<Record<string, string | null>>(
+      `WITH r AS (${cases}),
+            d AS (SELECT r.*, extract(epoch FROM r.decided_at - r.created_at) / 3600 AS h FROM r WHERE r.outcome IN ('approved', 'rejected'))
+       SELECT (SELECT count(*) FROM r WHERE created_at >= $2) AS submitted,
+              (SELECT count(*) FROM r WHERE created_at < $2) AS submitted_before,
+              (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY h) FROM d WHERE created_at >= $2) AS median,
+              (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY h) FROM d WHERE created_at < $2) AS median_before,
+              (SELECT count(*) FROM d WHERE created_at >= $2 AND limit_hours IS NOT NULL) AS with_limit,
+              (SELECT count(*) FROM d WHERE created_at >= $2 AND limit_hours IS NOT NULL AND NOT late) AS in_limit,
+              (SELECT count(*) FROM r WHERE created_at >= $2 AND outcome = 'approved') AS approved,
+              (SELECT count(*) FROM r WHERE created_at >= $2 AND outcome = 'rejected') AS rejected,
+              (SELECT count(*) FROM r WHERE created_at >= $2 AND case_state = 'returned') AS returned,
+              (SELECT count(*) FROM r WHERE created_at >= $2 AND closed_at IS NULL AND case_state <> 'returned') AS open`,
+      [tenantId, since, before],
+    )
+  ).rows[0]!;
+
+  // Overdue now (whenever submitted), and the stage holding most of them.
+  const late = (
+    await tx.query<{ stage_name: string | null; count: string; total: string }>(
+      `WITH o AS (
+         SELECT c.id, (SELECT k.stage_name FROM app.case_task k
+                        WHERE k.tenant_id = c.tenant_id AND k.case_id = c.id AND k.decision IS NULL
+                        ORDER BY k.opened_at DESC LIMIT 1) AS stage_name
+           FROM app.workflow_case c JOIN app.task t ON t.tenant_id = c.tenant_id AND t.id = c.id
+          WHERE c.tenant_id = $1 AND t.closed_at IS NULL AND t.deleted_at IS NULL AND c.case_state <> 'draft'
+            AND app.task_is_late(c.tenant_id, c.id))
+       SELECT o.stage_name, count(*) AS count, (SELECT count(*) FROM o) AS total
+         FROM o GROUP BY o.stage_name ORDER BY count(*) DESC, o.stage_name LIMIT 1`,
+      [tenantId],
+    )
+  ).rows[0];
+
+  const weeks = (
+    await tx.query<{ start: Date; count: string; with_limit: string; in_limit: string }>(
+      `SELECT w.start, count(c.id) AS count,
+              count(c.id) FILTER (WHERE c.outcome IN ('approved', 'rejected') AND app.task_limit_hours(c.tenant_id, c.id) IS NOT NULL) AS with_limit,
+              count(c.id) FILTER (WHERE c.outcome IN ('approved', 'rejected') AND app.task_limit_hours(c.tenant_id, c.id) IS NOT NULL
+                                    AND NOT app.task_is_late(c.tenant_id, c.id)) AS in_limit
+         FROM generate_series(date_trunc('week', now()) - interval '11 weeks', date_trunc('week', now()), interval '1 week') AS w(start)
+         LEFT JOIN app.workflow_case c
+           ON c.tenant_id = $1 AND c.case_state <> 'draft' AND c.created_at >= w.start AND c.created_at < w.start + interval '1 week'
+        GROUP BY w.start ORDER BY w.start`,
+      [tenantId],
+    )
+  ).rows;
+
+  const services = (
+    await tx.query<{ code: string; name: string; name_ar: string | null; median: string; limit_hours: string | null; decided: string }>(
+      `WITH r AS (${cases}),
+            g AS (SELECT r.service_id,
+                         percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM r.decided_at - r.created_at) / 3600) AS median,
+                         percentile_cont(0.5) WITHIN GROUP (ORDER BY r.limit_hours) AS limit_hours,
+                         count(*) AS decided
+                    FROM r WHERE r.created_at >= $2 AND r.outcome IN ('approved', 'rejected') AND r.decided_at IS NOT NULL
+                   GROUP BY r.service_id)
+       SELECT v.code, v.name, v.name_ar, g.median, g.limit_hours, g.decided
+         FROM g CROSS JOIN LATERAL app.service_label(g.service_id) v
+        ORDER BY g.median DESC, v.name LIMIT 8`,
+      [tenantId, since, before],
+    )
+  ).rows;
+
+  const waiting = (
+    await tx.query<{ user_id: string; waiting: string; overdue: string; median: string }>(
+      `SELECT a.user_id, count(*) AS waiting,
+              count(*) FILTER (WHERE d.due_at < now()) AS overdue,
+              percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM now() - k.opened_at) / 3600) AS median
+         FROM app.case_task k
+         JOIN app.workflow_case c ON c.tenant_id = k.tenant_id AND c.id = k.case_id AND c.case_state = 'awaiting_approval'
+        CROSS JOIN LATERAL unnest(k.assignees) AS a(user_id)
+         LEFT JOIN LATERAL app.step_deadline(k.tenant_id, k.step_id) d ON true
+        WHERE k.tenant_id = $1 AND k.decision IS NULL
+        GROUP BY a.user_id ORDER BY count(*) DESC, count(*) FILTER (WHERE d.due_at < now()) DESC LIMIT 5`,
+      [tenantId],
+    )
+  ).rows;
+
+  const returned = (
+    await tx.query<{ name: string; name_ar: string | null; count: string }>(
+      `WITH g AS (SELECT c.service_id, count(*) AS count
+                    FROM app.case_task k JOIN app.workflow_case c ON c.tenant_id = k.tenant_id AND c.id = k.case_id
+                   WHERE k.tenant_id = $1 AND k.decision = 'returned' AND k.decided_at >= $2
+                   GROUP BY c.service_id ORDER BY count(*) DESC LIMIT 1)
+       SELECT v.name, v.name_ar, g.count FROM g CROSS JOIN LATERAL app.service_label(g.service_id) v`,
+      [tenantId, since],
+    )
+  ).rows[0];
+
+  const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
+  return {
+    submitted: n(head.submitted),
+    submittedBefore: n(head.submitted_before),
+    medianHours: hours(head.median),
+    medianHoursBefore: hours(head.median_before),
+    onTimePct: pct(n(head.in_limit), n(head.with_limit)),
+    overdue: n(late?.total),
+    overdueStage: late?.stage_name ? { label: { en: late.stage_name }, count: n(late.count) } : null,
+    weeks: weeks.map((w) => ({ start: w.start.toISOString().slice(0, 10), count: n(w.count), onTimePct: pct(n(w.in_limit), n(w.with_limit)) })),
+    services: services.map((r) => ({
+      key: r.code,
+      label: { en: r.name, ar: r.name_ar ?? undefined },
+      medianHours: hours(r.median) ?? 0,
+      limitHours: hours(r.limit_hours),
+      decided: n(r.decided),
+    })),
+    waiting: waiting.map((w) => ({ userId: w.user_id, waiting: n(w.waiting), overdue: n(w.overdue), medianHours: hours(w.median) ?? 0 })),
+    outcomes: { approved: n(head.approved), open: n(head.open), returned: n(head.returned), rejected: n(head.rejected) },
+    mostReturned: returned ? { label: { en: returned.name, ar: returned.name_ar ?? undefined }, count: n(returned.count) } : null,
+  };
+}
+
 export const caseWorkflowReport: ReportProvider = {
   appCode: 'cw',
   title: { en: 'Requests by service', ar: 'الطلبات حسب الخدمة' },
   columns: COLUMNS,
+  overview,
   async run(tx, tenantId, since) {
     const { rows } = await tx.query<Row>(
       `WITH r AS (

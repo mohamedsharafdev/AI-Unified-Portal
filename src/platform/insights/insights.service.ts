@@ -72,6 +72,19 @@ export class InsightsService {
     return { appCode, days: span, since: since.toISOString(), ...result };
   }
 
+  /** The reports page at a glance: figures and chart series for one module, this period against the one before. */
+  async overview(appCode: string, days: number) {
+    await this.requireReader();
+    const provider = this.reports.get(appCode);
+    if (!provider?.overview) throw notFound('Report');
+    const span = [7, 30, 90, 365].includes(days) ? days : 30;
+    const since = new Date(Date.now() - span * 86_400_000);
+    const before = new Date(since.getTime() - span * 86_400_000);
+    const { tenantId } = currentDbContext();
+    const result = await this.db.readTenantWide(tenantId, (tx) => provider.overview!(tx, tenantId, since, before));
+    return { appCode, title: provider.title, days: span, since: since.toISOString(), ...result };
+  }
+
   /** What a person did: changes they made and their approval decisions, newest first (keyset by time). */
   async activity(userId: string, before?: string, limit = 50) {
     await this.requireReader();

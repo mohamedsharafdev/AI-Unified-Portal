@@ -14,6 +14,7 @@ import type { StudioApp } from '../api';
 import classes from '../Studio.module.css';
 import { Muted } from './AdminShared';
 import { ReportExport } from './ReportExport';
+import { type Overview, ReportOverview } from './ReportOverview';
 
 interface Bilingual {
   en: string;
@@ -292,6 +293,11 @@ export function ReportPage() {
   const apps = useQuery({ queryKey: ['studio', 'apps'], queryFn: () => api.get<StudioApp[]>('/studio/apps') });
   const appRow = apps.data?.find((a) => a.code === app);
   const appName = appRow ? (lng === 'ar' && appRow.nameAr ? appRow.nameAr : appRow.name) : app;
+  const overview = useQuery({
+    queryKey: ['studio', 'insights', 'overview', app, days],
+    queryFn: () => api.get<Overview>(`/studio/insights/reports/${app}/overview?days=${days}`),
+    retry: false,
+  });
   const r = q.data;
   const [exporting, setExporting] = useState(false);
   const cell = (v: number | null | undefined, unit: string) =>
@@ -306,25 +312,33 @@ export function ReportPage() {
     <>
       <PageHeader
         back={{ to: '/studio/dashboard', label: t('studio.insights.title') }}
-        title={r ? `${appName} · ${text(r.title, lng)}` : appName}
-        subtitle={t('studio.insights.reportSubtitle')}
+        title={t('studio.reports.title')}
+        subtitle={t('studio.reports.subtitle', { app: appName })}
         actions={
-          r && (
-            <Button leftSection={<IconDownload size={18} />} onClick={() => setExporting(true)}>
-              {t('studio.export.button')}
-            </Button>
-          )
+          <>
+            <SegmentedControl
+              value={days}
+              onChange={(v) => setParams({ days: v }, { replace: true })}
+              data={PERIODS.map((p) => ({ value: p, label: t(`studio.insights.period.${p}`) }))}
+              aria-label={t('studio.insights.periodLabel')}
+              className={classes.periods}
+            />
+            {r && (
+              <Button variant="default" leftSection={<IconDownload size={18} />} onClick={() => setExporting(true)}>
+                {t('studio.export.button')}
+              </Button>
+            )}
+          </>
         }
       />
       {r && <ReportExport opened={exporting} onClose={() => setExporting(false)} app={app} appName={appName} days={days} report={r} />}
+      {overview.data && <ReportOverview o={overview.data} />}
       <Stack gap="md">
-        <SegmentedControl
-          value={days}
-          onChange={(v) => setParams({ days: v }, { replace: true })}
-          data={PERIODS.map((p) => ({ value: p, label: t(`studio.insights.period.${p}`) }))}
-          aria-label={t('studio.insights.periodLabel')}
-          className={classes.periods}
-        />
+        {r && (
+          <Title order={2} size="h4">
+            {t('studio.reports.table', { name: text(r.title, lng) })}
+          </Title>
+        )}
         <QueryState isLoading={q.isLoading} error={q.error} retry={() => void q.refetch()}>
           {r &&
             (r.rows.length ? (
