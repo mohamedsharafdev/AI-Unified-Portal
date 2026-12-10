@@ -1,11 +1,11 @@
 import { Combobox, Kbd, Loader, Text, TextInput, UnstyledButton, useCombobox } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
-import { IconFileText, IconLayoutGrid, IconSearch, IconUser } from '@tabler/icons-react';
+import { IconFileText, IconLayoutGrid, IconSearch, IconSparkles, IconUser } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, type Ref, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import type { SearchResult } from '../../api/types';
+import type { AiStatus, SearchResult } from '../../api/types';
 import { formatNumber } from '../../app/format';
 import { useSession } from '../../app/session';
 import { StateBadge } from '../../components/StateBadge';
@@ -47,6 +47,7 @@ export function QuickSearch({ inputRef }: { inputRef?: Ref<HTMLInputElement> }) 
     enabled: debounced.length >= 2,
     staleTime: 15_000,
   });
+  const ai = useQuery({ queryKey: ['ai', 'status'], queryFn: () => api.get<AiStatus>('/ai/status'), staleTime: 300_000 });
   const d = debounced.length >= 2 ? result.data : undefined;
   const tasks = d?.tasks.items ?? [];
   const services = d?.services ?? [];
@@ -62,6 +63,10 @@ export function QuickSearch({ inputRef }: { inputRef?: Ref<HTMLInputElement> }) 
   const all = () => {
     const text = q.trim();
     if (text) go(`/search?q=${encodeURIComponent(text)}`);
+  };
+  const ask = () => {
+    const text = q.trim();
+    if (text) go(`/search?q=${encodeURIComponent(text)}&ai=1`);
   };
 
   const chip = (k: Kind, label: string, n: number) => (
@@ -178,9 +183,17 @@ export function QuickSearch({ inputRef }: { inputRef?: Ref<HTMLInputElement> }) 
         {d && (
           <Combobox.Footer className={classes.foot}>
             <span>{t('search.keys')}</span>
-            <UnstyledButton className={classes.seeAll} onMouseDown={(e) => e.preventDefault()} onClick={all}>
-              {t('search.seeAll')}
-            </UnstyledButton>
+            <span className={classes.footActions}>
+              {ai.data?.ready && (
+                <UnstyledButton className={classes.askAi} onMouseDown={(e) => e.preventDefault()} onClick={ask}>
+                  <IconSparkles size={14} aria-hidden />
+                  {t('search.askAi')}
+                </UnstyledButton>
+              )}
+              <UnstyledButton className={classes.seeAll} onMouseDown={(e) => e.preventDefault()} onClick={all}>
+                {t('search.seeAll')}
+              </UnstyledButton>
+            </span>
           </Combobox.Footer>
         )}
       </Combobox.Dropdown>

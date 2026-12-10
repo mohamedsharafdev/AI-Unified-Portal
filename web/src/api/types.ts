@@ -289,3 +289,17 @@ export interface PopularService extends CatalogItem {
   /** How often the current user sent it. */
   mine: number;
 }
+
+export type AiProvider = 'off' | 'anthropic' | 'azure_openai';
+
+export interface AiStatus {
+  provider: AiProvider;
+  ready: boolean;
+  available: { anthropic: boolean; azure_openai: boolean };
+  version: number;
+}
+
+export interface AskResult {
+  filters: { words: string | null; state: 'open' | 'closed' | 'draft' | null; requester: string | null; from: string | null; to: string | null };
+  tasks: TaskView[];
+}

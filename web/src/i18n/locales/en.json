@@ -378,7 +378,25 @@
     "filterLabel": "Show",
     "open": "Open",
     "closed": "Closed",
-    "anyState": "Any status"
+    "anyState": "Any status",
+    "askAi": "Ask AI",
+    "ai": {
+      "title": "AI answer",
+      "understood": "Understood as:",
+      "everything": "all your requests",
+      "words": "About: {{v}}",
+      "state": "Status: {{v}}",
+      "requester": "Requested by: {{v}}",
+      "from": "From {{v}}",
+      "to": "Until {{v}}",
+      "states": {
+        "open": "open",
+        "closed": "closed",
+        "draft": "draft"
+      },
+      "none": "No requests match what you asked.",
+      "note": "The assistant only turns your question into filters. It sees nothing you cannot open, and the results come straight from the portal."
+    }
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -1231,6 +1249,13 @@
       }
     },
     "settings": {
+      "aiTitle": "AI assistant",
+      "aiHint": "Reads scanned documents to fill forms and answers questions in search. Choose the service your organisation uses.",
+      "aiOff": "Off",
+      "aiKeyOn": "key on the server",
+      "aiKeyOff": "no key yet",
+      "aiSaved": "AI setting saved.",
+      "aiKeysHint": "Keys are never stored in the portal. Your IT team adds them on the server: ANTHROPIC_API_KEY for Claude, or AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and AZURE_OPENAI_DEPLOYMENT for Azure OpenAI.",
       "title": "Organisation settings",
       "subtitle": "Name, logo and colour of your portal, its web address, working week and holidays.",
       "adminOnly": "Only tenant-wide Studio admins change organisation settings.",

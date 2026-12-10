@@ -9,6 +9,7 @@ import {
   FileButton,
   Group,
   Select,
+  SegmentedControl,
   SimpleGrid,
   Stack,
   Text,
@@ -18,6 +19,7 @@ import {
 } from '@mantine/core';
 import { IconCheck, IconCopy, IconPhoto, IconTrash, IconWorldCheck } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AiProvider, AiStatus } from '../../api/types';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDate, formatDateTime } from '../../app/format';
@@ -88,6 +90,7 @@ export function SettingsPage() {
               <Stack gap="md">
                 <WorkingWeek s={q.data} />
                 <Holidays s={q.data} />
+                <AiAssistant />
               </Stack>
             </div>
           )}
@@ -427,6 +430,57 @@ function Holidays({ s }: { s: Settings }) {
               {t('studio.settings.addHoliday')}
             </Button>
           </Group>
+        </>
+      )}
+    </Section>
+  );
+}
+
+/** Which AI service reads scanned documents and answers "Ask AI" searches. Keys stay on the server. */
+function AiAssistant() {
+  const { t } = useTranslation();
+  const { api } = useSession();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['ai', 'status'], queryFn: () => api.get<AiStatus>('/ai/status') });
+  const [busy, setBusy] = useState(false);
+  const s = q.data;
+  const choose = async (provider: AiProvider) => {
+    if (!s) return;
+    setBusy(true);
+    try {
+      qc.setQueryData(['ai', 'status'], await api.put<AiStatus>('/studio/settings/ai', { provider, version: s.version }));
+      notify(t('studio.settings.aiSaved'), 'green');
+    } catch (e) {
+      notify(errorMessage(e, t), 'red');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section id="set-ai" title={t('studio.settings.aiTitle')} hint={t('studio.settings.aiHint')}>
+      {s && (
+        <>
+          <SegmentedControl
+            fullWidth
+            value={s.provider}
+            disabled={busy}
+            onChange={(v) => void choose(v as AiProvider)}
+            aria-labelledby="set-ai"
+            data={[
+              { value: 'off', label: t('studio.settings.aiOff') },
+              { value: 'anthropic', label: 'Claude', disabled: !s.available.anthropic },
+              { value: 'azure_openai', label: 'Azure OpenAI', disabled: !s.available.azure_openai },
+            ]}
+          />
+          <Group gap="xs">
+            <Badge variant="light" color={s.available.anthropic ? 'green' : 'gray'}>
+              Claude · {s.available.anthropic ? t('studio.settings.aiKeyOn') : t('studio.settings.aiKeyOff')}
+            </Badge>
+            <Badge variant="light" color={s.available.azure_openai ? 'green' : 'gray'}>
+              Azure OpenAI · {s.available.azure_openai ? t('studio.settings.aiKeyOn') : t('studio.settings.aiKeyOff')}
+            </Badge>
+          </Group>
+          <Muted>{t('studio.settings.aiKeysHint')}</Muted>
         </>
       )}
     </Section>

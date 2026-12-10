@@ -82,6 +82,9 @@
     "platform/tenant-settings": [
       "tenant_settings",
       "tenant_logo"
+    ],
+    "platform/ai": [
+      "ai_settings"
     ]
   }
 }

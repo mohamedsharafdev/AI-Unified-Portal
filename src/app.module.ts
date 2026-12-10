@@ -9,6 +9,7 @@ import { NotificationModule } from './platform/notification/public-api';
 import { PeopleModule } from './platform/people/public-api';
 import { ProfileModule } from './platform/profile/public-api';
 import { RendererModule } from './platform/renderer/public-api';
+import { AiModule } from './platform/ai/public-api';
 import { SearchModule } from './platform/search/public-api';
 import { SharedPlatformModule } from './platform/shared/shared.module';
 import { SlaModule } from './platform/sla/public-api';
@@ -28,6 +29,7 @@ import { BaseTaskModule } from './platform/task/public-api';
     AttachmentModule,
     CatalogModule,
     BaseTaskModule,
+    AiModule,
     SearchModule,
     ProfileModule,
     StudioModule,
