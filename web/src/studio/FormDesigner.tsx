@@ -23,7 +23,7 @@ import {
   Title,
   UnstyledButton,
 } from '@mantine/core';
-import { IconArrowDown, IconArrowUp, IconGripVertical, IconLock, IconPlus, IconScan, IconTrash } from '@tabler/icons-react';
+import { IconArrowDown, IconArrowUp, IconBraces, IconGripVertical, IconLock, IconPlus, IconScan, IconTrash } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -34,7 +34,11 @@ import { evaluateForm } from '@shared/form-runtime/form-runtime';
 import { FieldControl, type FormValues, SmartForm } from '../features/service/SmartForm';
 import type { DesignerCatalog, StageSpec } from './api';
 import { ExpressionInput, LocalizedTextInput } from './components';
+import { FieldPalette } from './FieldPalette';
 import { InvoiceFill } from './InvoiceFill';
+import { JsonEditor } from './JsonEditor';
+import { LivePreview } from './LivePreview';
+import { PaperImport } from './paper/PaperImport';
 import { EditorShell, type EditorContext, SaveBar, useGuidedEditor, useSaveDraft } from './EditorShell';
 import {
   keyFromLabel,
@@ -90,6 +94,12 @@ export function FormDesigner({ ctx }: { ctx: EditorContext }) {
   const [extraStages, setExtraStages] = useState<string[]>([]);
   const saver = useSaveDraft(ctx);
   const ro = !ctx.editable;
+  const [paperOpen, setPaperOpen] = useState(false);
+  const [jsonOpen, setJsonOpen] = useState(false);
+  const fieldTypes = useDesignerCatalog().data?.fieldTypes ?? [];
+  // The service's numbering prefix (when the service is in the same change), shown on the preview.
+  const prefix = ctx.change.items.find((it) => it.kind === 'service')?.content.numberPrefix as string | undefined;
+  const shownCount = form.fields.filter((f) => !form.access?.submit?.hidden?.includes(f.key) && !f.prefill).length;
 
   const update = (next: RawForm) => {
     setForm(next);
@@ -144,48 +154,99 @@ export function FormDesigner({ ctx }: { ctx: EditorContext }) {
         <Tabs.List mb="md">
           <Tabs.Tab value="fields">{t('studio.form.fieldsTab')}</Tabs.Tab>
           <Tabs.Tab value="access">{t('studio.form.accessTab')}</Tabs.Tab>
-          <Tabs.Tab value="preview">{t('studio.form.previewTab')}</Tabs.Tab>
+          <Tabs.Tab value="preview">{t('studio.form.previewStagesTab')}</Tabs.Tab>
         </Tabs.List>
 
         <Tabs.Panel value="fields">
-          <div className={classes.editor}>
-            <Card className={`${classes.panel} ${classes.sticky}`} component="section" aria-labelledby="fields-title">
-              <Stack gap="sm">
-                <TextInput
-                  label={t('studio.form.name')}
-                  value={name}
-                  onChange={(e) => (setName(e.currentTarget.value), setDirty(true))}
-                  readOnly={ro}
-                  required
-                />
-                <Group justify="space-between">
-                  <Title order={2} size="h4" id="fields-title">
-                    {t('studio.form.fields', { count: form.fields.length })}
-                  </Title>
-                  {!ro && <AddFieldMenu onAdd={addField} />}
-                </Group>
-                <FieldList fields={form.fields} access={form.access} selected={selected} onSelect={setSelected} onMove={move} readOnly={ro} />
-              </Stack>
-            </Card>
-            <Card className={classes.panel} component="section" aria-label={t('studio.form.properties')}>
-              {field ? (
-                <FieldProperties
-                  key={idx}
-                  field={field}
-                  index={idx}
-                  keys={keys}
-                  fields={form.fields}
-                  access={form.access}
-                  readOnly={ro}
-                  onChange={setField}
-                  onRoles={(roles) => update({ ...form, access: setRoles(form.access, field.key, roles) })}
-                  onRemove={() => removeField(field.key)}
-                />
-              ) : (
-                <Text c="var(--app-text-muted)">{t('studio.form.pickField')}</Text>
-              )}
-            </Card>
+          <Group justify="flex-end" gap="sm" mb="md">
+            {!ro && (
+              <Button variant="default" leftSection={<IconScan size={16} />} onClick={() => setPaperOpen(true)}>
+                {t('studio.paper.open')}
+              </Button>
+            )}
+            <Button variant="default" leftSection={<IconBraces size={16} />} onClick={() => setJsonOpen(true)}>
+              {t('studio.json.open')}
+            </Button>
+          </Group>
+          <div className={classes.designer}>
+            {!ro && (
+              <div className={classes.palette}>
+                <FieldPalette types={fieldTypes} onAdd={addField} />
+              </div>
+            )}
+            <div className={classes.middle}>
+              <Card className={classes.panel} component="section" aria-labelledby="fields-title">
+                <Stack gap="sm">
+                  <TextInput
+                    label={t('studio.form.name')}
+                    value={name}
+                    onChange={(e) => (setName(e.currentTarget.value), setDirty(true))}
+                    readOnly={ro}
+                    required
+                  />
+                  <Group justify="space-between">
+                    <div>
+                      <Title order={2} size="h4" id="fields-title">
+                        {t('studio.form.fields', { count: form.fields.length })}
+                      </Title>
+                      <Text size="xs" c="var(--app-text-muted)">
+                        {t('studio.form.fieldsSummary', { shown: shownCount, hidden: form.fields.length - shownCount })}
+                      </Text>
+                    </div>
+                    {!ro && (
+                      <div className={classes.addMenu}>
+                        <AddFieldMenu onAdd={addField} />
+                      </div>
+                    )}
+                  </Group>
+                  <FieldList fields={form.fields} access={form.access} selected={selected} onSelect={setSelected} onMove={move} readOnly={ro} />
+                </Stack>
+              </Card>
+              <Card className={classes.panel} component="section" aria-label={t('studio.form.properties')}>
+                {field ? (
+                  <FieldProperties
+                    key={idx}
+                    field={field}
+                    index={idx}
+                    keys={keys}
+                    fields={form.fields}
+                    access={form.access}
+                    readOnly={ro}
+                    onChange={setField}
+                    onRoles={(roles) => update({ ...form, access: setRoles(form.access, field.key, roles) })}
+                    onRemove={() => removeField(field.key)}
+                  />
+                ) : (
+                  <Text c="var(--app-text-muted)">{t('studio.form.pickField')}</Text>
+                )}
+              </Card>
+            </div>
+            <div className={classes.preview}>
+              <LivePreview form={form} name={name} prefix={prefix} selected={selected} />
+            </div>
           </div>
+          <PaperImport
+            opened={paperOpen}
+            onClose={() => setPaperOpen(false)}
+            keys={keys}
+            onAdd={(added) => {
+              const at = idx >= 0 ? idx + 1 : form.fields.length;
+              update({ ...form, fields: [...form.fields.slice(0, at), ...added, ...form.fields.slice(at)] });
+              if (added[0]) setSelected(added[0].key);
+            }}
+          />
+          <JsonEditor
+            opened={jsonOpen}
+            onClose={() => setJsonOpen(false)}
+            name={name}
+            form={form}
+            types={fieldTypes}
+            readOnly={ro}
+            onApply={(next) => {
+              update(next);
+              setSelected(next.fields[0]?.key ?? null);
+            }}
+          />
         </Tabs.Panel>
 
         <Tabs.Panel value="access">

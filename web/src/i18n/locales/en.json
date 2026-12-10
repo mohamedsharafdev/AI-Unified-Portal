@@ -677,7 +677,22 @@
       "asStage": "Approver at {{name}}",
       "previewHelp": "This is what the requester fills in. Conditions react as you type.",
       "previewStageHelp": "What the approver sees at this stage; only editable fields can change.",
-      "clearPreview": "Clear the answers"
+      "clearPreview": "Clear the answers",
+      "livePreview": "Live preview",
+      "phone": "Phone",
+      "desktop": "Desktop",
+      "previewOn": "Preview on",
+      "previewIn": "Preview in {{lang}}",
+      "previewEmpty": "Add a field to see the form here.",
+      "newRequest": "New request",
+      "fieldsSummary": "{{shown}} shown · {{hidden}} hidden or filled automatically · drag to reorder",
+      "group": {
+        "basic": "Basic",
+        "choice": "Choice",
+        "other": "Other",
+        "more": "More"
+      },
+      "previewStagesTab": "Preview by stage"
     },
     "flow": {
       "name": "Flow name",
@@ -1394,6 +1409,47 @@
         "ocr": "Recognised text"
       },
       "badge": "Filled from an invoice"
+    },
+    "paper": {
+      "open": "Import from paper",
+      "title": "Import from paper",
+      "step2": "Step 2 of 2 · review",
+      "pickTitle": "A photo of the paper form",
+      "pickHint": "Take a photo or choose a scan (image or PDF). Each label on the form becomes a field you can keep or leave out.",
+      "pick": "Take or choose a photo",
+      "private": "Read on this device. The photo is not uploaded.",
+      "failed": "The photo could not be read. Try a sharper photo in good light.",
+      "reading": "Reading the form…",
+      "readingHint": "The first time takes a little longer while the reader loads.",
+      "photoAlt": "The photo of the paper form, with the fields found numbered",
+      "none": "No fields were found. Try a straighter photo with the whole page in view.",
+      "found_one": "We found {{count}} field. Untick any you don't want.",
+      "found_other": "We found {{count}} fields. Untick any you don't want.",
+      "keep": "Keep {{name}}",
+      "fromProfile": "filled from profile",
+      "check": "{{pct}}% · check",
+      "skipped": "Left out: {{names}}. Approvals replace signatures and stamps.",
+      "after": "You can change any field after adding it.",
+      "retake": "Retake photo",
+      "add_one": "Add {{count}} field",
+      "add_other": "Add {{count}} fields"
+    },
+    "json": {
+      "open": "Edit as JSON",
+      "title": "{{name}} as JSON",
+      "label": "The form as JSON",
+      "back": "Back to designer",
+      "apply": "Apply changes",
+      "syntax": "{{detail}}. Fix it to apply changes.",
+      "noFields": "The form needs a \"fields\" list.",
+      "badKey": "Field {{n}} needs a key: a lowercase letter, then letters, digits or _.",
+      "dupKey": "The key \"{{key}}\" is used twice.",
+      "badType": "\"{{key}}\" has an unknown type. Use one of: {{types}}.",
+      "noLabel": "\"{{key}}\" needs an English label (label.en).",
+      "atLine": "Line {{line}}: {{message}}",
+      "ok_one": "Looks right: {{count}} field. Apply to see it in the designer.",
+      "ok_other": "Looks right: {{count}} fields. Apply to see them in the designer.",
+      "goTo": "Go to line {{line}}"
     }
   },
   "cw": {

@@ -1,0 +1,71 @@
+.card {
+  overflow: hidden;
+}
+
+.head {
+  padding: 12px var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.stage {
+  padding: var(--mantine-spacing-md);
+  background: var(--app-canvas);
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
+
+  &[data-device='phone'] .frame {
+    max-width: 340px;
+    margin-inline: auto;
+    border: 8px solid var(--app-navy);
+    border-radius: 28px;
+  }
+}
+
+/* The form as the requester sees it: the request's name, its fields, and the send button. */
+.frame {
+  background: var(--app-surface);
+  border-radius: var(--mantine-radius-md);
+  overflow: hidden;
+  box-shadow: var(--mantine-shadow-sm);
+  transition:
+    max-width var(--app-dur-2) var(--app-ease),
+    border-radius var(--app-dur-2) var(--app-ease);
+}
+
+.top {
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mantine-color-brand-7);
+}
+
+.name {
+  font-size: var(--mantine-font-size-lg);
+  font-weight: 600;
+  color: var(--app-navy);
+}
+
+.body {
+  padding: 14px 16px;
+}
+
+.submit {
+  margin: 0 16px 16px;
+  padding: 10px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-color-brand-6);
+  color: #fff;
+  text-align: center;
+  font-weight: 600;
+}
+
+.foot {
+  padding: 8px var(--mantine-spacing-md);
+  border-top: 1px solid var(--app-border);
+}

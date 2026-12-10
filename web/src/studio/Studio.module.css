@@ -370,3 +370,48 @@
 .scanIcon {
   color: var(--mantine-color-brand-6);
 }
+
+/* Form designer: add a field | fields and the selected field's settings | live preview. */
+.designer {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+
+  @media (min-width: 62em) {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 0.8fr);
+  }
+
+  @media (min-width: 88em) {
+    grid-template-columns: 220px minmax(0, 1fr) minmax(340px, 0.75fr);
+  }
+}
+
+.palette {
+  display: none;
+
+  @media (min-width: 88em) {
+    display: block;
+    position: sticky;
+    top: calc(var(--app-header-height) + var(--mantine-spacing-md));
+  }
+}
+
+.addMenu {
+  @media (min-width: 88em) {
+    display: none;
+  }
+}
+
+.middle {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+  min-width: 0;
+}
+
+.preview {
+  @media (min-width: 62em) {
+    position: sticky;
+    top: calc(var(--app-header-height) + var(--mantine-spacing-md));
+  }
+}

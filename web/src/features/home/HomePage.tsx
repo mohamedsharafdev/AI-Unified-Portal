@@ -353,7 +353,7 @@ function StartAgain({ services, loading }: { services: PopularService[] | undefi
         {loading
           ? [0, 1, 2].map((k) => <Skeleton key={k} h={112} radius="md" />)
           : list.map((s) => (
-              <Link key={s.code} to={`/services/${encodeURIComponent(s.code)}`} className={classes.q} aria-label={t('home.startShortcut', { name: s.name })}>
+              <Link key={s.code} to={`/services/${encodeURIComponent(s.code)}`} className={classes.q}>
                 <span className={classes.qIcon} aria-hidden>
                   {serviceIcon(`${s.code} ${s.category} ${(s.keywords ?? []).join(' ')}`, 18)}
                 </span>

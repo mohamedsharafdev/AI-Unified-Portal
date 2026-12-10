@@ -46,24 +46,25 @@ export function SmartForm({
         const st = state.fields[i]!;
         if (!st.visible) return null;
         return (
-          <FieldControl
-            key={f.key}
-            field={f}
-            label={localized(f.label, lng)}
-            description={f.help ? localized(f.help, lng) : undefined}
-            required={st.required}
-            value={f.readOnly ? st.value : values[f.key]}
-            error={errors[f.key]}
-            disabled={disabled}
-            files={files}
-            onChange={(v) => {
-              invoice.touched(f.key);
-              onChange({ ...values, [f.key]: v });
-            }}
-            autofill={invoice.filled[f.key]}
-            onFile={invoice.reads(f.key) ? (file) => invoice.read(f.key, file) : undefined}
-            note={invoice.note(f.key)}
-          />
+          <div key={f.key} data-field={f.key}>
+            <FieldControl
+              field={f}
+              label={localized(f.label, lng)}
+              description={f.help ? localized(f.help, lng) : undefined}
+              required={st.required}
+              value={f.readOnly ? st.value : values[f.key]}
+              error={errors[f.key]}
+              disabled={disabled}
+              files={files}
+              onChange={(v) => {
+                invoice.touched(f.key);
+                onChange({ ...values, [f.key]: v });
+              }}
+              autofill={invoice.filled[f.key]}
+              onFile={invoice.reads(f.key) ? (file) => invoice.read(f.key, file) : undefined}
+              note={invoice.note(f.key)}
+            />
+          </div>
         );
       })}
     </Stack>
