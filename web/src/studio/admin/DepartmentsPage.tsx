@@ -53,7 +53,7 @@ export function DepartmentsPage() {
                 depth: u.depth,
                 title: unitName(u, i18n.language),
                 meta: [
-                  ...(u.code ? [t('studio.departments.codeIs', { code: u.code })] : []),
+                  ...(u.code || u.shortCode ? [[u.code, u.shortCode].filter(Boolean).join(' · ')] : []),
                   u.headName ? t('studio.departments.headIs', { name: u.headName }) : t('studio.departments.noHead'),
                   t('studio.departments.members', { count: u.members }),
                 ],
@@ -79,7 +79,9 @@ function UnitModal({ unit, units, onClose }: { unit?: OrgUnit; units: OrgUnit[];
   const [name, setName] = useState(unit?.name ?? '');
   const [nameAr, setNameAr] = useState(unit?.nameAr ?? '');
   const [code, setCode] = useState(unit?.code ?? '');
-  const codeValid = code === '' || /^[A-Z][A-Z0-9]{1,9}$/.test(code);
+  const [shortCode, setShortCode] = useState(unit?.shortCode ?? '');
+  const codeValid = code === '' || /^[A-Za-z0-9][A-Za-z0-9._-]{0,19}$/.test(code);
+  const shortValid = shortCode === '' || /^[A-Z][A-Z0-9]{1,9}$/.test(shortCode);
   const [parentId, setParentId] = useState<string | null>(unit?.parentId ?? null);
   const [headUserId, setHeadUserId] = useState<string | null>(unit?.headUserId ?? null);
   const [backToDirectory, setBackToDirectory] = useState<('parent' | 'head')[]>([]);
@@ -103,18 +105,20 @@ function UnitModal({ unit, units, onClose }: { unit?: OrgUnit; units: OrgUnit[];
           name: name.trim(),
           nameAr: nameAr.trim() || null,
           ...(code !== (unit.code ?? '') ? { code: code || null } : {}),
+          ...(shortCode !== (unit.shortCode ?? '') ? { shortCode: shortCode || null } : {}),
           ...(!backToDirectory.includes('parent') && parentId !== unit.parentId ? { parentId } : {}),
           ...(!backToDirectory.includes('head') && headUserId !== unit.headUserId ? { headUserId } : {}),
           useDirectory: backToDirectory,
         });
       } else {
-        await api.post('/studio/departments', { name: name.trim(), nameAr: nameAr.trim() || null, code: code || null, parentId, headUserId });
+        await api.post('/studio/departments', { name: name.trim(), nameAr: nameAr.trim() || null, code: code || null, shortCode: shortCode || null, parentId, headUserId });
       }
       notify(t('studio.departments.saved'), 'green');
       await qc.invalidateQueries({ queryKey: ['studio'] });
       onClose();
     } catch (e) {
-      setError(e instanceof ApiError && e.code === 'unit_code_taken' ? t('studio.departments.codeTaken') : errorMessage(e, t));
+      const taken = e instanceof ApiError ? { unit_code_taken: 'codeTaken', unit_short_code_taken: 'shortCodeTaken' }[e.code] : undefined;
+      setError(taken ? t(`studio.departments.${taken}`) : errorMessage(e, t));
     } finally {
       setBusy(false);
     }
@@ -126,15 +130,27 @@ function UnitModal({ unit, units, onClose }: { unit?: OrgUnit; units: OrgUnit[];
         {unit?.fromDirectory && <Muted>{t('studio.departments.fromDirectoryHint')}</Muted>}
         <TextInput label={t('studio.departments.name')} value={name} onChange={(e) => setName(e.currentTarget.value)} required dir="ltr" />
         <TextInput label={t('studio.departments.nameAr')} value={nameAr} onChange={(e) => setNameAr(e.currentTarget.value)} dir="rtl" lang="ar" />
-        <TextInput
-          label={t('studio.departments.code')}
-          description={t('studio.departments.codeHint', { example: `\u2066${code || 'IT'}/${new Date().getFullYear()}/0001\u2069` })}
-          value={code}
-          onChange={(e) => setCode(e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
-          error={codeValid ? undefined : t('studio.departments.codeInvalid')}
-          dir="ltr"
-          styles={{ wrapper: { maxWidth: 220 }, input: { fontFamily: 'var(--mantine-font-family-monospace)', letterSpacing: '0.04em' } }}
-        />
+        <Group grow align="flex-start" gap="sm">
+          <TextInput
+            label={t('studio.departments.code')}
+            description={t('studio.departments.codeHint')}
+            value={code}
+            onChange={(e) => setCode(e.currentTarget.value.replace(/[^A-Za-z0-9._-]/g, '').slice(0, 20))}
+            error={codeValid ? undefined : t('studio.departments.codeInvalid')}
+            dir="ltr"
+            styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
+          />
+          <TextInput
+            label={t('studio.departments.shortCode')}
+            description={t('studio.departments.shortCodeHint', { example: `\u2066${shortCode || 'IT'}/${new Date().getFullYear()}/0001\u2069` })}
+            value={shortCode}
+            onChange={(e) => setShortCode(e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+            error={shortValid ? undefined : t('studio.departments.shortCodeInvalid')}
+            dir="ltr"
+            styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)', letterSpacing: '0.04em' } }}
+          />
+        </Group>
+        <Muted>{t('studio.departments.shortCodeParent')}</Muted>
         <Select
           label={
             <Group gap="xs" component="span">
@@ -181,7 +197,7 @@ function UnitModal({ unit, units, onClose }: { unit?: OrgUnit; units: OrgUnit[];
           <Button variant="default" onClick={onClose}>
             {t('app.cancel')}
           </Button>
-          <Button onClick={() => void save()} loading={busy} disabled={!name.trim() || !codeValid}>
+          <Button onClick={() => void save()} loading={busy} disabled={!name.trim() || !codeValid || !shortValid}>
             {t('studio.departments.save')}
           </Button>
         </Group>

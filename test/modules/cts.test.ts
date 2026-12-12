@@ -308,7 +308,7 @@ describe("CTS: correspondence tables and visibility", () => {
       expect.objectContaining({ kind: "ministry", nameAr: null }),
     ]);
   });
-  it("gives the official reference on send: department code / year / counter, once, per department and year", async () => {
+  it("gives the official reference on send: short code / year / counter, once, per department and year", async () => {
     const ref = (id: string, at = "2026-06-01T08:00:00Z") =>
       asUser(
         t,
@@ -327,7 +327,7 @@ describe("CTS: correspondence tables and visibility", () => {
     // A sub-department without a code borrows its parent's.
     const parent = (
       await m().query<{ id: string }>(
-        `INSERT INTO app.org_unit (tenant_id, name, code) VALUES ($1, 'Information Technology', 'IT') RETURNING id`,
+        `INSERT INTO app.org_unit (tenant_id, name, code, short_code) VALUES ($1, 'Information Technology', '1020', 'IT') RETURNING id`,
         [t.tenantId],
       )
     ).rows[0]!.id;
@@ -345,7 +345,7 @@ describe("CTS: correspondence tables and visibility", () => {
 
     // Its own code wins once set; the reference never changes after it is given.
     await m().query(
-      `UPDATE app.org_unit SET code = 'FIN' WHERE tenant_id = $1 AND id = $2`,
+      `UPDATE app.org_unit SET code = '3010', short_code = 'FIN' WHERE tenant_id = $1 AND id = $2`,
       [t.tenantId, unit],
     );
     const d = await write("Finance");
@@ -358,16 +358,16 @@ describe("CTS: correspondence tables and visibility", () => {
     ).rejects.toThrow(/frozen/);
     await expect(
       m().query(
-        `INSERT INTO app.org_unit (tenant_id, name, code) VALUES ($1, 'Other', 'FIN')`,
+        `INSERT INTO app.org_unit (tenant_id, name, short_code) VALUES ($1, 'Other', 'FIN')`,
         [t.tenantId],
       ),
-    ).rejects.toThrow(/org_unit_code_uk/);
+    ).rejects.toThrow(/org_unit_short_code_uk/);
     await expect(
       m().query(
-        `UPDATE app.org_unit SET code = 'it' WHERE tenant_id = $1 AND id = $2`,
+        `UPDATE app.org_unit SET short_code = 'it' WHERE tenant_id = $1 AND id = $2`,
         [t.tenantId, unit],
       ),
-    ).rejects.toThrow(/org_unit_code_ck/);
+    ).rejects.toThrow(/org_unit_short_code_ck/);
 
     // Someone who cannot read the letter cannot number it.
     await expect(
