@@ -25,7 +25,10 @@
     background: var(--app-border);
   }
 
-  &[data-tone='done']:not(:last-child)::after,
+  &[data-tone='done']:not(:last-child)::after {
+    background: var(--mantine-color-green-6);
+  }
+
   &[data-tone='back']:not(:last-child)::after {
     background: var(--mantine-color-brand-6);
   }
@@ -49,8 +52,8 @@
   color: var(--app-text-muted);
 
   [data-tone='done'] & {
-    background: var(--mantine-color-brand-6);
-    border-color: var(--mantine-color-brand-6);
+    background: var(--mantine-color-green-6);
+    border-color: var(--mantine-color-green-6);
     color: var(--mantine-color-white);
   }
 

@@ -8,6 +8,11 @@
   font-size: 1.067em;
 }
 
+/* Large text (chosen in the profile panel): every rem-based size, spacing and control grows by 12.5%. */
+:root[data-text-size='large'] {
+  font-size: 112.5%;
+}
+
 /* Numbers and request numbers keep their order inside Arabic text. */
 :root[lang='ar'] [data-ltr-number] {
   direction: ltr;
@@ -85,6 +90,22 @@ body::after {
 
 .app-enter {
   animation: app-enter var(--app-dur-3) var(--app-ease) both;
+}
+
+/* Moving between sections from the rail: the old page fades out under the new one, which rises
+   in (app-enter); the top bar and the rail are their own layers, so they never flicker. */
+::view-transition-old(root) {
+  animation: app-fade-out var(--app-dur-1) var(--app-ease) both;
+}
+
+::view-transition-new(root) {
+  animation: none;
+}
+
+@keyframes app-fade-out {
+  to {
+    opacity: 0;
+  }
 }
 
 /* Interactive things respond in one rhythm. */

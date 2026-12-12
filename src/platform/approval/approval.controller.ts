@@ -37,6 +37,13 @@ export class ApprovalController {
     return this.approvals.myDecisions(validTimeZone(tz));
   }
 
+  /** Everything the current user approved, rejected or returned, with where each request stands now. */
+  @Get('my-actions')
+  myActions(@Query('filter') filter?: string, @Query('limit') limit?: string) {
+    const f = filter === 'open' || filter === 'closed' ? filter : 'all';
+    return this.approvals.myActions(f, limit ? Number(limit) || 50 : 50);
+  }
+
   /** Ids of the current user's requests that were sent back to them for changes. */
   @Get('returned-to-me')
   returnedToMe() {

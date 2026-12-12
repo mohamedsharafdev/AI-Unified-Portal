@@ -16,7 +16,7 @@
   border-radius: 999px;
   background: var(--app-row-hover);
   color: var(--mantine-color-text);
-  font-size: 12.5px;
+  font-size: rem(12.5px);
   font-weight: 500;
 
   &[data-on] {
@@ -48,19 +48,19 @@
 
 .num {
   font-family: var(--mantine-font-family-monospace);
-  font-size: 12.5px;
+  font-size: rem(12.5px);
   color: var(--mantine-color-brand-7);
 }
 
 .title {
-  font-size: 14px;
+  font-size: rem(14px);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .sub {
-  font-size: 12px;
+  font-size: rem(12px);
   color: var(--app-text-muted);
 }
 
@@ -75,12 +75,12 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12px;
+  font-size: rem(12px);
   color: var(--app-text-muted);
 }
 
 .seeAll {
-  font-size: 12.5px;
+  font-size: rem(12.5px);
   font-weight: 600;
   color: var(--mantine-color-brand-7);
 }
@@ -95,7 +95,29 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12.5px;
+  font-size: rem(12.5px);
   font-weight: 600;
   color: var(--mantine-color-brand-7);
+}
+
+/* "Ask Masar" inside the top bar's search box (AI on). */
+.askBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding-inline: 12px;
+  margin-inline-end: 6px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--mantine-color-brand-6), #7b4ddb);
+  color: var(--mantine-color-white);
+  font-size: rem(13px);
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px -4px rgba(91, 77, 219, 0.55);
+  transition: transform var(--app-dur-1) var(--app-ease);
+
+  &:hover {
+    transform: translateY(-1px);
+  }
 }

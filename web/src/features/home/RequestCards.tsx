@@ -8,6 +8,7 @@ import type { ApprovalView, Page, TaskView } from '../../api/types';
 import { formatDate } from '../../app/format';
 import { useSession } from '../../app/session';
 import classes from './HomePage.module.css';
+import { useQuickOpen } from '../lists/quickOpen';
 
 /**
  * Request cards shared by Home, the inbox and Services: your requests still running (with where
@@ -22,6 +23,8 @@ export function MyRequestsCard({ rows, viewAll, id = 'mine-requests' }: { rows: 
   const returnedIds = useQuery({ queryKey: ['tasks', 'returned'], queryFn: () => api.get<string[]>('/workflows/returned-to-me') });
   const returned = useMemo(() => new Set(returnedIds.data ?? []), [returnedIds.data]);
   const items = useMemo(() => [...(mine.data?.items ?? [])].sort((a, b) => Number(returned.has(b.id)) - Number(returned.has(a.id))), [mine.data, returned]);
+  if (mine.data && items.length === 0)
+    return <CompactEmpty id={id} title={t('home.mine')} text={t('home.mineEmptyShort')} action={{ to: '/services', label: t('home.startOne') }} />;
   return (
     <Card className={classes.card} padding={0} component="section" aria-labelledby={`${id}-title`} id={id}>
       <div className={classes.cardHead}>
@@ -40,6 +43,7 @@ export function MyRequestsCard({ rows, viewAll, id = 'mine-requests' }: { rows: 
 
 /** Your requests that finished, newest first: approved or rejected, and when. */
 export function CompletedCard({ rows, id = 'completed-requests' }: { rows: number; id?: string }) {
+  const quickOpen = useQuickOpen();
   const { t, i18n } = useTranslation();
   const { api } = useSession();
   const done = useQuery({
@@ -54,6 +58,10 @@ export function CompletedCard({ rows, id = 'completed-requests' }: { rows: numbe
       staleTime: 60_000,
     })),
   });
+  if (done.data && items.length === 0)
+    return (
+      <CompactEmpty id={id} title={t('home.completed')} text={t('home.completedEmptyShort')} action={{ to: '/tasks/completed', label: t('home.viewAll') }} />
+    );
   return (
     <Card className={classes.card} padding={0} component="section" aria-labelledby={`${id}-title`}>
       <div className={classes.cardHead}>
@@ -79,7 +87,7 @@ export function CompletedCard({ rows, id = 'completed-requests' }: { rows: numbe
             const rejected = state === 'rejected';
             return (
               <li key={r.id} className={classes.item}>
-                <Link to={`/requests/${r.id}`} className={classes.itemText}>
+                <Link to={`/requests/${r.id}`} className={classes.itemText} onClick={quickOpen(r.id)}>
                   <span className={classes.ref}>{r.number ?? t('lists.unnumbered')}</span>
                   <span className={classes.itemTitle}>
                     <bdi>{r.shortDescription}</bdi>
@@ -101,6 +109,7 @@ export function CompletedCard({ rows, id = 'completed-requests' }: { rows: numbe
 
 /** Where each of your requests is: one segment per approval stage, and what you can do next. */
 function MyRequests({ items, returned }: { items: TaskView[]; returned: Set<string> }) {
+  const quickOpen = useQuickOpen();
   const { t, i18n } = useTranslation();
   const { api } = useSession();
   const paths = useQueries({
@@ -133,7 +142,7 @@ function MyRequests({ items, returned }: { items: TaskView[]; returned: Set<stri
         const lastReturn = isReturned ? [...(a?.decisions ?? [])].reverse().find((x) => x.decision === 'return') : undefined;
         return (
           <li key={r.id} className={classes.item}>
-            <Link to={`/requests/${r.id}`} className={classes.itemText}>
+            <Link to={`/requests/${r.id}`} className={classes.itemText} onClick={quickOpen(r.id)}>
               <span className={classes.ref}>{r.number ?? t('lists.unnumbered')}</span>
               <span className={classes.itemTitle}>
                 <bdi>{r.shortDescription}</bdi>
@@ -183,5 +192,22 @@ function RowsSkeleton({ n = 4 }: { n?: number }) {
         <Skeleton key={k} h={56} radius="md" />
       ))}
     </div>
+  );
+}
+
+/** An empty card folds to one line: its title, a short note and its link. */
+function CompactEmpty({ id, title, text, action }: { id: string; title: string; text: string; action: { to: string; label: string } }) {
+  return (
+    <Card className={`${classes.card} ${classes.compact}`} padding={0} component="section" aria-labelledby={`${id}-title`} id={id} data-empty>
+      <Title order={2} id={`${id}-title`} className={classes.cardTitle}>
+        {title}
+      </Title>
+      <Text size="sm" c="var(--app-text-muted)" className={classes.compactText}>
+        {text}
+      </Text>
+      <Anchor component={Link} to={action.to} size="sm" fw={600} className={classes.compactLink}>
+        {action.label}
+      </Anchor>
+    </Card>
   );
 }

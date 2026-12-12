@@ -48,6 +48,8 @@ export function QuickSearch({ inputRef }: { inputRef?: Ref<HTMLInputElement> }) 
     staleTime: 15_000,
   });
   const ai = useQuery({ queryKey: ['ai', 'status'], queryFn: () => api.get<AiStatus>('/ai/status'), staleTime: 300_000 });
+  // With AI on, the box is "search or ask": its button sends what you typed to the AI answer.
+  const aiOn = !!ai.data?.ready;
   const d = debounced.length >= 2 ? result.data : undefined;
   const tasks = d?.tasks.items ?? [];
   const services = d?.services ?? [];
@@ -103,12 +105,32 @@ export function QuickSearch({ inputRef }: { inputRef?: Ref<HTMLInputElement> }) 
               all();
             }
           }}
-          placeholder={t('header.searchPlaceholder')}
+          placeholder={aiOn ? t('header.searchOrAsk') : t('header.searchPlaceholder')}
           aria-label={t('header.search')}
           leftSection={<IconSearch size={19} />}
           leftSectionWidth={44}
-          rightSection={result.isFetching ? <Loader size={16} /> : <Kbd size="xs">Ctrl K</Kbd>}
-          rightSectionWidth={64}
+          rightSection={
+            aiOn ? (
+              <UnstyledButton
+                className={classes.askBtn}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={(e) => {
+                  if (q.trim()) ask();
+                  else e.currentTarget.closest('.mantine-InputWrapper-root')?.querySelector('input')?.focus();
+                }}
+                title={t('search.askHint')}
+              >
+                <IconSparkles size={15} aria-hidden />
+                {t('search.askMasar')}
+              </UnstyledButton>
+            ) : result.isFetching ? (
+              <Loader size={16} />
+            ) : (
+              <Kbd size="xs">Ctrl K</Kbd>
+            )
+          }
+          rightSectionWidth={aiOn ? 132 : 64}
+          rightSectionPointerEvents={aiOn ? 'all' : 'none'}
           radius="md"
           type="search"
           maxLength={200}

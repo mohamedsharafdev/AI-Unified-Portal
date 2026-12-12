@@ -323,3 +323,21 @@ export interface ScanResult {
   asked: number;
   autoSend: boolean;
 }
+
+/** One approve, reject or return by the current user, with where the request stands now (GET /workflows/my-actions). */
+export interface MyAction {
+  decisionId: string;
+  decision: 'approve' | 'reject' | 'return';
+  comment: string;
+  decidedAt: string;
+  stageName: string;
+  stageNameAr: string | null;
+  taskId: string;
+  number: string | null;
+  title: string;
+  requester: string;
+  outcome: 'running' | 'approved' | 'rejected' | 'returned' | 'cancelled';
+  currentStageName: string | null;
+  currentStageNameAr: string | null;
+  closedAt: string | null;
+}

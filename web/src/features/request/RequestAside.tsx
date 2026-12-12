@@ -2,66 +2,46 @@ import { Card, Group, Text, Title } from '@mantine/core';
 import { IconCheck, IconClock, IconCornerUpLeft, IconFileText, IconPaperclip, IconUserShare, IconX } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ApprovalView, AttachmentView, DirectoryUser } from '../../api/types';
-import { formatDate, formatDateTime } from '../../app/format';
+import type { ApprovalView, AttachmentView, TaskDetail } from '../../api/types';
+import { formatDateTime } from '../../app/format';
 import { waited } from '../inbox/quick';
-import { PersonAvatar } from '../../components/PersonAvatar';
 import classes from './RequestAside.module.css';
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase();
-
-/** Who asked, and the two facts an approver looks for first. */
-export function RequesterCard({
-  userId,
-  user,
-  name,
-  service,
-  submittedAt,
-}: {
-  userId: string;
-  user?: DirectoryUser;
-  name: string;
-  service?: string;
-  submittedAt: string;
-}) {
+/** The facts about the request an approver looks up: service, when, how urgent, how to reach the requester. */
+export function AboutCard({ task, email }: { task: TaskDetail; email?: string }) {
   const { t, i18n } = useTranslation();
   return (
-    <Card className={classes.card} padding={0} component="section" aria-label={t('request.requester')}>
-      <Group gap="md" wrap="nowrap" className={classes.who}>
-        <PersonAvatar userId={userId} radius="md" size={48} color="brand" variant="light" name={name} aria-hidden>
-          {initials(name)}
-        </PersonAvatar>
-        <div className={classes.whoText}>
-          <Text fw={600} truncate>
-            <bdi>{name}</bdi>
-          </Text>
-          {user?.email && (
-            <Text size="sm" c="var(--app-text-muted)" truncate dir="ltr" className={classes.email}>
-              {user.email}
-            </Text>
-          )}
-        </div>
+    <Card className={classes.card} padding={0} component="section" aria-labelledby="about-title">
+      <Group justify="space-between" className={classes.head}>
+        <Title order={2} size="h5" id="about-title">
+          {t('request.about')}
+        </Title>
       </Group>
-      <dl className={classes.facts}>
-        {service && (
+      <dl className={classes.about}>
+        {task.service?.name && (
           <div>
             <dt>{t('request.service')}</dt>
             <dd>
-              <bdi>{service}</bdi>
+              <bdi>{task.service.name}</bdi>
             </dd>
           </div>
         )}
         <div>
           <dt>{t('request.submittedOn')}</dt>
-          <dd>{formatDate(submittedAt, i18n.language)}</dd>
+          <dd>{formatDateTime(task.createdAt, i18n.language)}</dd>
         </div>
+        <div>
+          <dt>{t('request.priority')}</dt>
+          <dd>{t(`inbox.priority.${task.priority}`, { defaultValue: String(task.priority) })}</dd>
+        </div>
+        {email && (
+          <div>
+            <dt>{t('request.email')}</dt>
+            <dd dir="ltr" className={classes.email}>
+              <a href={`mailto:${email}`}>{email}</a>
+            </dd>
+          </div>
+        )}
       </dl>
     </Card>
   );

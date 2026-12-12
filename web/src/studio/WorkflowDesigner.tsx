@@ -32,7 +32,7 @@ import {
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Background, Controls, type Edge, Handle, MarkerType, type Node, type NodeProps, Position, ReactFlow } from '@xyflow/react';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../app/session';
 import { useUserNames } from '../components/useUserNames';
@@ -72,7 +72,8 @@ const blankStage = (n: number): StageSpec => ({ key: `stage_${n}`, name: `Stage 
  * a stage with a condition can be skipped), and the selected stage's settings:
  * approvers, any/all, condition, SLA, what a return does, comments, escalation.
  */
-export function WorkflowDesigner({ ctx }: { ctx: EditorContext }) {
+/** `actions` are extra buttons for the flow bar, e.g. "Use a saved scenario" from the service guide. */
+export function WorkflowDesigner({ ctx, actions }: { ctx: EditorContext; actions?: ReactNode }) {
   const { t } = useTranslation();
   const [name, setName] = useState(ctx.item.content.name);
   const [spec, setSpec] = useState<WorkflowSpec>(() => structuredClone((ctx.item.content.spec as WorkflowSpec) ?? { stages: [blankStage(1)] }));
@@ -140,6 +141,7 @@ export function WorkflowDesigner({ ctx }: { ctx: EditorContext }) {
                 {t('studio.flow.addAtEnd')}
               </Button>
             )}
+            {!ro && actions}
           </Group>
           <FlowCanvas stages={spec.stages} selected={selected} onSelect={setSelected} onInsert={ro ? undefined : insertAfter} />
         </Card>

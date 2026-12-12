@@ -89,6 +89,84 @@
   border-radius: var(--mantine-radius-xs);
 }
 
+/* The head card: back, number and state, subject, who asked; the path across its foot. */
+.head {
+  background: var(--app-surface);
+  border-color: var(--app-border);
+  box-shadow: var(--mantine-shadow-sm);
+  margin-bottom: var(--mantine-spacing-lg);
+}
+
+.headMain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-md);
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg) var(--mantine-spacing-lg);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    padding-inline: var(--mantine-spacing-xl);
+  }
+}
+
+.headText {
+  flex: 1 1 20rem;
+
+  & > a:first-child {
+    align-self: flex-start;
+    margin-inline-start: calc(-1 * var(--mantine-spacing-xs));
+  }
+}
+
+.headTitle {
+  overflow-wrap: anywhere;
+}
+
+.who {
+  row-gap: 2px;
+}
+
+.headPath {
+  margin: 0 var(--mantine-spacing-lg) var(--mantine-spacing-lg);
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-canvas);
+
+  @media (min-width: $mantine-breakpoint-sm) {
+    margin-inline: var(--mantine-spacing-xl);
+  }
+}
+
+/* The numbers of the request (quantity, amount) as large figures above the other answers. */
+.figures {
+  margin: 0 0 var(--mantine-spacing-lg);
+  display: grid;
+  gap: var(--mantine-spacing-sm);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+}
+
+.figure {
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-canvas);
+  min-width: 0;
+
+  & dt {
+    font-size: var(--mantine-font-size-sm);
+    color: var(--app-text-muted);
+  }
+
+  & dd {
+    margin: 0;
+    font-size: 1.6rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--app-navy, var(--mantine-color-text));
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 /* The full page: the request on the left, who asked and what happened on the right (below on narrow screens). */
 .layout {
   display: grid;
@@ -145,7 +223,7 @@
   margin: 0;
   display: grid;
   gap: var(--mantine-spacing-lg) var(--mantine-spacing-xl);
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr));
 
   & .answer {
     gap: 4px;
@@ -170,17 +248,18 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--mantine-spacing-xs);
-  max-width: 30rem;
 }
 
 .fileRow {
   display: flex;
   align-items: center;
   gap: var(--mantine-spacing-sm);
-  width: 100%;
-  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  max-width: 20rem;
+  padding-block: 6px;
+  padding-inline: 6px var(--mantine-spacing-md);
   border: 1px solid var(--app-border);
   border-radius: var(--mantine-radius-md);
   background: var(--app-surface);
@@ -206,8 +285,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   border-radius: var(--mantine-radius-sm);
   background: var(--app-canvas);
   color: var(--mantine-color-brand-6);

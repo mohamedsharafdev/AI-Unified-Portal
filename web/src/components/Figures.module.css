@@ -31,7 +31,7 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  font-size: 28px;
+  font-size: rem(28px);
   font-weight: 600;
   line-height: 1.1;
   color: var(--app-navy);
@@ -59,19 +59,19 @@
   }
 }
 
-[data-tone='bad'] {
+i[data-tone='bad'] {
   background: var(--app-danger);
 }
 
-[data-tone='warn'] {
+i[data-tone='warn'] {
   background: var(--app-gold);
 }
 
-[data-tone='brand'] {
+i[data-tone='brand'] {
   background: var(--mantine-color-brand-6);
 }
 
-[data-tone='muted'] {
+i[data-tone='muted'] {
   background: var(--app-border-strong);
 }
 

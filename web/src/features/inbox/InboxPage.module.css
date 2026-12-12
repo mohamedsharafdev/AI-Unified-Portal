@@ -197,6 +197,34 @@
   color: var(--app-danger);
 }
 
+/* Which four figures: decisions, Studio or own requests, for people with more than one role. */
+.figSwitch {
+  display: flex;
+  width: fit-content;
+  margin-block-end: var(--mantine-spacing-sm);
+  margin-inline-start: auto;
+}
+
+.figSwitchLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.figSwitchCount {
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 5px;
+  border-radius: 9px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--mantine-color-white);
+  background: var(--mantine-color-brand-6);
+}
+
 /* The four figures; on a phone they scroll sideways. */
 .figures {
   display: grid;
@@ -242,6 +270,28 @@
 
   &:hover {
     background: color-mix(in srgb, var(--app-danger) 13%, var(--app-surface));
+  }
+}
+
+.lateCallout[data-tone='warn'] {
+  background: color-mix(in srgb, var(--app-gold) 14%, var(--app-surface));
+
+  & .lateDot {
+    background: var(--app-gold);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-gold) 25%, transparent);
+  }
+}
+
+.figLink {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+  color: var(--mantine-color-brand-7);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
   }
 }
 
@@ -441,8 +491,8 @@
 .pane {
   @media (min-width: 75em) {
     position: sticky;
-    top: calc(var(--app-header-height) + var(--mantine-spacing-md));
-    max-height: calc(100dvh - var(--app-header-height) - 2 * var(--mantine-spacing-md));
+    top: calc(var(--app-header-height) + var(--greeting-h, 0px) + var(--mantine-spacing-md));
+    max-height: calc(100dvh - var(--app-header-height) - var(--greeting-h, 0px) - 2 * var(--mantine-spacing-md));
     overflow-y: auto;
     overscroll-behavior: contain;
   }
@@ -486,7 +536,7 @@
 }
 
 .tileNumber {
-  font-size: 28px;
+  font-size: rem(28px);
   font-weight: 600;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -527,7 +577,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 13px;
+  font-size: rem(13px);
   font-weight: 500;
   color: var(--app-text-muted);
   background: var(--app-surface);
@@ -544,7 +594,7 @@
 }
 
 .typeCount {
-  font-size: 12.5px;
+  font-size: rem(12.5px);
   font-weight: 600;
   border-radius: 9px;
   padding: 0 6px;
@@ -580,7 +630,7 @@
   height: 20px;
   border-radius: 10px;
   padding-inline: 8px;
-  font-size: 12px;
+  font-size: rem(12px);
   font-weight: 600;
   margin-inline-end: 8px;
   white-space: nowrap;
@@ -640,7 +690,7 @@
 
 .keys kbd {
   font: inherit;
-  font-size: 12px;
+  font-size: rem(12px);
   border: 1px solid var(--app-border-strong);
   border-bottom-width: 2px;
   border-radius: 4px;
@@ -659,4 +709,126 @@
   color: var(--app-text-muted);
   font-size: var(--mantine-font-size-sm);
   white-space: nowrap;
+}
+
+/* The greeting stays pinned under the top bar; once pinned it gets a hairline and soft shadow. */
+.greeting {
+  display: flow-root;
+
+  /* Wide screens show the greeting in the page bar; the page keeps its heading for screen readers. */
+  @media (min-width: 75em) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* keeps the title's bottom margin inside the background */
+  position: sticky;
+  top: var(--app-header-height);
+  z-index: 5;
+  margin-top: calc(-1 * var(--mantine-spacing-md));
+  padding-top: var(--mantine-spacing-md);
+  background: var(--app-canvas);
+  transition: box-shadow 160ms ease;
+
+  & > :last-child {
+    transition: margin-bottom 160ms ease;
+  }
+
+  &[data-stuck] {
+    box-shadow:
+      0 1px 0 var(--app-border),
+      0 10px 14px -12px rgba(15, 42, 92, 0.18);
+    /* Same total height as before pinning, so nothing below jumps. */
+    margin-bottom: calc(var(--mantine-spacing-lg) - var(--mantine-spacing-sm));
+
+    & > :last-child {
+      margin-bottom: var(--mantine-spacing-sm);
+    }
+  }
+
+  /* Phones: the date goes above the name, so date and name are what stays pinned. */
+  @media (max-width: 47.99em) {
+    & > :last-child {
+      flex-direction: column-reverse;
+      align-items: flex-start;
+      gap: 4px;
+
+      & > * {
+        flex: 0 0 auto !important; /* the title's 18rem basis would become a height in a column */
+      }
+    }
+
+    &[data-stuck] {
+      margin-bottom: calc(var(--mantine-spacing-lg) - var(--mantine-spacing-sm) + var(--greeting-hide, 0px));
+
+      & h1 + p {
+        display: none;
+      }
+    }
+  }
+}
+
+/* The decision buttons sit right after the request they decide. */
+.decideCol {
+  width: 1%;
+  white-space: nowrap;
+  padding-inline-end: var(--mantine-spacing-lg) !important;
+
+  & > div {
+    justify-content: flex-start;
+  }
+}
+
+.cardPair {
+  display: grid;
+  gap: var(--mantine-spacing-lg);
+
+  &:has(> [data-empty] + [data-empty]) {
+    @media (min-width: 62em) {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+}
+
+.calloutTitle {
+  display: block;
+  font-weight: 700;
+  color: var(--mantine-color-brand-7);
+}
+
+/* The module filter: All, Case, CTS, ITSM. */
+.moduleChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  & [data-soon] {
+    opacity: 0.6;
+    border-style: dashed;
+    cursor: default;
+  }
+}
+
+.moduleDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mantine-color-brand-6);
+
+  &[data-module='cts'] {
+    background: #7c4dbd;
+  }
+
+  &[data-module='itsm'] {
+    background: var(--app-text-muted);
+  }
+
+  [data-on] & {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5);
+  }
 }

@@ -56,6 +56,7 @@ export function RolesPage() {
   return (
     <>
       <PageHeader
+        back={{ to: '/studio', label: t('studio.title') }}
         title={t('studio.roles.title')}
         subtitle={t('studio.roles.subtitle')}
         actions={
@@ -280,7 +281,7 @@ export function AuditPage() {
   const rows = q.data?.pages.flat() ?? [];
   return (
     <>
-      <PageHeader title={t('studio.audit.title')} subtitle={t('studio.audit.subtitle')} />
+      <PageHeader back={{ to: '/studio', label: t('studio.title') }} title={t('studio.audit.title')} subtitle={t('studio.audit.subtitle')} />
       <Card className={classes.panel}>
         <Stack gap="md">
           <Select

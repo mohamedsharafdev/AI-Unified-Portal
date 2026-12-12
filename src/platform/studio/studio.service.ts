@@ -6,7 +6,7 @@ import { audienceInput, CatalogService, type FormVersionAdmin, serviceKeywords, 
 import { RendererService } from '../renderer/public-api';
 import { APP_CONFIG, type AppConfig } from '../shared/config/config';
 import { currentDbContext, currentTx } from '../shared/database/request-context';
-import { isPgError } from '../shared/database/sql';
+import { emitEvent, isPgError } from '../shared/database/sql';
 import { conflict, forbidden, invalid, notFound } from '../shared/errors/domain-error';
 import { viewForm } from '../shared/form-runtime/form-access';
 import { type JsonChange, jsonDiff } from './json-diff';
@@ -20,7 +20,22 @@ const appCodeSchema = z.string().regex(/^[a-z][a-z0-9_]{1,30}$/);
 
 export const changeInput = z.object({ title: z.string().trim().min(1).max(200), description: z.string().max(4000).default('') }).strict();
 export const formItemInput = z.object({ code, name: z.string().trim().min(1).max(200), schema: z.unknown() }).strict();
-export const approvalItemInput = z.object({ code, name: z.string().trim().min(1).max(200), spec: z.unknown() }).strict();
+export const approvalItemInput = z
+  .object({ code, name: z.string().trim().min(1).max(200), spec: z.unknown(), /** A new shared scenario (Studio admins only). */ shared: z.boolean().optional() })
+  .strict();
+
+/** One named approval scenario, its latest versions and the services that link to it. */
+export interface ScenarioView {
+  code: string;
+  name: string;
+  appCode: string | null;
+  shared: boolean;
+  published: { versionId: string; versionNo: number; publishedAt: string | null; stages: { name: string; nameAr?: string }[] } | null;
+  /** The draft being changed, and the change request that holds it. */
+  draft: { versionId: string; versionNo: number; changeId: string | null } | null;
+  usedBy: { appCode: string; code: string; name: string; nameAr: string | null; versionNo: number; latest: boolean }[];
+  canEdit: boolean;
+}
 const servicePayload = z.object({ audience: audienceInput.optional(), active: z.boolean().optional() }).strict();
 export const serviceItemInput = serviceVersionInput.extend({ payload: servicePayload.default({}) });
 export const grantInput = z
@@ -244,6 +259,16 @@ export class StudioService {
     };
   }
 
+  /** The open change request that holds this draft version, if any. */
+  private async changeOfItem(kind: ItemKind, versionId: string): Promise<string | null> {
+    const { rows } = await currentTx().query<{ id: string }>(
+      `SELECT r.id FROM app.studio_change_item i JOIN app.studio_change_request r ON r.tenant_id = i.tenant_id AND r.id = i.change_id
+        WHERE i.tenant_id = $1 AND i.kind = $2 AND i.version_id = $3 AND r.status IN ('draft', 'in_review', 'rejected') LIMIT 1`,
+      [user().tenantId, kind, versionId],
+    );
+    return rows[0]?.id ?? null;
+  }
+
   /** The change that already holds a draft of this service (draft, in review or rejected), if any: a service has one draft at a time. */
   private async openServiceChange(serviceCode: string, except?: string): Promise<{ id: string; title: string; status: string; versionId: string } | null> {
     const { rows } = await currentTx().query<{ id: string; title: string; status: string; version_id: string }>(
@@ -264,9 +289,113 @@ export class StudioService {
     return [...(await this.catalog.listFormVersions({ appCode })), ...(await this.isTenantAdmin() ? await this.catalog.listFormVersions({ appCode: null }) : [])];
   }
 
+  /** The app's own workflows, plus shared scenarios (any app may use them) and, for Studio admins, the ones made outside the Studio. */
   async workflows(appCode: string): Promise<DefinitionVersionView[]> {
     await this.requireAny(appCode);
-    return [...(await this.approvals.listDefinitionVersions({ appCode })), ...(await this.isTenantAdmin() ? await this.approvals.listDefinitionVersions({ appCode: null }) : [])];
+    const admin = await this.isTenantAdmin();
+    const unowned = (await this.approvals.listDefinitionVersions({ appCode: null })).filter((v) => v.shared || admin);
+    return [...(await this.approvals.listDefinitionVersions({ appCode })), ...unowned];
+  }
+
+  /**
+   * Approval scenarios: every named workflow the user can see (their apps' and the shared
+   * ones), with the services whose current published version links to it, and whether
+   * that link is the latest published version of the scenario.
+   */
+  async scenarios(): Promise<ScenarioView[]> {
+    const admin = await this.isTenantAdmin();
+    const visible = new Map<string, boolean>();
+    const canSee = async (app: string | null, shared: boolean) => {
+      if (shared || admin) return true;
+      if (app === null) return false;
+      if (!visible.has(app)) visible.set(app, await this.requireAny(app).then(() => true, () => false));
+      return visible.get(app)!;
+    };
+    const canDesign = new Map<string, boolean>();
+    const designer = async (app: string) => {
+      if (!canDesign.has(app)) canDesign.set(app, await this.has('designer', app));
+      return canDesign.get(app)!;
+    };
+    const byCode = new Map<string, DefinitionVersionView[]>();
+    for (const v of await this.approvals.listDefinitionVersions({})) byCode.set(v.code, [...(byCode.get(v.code) ?? []), v]);
+
+    // Current published version of every service, with its app.
+    const appOf = new Map<string, string>();
+    const { rows: classes } = await currentTx().query<{ sys_class_name: string; app_code: string }>(`SELECT sys_class_name, app_code FROM app.class_registry`);
+    for (const c of classes) appOf.set(c.sys_class_name, c.app_code);
+    const current = new Map<string, ServiceVersionAdmin>();
+    for (const s of await this.catalog.listServiceVersions({})) if (s.status === 'published' && !current.has(s.code)) current.set(s.code, s);
+
+    const out: ScenarioView[] = [];
+    for (const [c, list] of byCode) {
+      const head = list[0]!;
+      if (!(await canSee(head.appCode, head.shared))) continue;
+      const published = list.find((v) => v.status === 'published') ?? null;
+      const draft = list.find((v) => v.status === 'draft') ?? null;
+      const versionNo = new Map(list.map((v) => [v.id, v.versionNo]));
+      const usedBy: ScenarioView['usedBy'] = [];
+      for (const s of current.values()) {
+        if (!s.approvalDefinitionVersionId || !versionNo.has(s.approvalDefinitionVersionId)) continue;
+        const app = appOf.get(s.sysClassName);
+        if (!app || !(await canSee(app, false))) continue;
+        usedBy.push({ appCode: app, code: s.code, name: s.name, nameAr: s.nameAr, versionNo: versionNo.get(s.approvalDefinitionVersionId)!, latest: s.approvalDefinitionVersionId === published?.id });
+      }
+      out.push({
+        code: c,
+        name: (published ?? head).name,
+        appCode: head.appCode,
+        shared: head.shared,
+        published: published && {
+          versionId: published.id,
+          versionNo: published.versionNo,
+          publishedAt: published.publishedAt,
+          stages: published.spec.stages.map((s) => ({ name: s.name, ...(s.nameAr ? { nameAr: s.nameAr } : {}) })),
+        },
+        draft: draft && { versionId: draft.id, versionNo: draft.versionNo, changeId: await this.changeOfItem('approval', draft.id) },
+        usedBy: usedBy.sort((a, b) => a.name.localeCompare(b.name)),
+        canEdit: head.appCode === null ? admin : await designer(head.appCode),
+      });
+    }
+    return out.sort((a, b) => Number(b.shared) - Number(a.shared) || a.name.localeCompare(b.name));
+  }
+
+  /**
+   * Opens one change request in the app that moves every service of the app still on an
+   * older version of the scenario to its latest published version. Services already being
+   * changed elsewhere are left out and listed, so nothing changes without review.
+   */
+  async updateScenarioServices(appCode: string, scenarioCode: string): Promise<{ change: ChangeRequestView; skipped: { code: string; changeId: string }[] }> {
+    await this.require('designer', appCode);
+    const versions = await this.approvals.listDefinitionVersions({ code: scenarioCode });
+    const latest = versions.find((v) => v.status === 'published');
+    if (!latest) throw notFound('Published approval scenario');
+    const ids = new Set(versions.map((v) => v.id));
+    const current = new Map<string, ServiceVersionAdmin>();
+    for (const s of await this.catalog.listServiceVersions({ sysClassNames: await this.classesOf(appCode) })) if (s.status === 'published' && !current.has(s.code)) current.set(s.code, s);
+    const outdated = [...current.values()].filter((s) => s.approvalDefinitionVersionId && ids.has(s.approvalDefinitionVersionId) && s.approvalDefinitionVersionId !== latest.id);
+    if (!outdated.length) throw invalid('scenario_up_to_date', 'Every service of this app already uses the latest version of this scenario');
+    const skipped: { code: string; changeId: string }[] = [];
+    const ready: ServiceVersionAdmin[] = [];
+    for (const s of outdated) {
+      const open = await this.openServiceChange(s.code);
+      if (open) skipped.push({ code: s.code, changeId: open.id });
+      else ready.push(s);
+    }
+    if (!ready.length) throw conflict('services_being_changed', 'Every service to update is already being changed in another change request; finish those first');
+    const change = await this.createChange(appCode, {
+      title: `Use the latest ${latest.name} (v${latest.versionNo})`,
+      description: `Moves ${ready.map((s) => s.name).join(', ')} to version ${latest.versionNo} of the approval scenario ${latest.name}.`,
+    });
+    for (const s of ready) {
+      await this.addService(change.id, {
+        code: s.code, sysClassName: s.sysClassName, name: s.name, ...(s.nameAr ? { nameAr: s.nameAr } : {}),
+        description: s.description, ...(s.descriptionAr ? { descriptionAr: s.descriptionAr } : {}),
+        category: s.category, ...(s.categoryAr ? { categoryAr: s.categoryAr } : {}), keywords: s.keywords,
+        formVersionId: s.formVersionId, approvalDefinitionVersionId: latest.id, defaultPriority: s.defaultPriority,
+        ...(s.numberPrefix ? { numberPrefix: s.numberPrefix } : {}), typeSettings: s.typeSettings, payload: {},
+      });
+    }
+    return { change: await this.getChange(change.id), skipped };
   }
 
   async formVersion(id: string): Promise<FormVersionAdmin> {
@@ -331,8 +460,13 @@ export class StudioService {
   async addWorkflow(changeId: string, input: unknown): Promise<ChangeRequestView> {
     const c = await this.editableChange(changeId);
     const a = parse(approvalItemInput, input);
+    if (a.shared) {
+      await this.require('admin', null);
+      const existing = await this.approvals.listDefinitionVersions({ code: a.code });
+      if (existing.length && !existing[0]!.shared) throw conflict('definition_owned_elsewhere', `The code ${a.code} is already used by ${existing[0]!.appCode ?? 'a definition made outside the Studio'}`);
+    }
     await this.assertDefinitionInApp('approval', a.code, c.app_code);
-    const v = await this.approvals.createDefinitionVersion(a.code, a.name, a.spec, c.app_code);
+    const v = await this.approvals.createDefinitionVersion(a.code, a.name, a.spec, c.app_code, a.shared ?? false);
     await this.addItem(c, 'approval', v.versionId, a.code);
     return this.getChange(changeId);
   }
@@ -479,6 +613,21 @@ export class StudioService {
     if (!v.ok) throw invalid('change_invalid', 'Fix the validation errors before submitting', v.issues);
     await currentTx().query(`UPDATE app.studio_change_request SET status = 'in_review', submitted_at = now() WHERE tenant_id = $1 AND id = $2`, [user().tenantId, changeId]);
     await this.audit('change_submitted', { appCode: c.app_code, changeId });
+    // The app's publishers hear about it (the author cannot publish their own change).
+    const publishers = await currentTx().query<{ id: string }>(
+      `SELECT u.id FROM app.app_user u
+        WHERE u.tenant_id = $1 AND u.active AND NOT u.is_system AND u.id <> $2
+          AND EXISTS (SELECT 1 FROM app.studio_grants($1, u.id, now()) g
+                       WHERE g.role IN ('publisher', 'admin') AND (g.app_code IS NULL OR g.app_code = $3))`,
+      [user().tenantId, c.created_by, c.app_code],
+    );
+    await emitEvent(currentTx(), 'studio.change_submitted.v1', 'studio_change', changeId, user().tenantId, {
+      change_id: changeId,
+      app_code: c.app_code,
+      title: c.title,
+      author_id: c.created_by,
+      recipients: publishers.rows.map((r) => r.id),
+    });
     return this.getChange(changeId);
   }
 
@@ -518,6 +667,7 @@ export class StudioService {
     if (!comment.trim()) throw invalid('comment_required', 'Say what needs to change');
     await this.review(changeId, 'rejected', comment);
     await this.audit('change_rejected', { appCode: c.app_code, changeId, detail: { comment } });
+    await this.notifyAuthor(c, 'rejected', comment);
     return this.getChange(changeId);
   }
 
@@ -550,8 +700,22 @@ export class StudioService {
       }
     }
     await this.review(changeId, 'published', comment);
+    await this.notifyAuthor(c, 'published', comment);
     await this.audit('change_published', { appCode: c.app_code, changeId, detail: { items: items.map((i) => ({ kind: i.kind, code: i.definition_code, versionId: i.version_id })) } });
     return this.getChange(changeId);
+  }
+
+  /** Tells the author what became of the change they sent (published, or sent back with a note). */
+  private async notifyAuthor(c: { id: string; app_code: string; title: string; created_by: string }, outcome: 'published' | 'rejected', comment: string) {
+    await emitEvent(currentTx(), 'studio.change_reviewed.v1', 'studio_change', c.id, user().tenantId, {
+      change_id: c.id,
+      app_code: c.app_code,
+      title: c.title,
+      outcome,
+      comment,
+      reviewer_id: user().userId,
+      recipients: [c.created_by],
+    });
   }
 
   /** One-step rollback of a service to the version published before the current one. */
@@ -958,6 +1122,7 @@ export class StudioService {
     const owner = existing[0]?.appCode;
     if (existing.length && owner !== appCode) {
       if (owner === null && (await this.isTenantAdmin())) return;
+      if (kind === 'approval' && (existing[0] as DefinitionVersionView).shared) throw forbidden('shared_scenario_admin_only', `${definitionCode} is a shared approval scenario: only a Studio admin can change it`);
       throw conflict('definition_owned_elsewhere', `The code ${definitionCode} is already used by ${owner ?? 'a definition made outside the Studio'}`);
     }
   }

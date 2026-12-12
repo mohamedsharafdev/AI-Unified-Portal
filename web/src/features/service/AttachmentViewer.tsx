@@ -29,6 +29,11 @@ export function canView(f: AttachmentView): boolean {
 export const AttachmentViewContext = createContext<((f: AttachmentView, files: AttachmentView[]) => void) | null>(null);
 export const useViewAttachment = () => useContext(AttachmentViewContext);
 
+/** The file's link answered but the file could not be read: say so, not "cannot reach the server". */
+export class ViewFailed extends Error {
+  override name = 'ViewFailed';
+}
+
 /** A signed link for one file (it expires, so it is fetched on each use). */
 export function useDownload() {
   const { api } = useSession();
@@ -78,7 +83,7 @@ export function AttachmentViewer({
     queryFn: async ({ signal }) => {
       const { url } = await api.get<{ url: string }>(`/attachments/${file.id}/link`);
       const res = await fetch(url, { signal });
-      if (!res.ok) throw new Error(t('files.viewFailed'));
+      if (!res.ok) throw new ViewFailed(t('files.viewFailed'));
       return new Blob([await res.arrayBuffer()], { type: file.contentType });
     },
     enabled: !!kind,

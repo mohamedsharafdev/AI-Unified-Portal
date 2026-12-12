@@ -39,7 +39,8 @@
     "admin": "Administration",
     "waitingCount": "{{n}} waiting for you",
     "profile": "Profile",
-    "lists": "Your lists"
+    "lists": "Your lists",
+    "actions": "My actions"
   },
   "header": {
     "searchPlaceholder": "Search a request number or part of it, a person, a service or any answer",
@@ -50,7 +51,11 @@
     "light": "Light",
     "dark": "Dark",
     "appearance": "Appearance",
-    "languageTitle": "Language"
+    "languageTitle": "Language",
+    "textSize": "Text size",
+    "textNormal": "Normal",
+    "textLarge": "Large",
+    "searchOrAsk": "Search or ask Masar anything…"
   },
   "home": {
     "services": "Services",
@@ -123,6 +128,47 @@
       "approved": "Approved",
       "rejected": "Rejected",
       "done": "Done"
+    },
+    "mineEmptyShort": "None in progress",
+    "completedEmptyShort": "Nothing finished yet",
+    "req": {
+      "label": "Your requests at a glance",
+      "back": "{{n}} back with you",
+      "inApproval": "{{n}} in approval",
+      "yourTurn": "Waiting for you",
+      "returnedToYou": "returned to you",
+      "nothingForYou": "Nothing waits for you.",
+      "drafts_one": "{{n}} draft not sent yet",
+      "drafts_other": "{{n}} drafts not sent yet",
+      "sentWeek": "Sent this week",
+      "approvedMonth": "Approved this month",
+      "noneClosed": "nothing closed yet",
+      "rejected": "{{n}} rejected",
+      "approved": "{{n}} approved"
+    },
+    "studio": {
+      "label": "Your Studio work at a glance",
+      "designing": "Services I am designing",
+      "sentBack": "{{n}} sent back",
+      "drafts": "{{n}} drafts",
+      "toReview": "Waiting for your review",
+      "reviewIt": "Review and publish",
+      "fixIt": "Sent back to you",
+      "nothingToReview": "Nothing waits for your review.",
+      "inReview": "Sent for review",
+      "waitingPublisher": "Waiting for a publisher.",
+      "noneSent": "Nothing in review.",
+      "live": "Live services",
+      "publishedMonth": "{{n}} published this month",
+      "open": "Open Studio"
+    },
+    "sets": {
+      "label": "Figures to show",
+      "approvals": "Approvals",
+      "studio": "Studio",
+      "requests": "My requests",
+      "waiting_one": "{{count}} waits for you",
+      "waiting_other": "{{count}} wait for you"
     }
   },
   "service": {
@@ -323,7 +369,13 @@
     "pathDone": "{{done}} of {{total}} done",
     "filesList": "{{count}} files · click to preview",
     "filesList_one": "1 file · click to preview",
-    "closeHint": "Click outside the file or press Esc to close"
+    "closeHint": "Click outside the file or press Esc to close",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "submittedAgo": "Submitted {{ago}}",
+    "about": "About this request",
+    "priority": "Priority",
+    "email": "Requester email"
   },
   "approval": {
     "yourDecision": "Your decision",
@@ -432,7 +484,9 @@
       },
       "none": "No requests match what you asked.",
       "note": "The assistant only turns your question into filters. It sees nothing you cannot open, and the results come straight from the portal."
-    }
+    },
+    "askMasar": "Ask Masar",
+    "askHint": "Type a question, then ask Masar"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -1660,6 +1714,53 @@
       "autoSendHelp": "Off: the requester always reviews and confirms. On: when every value read is 90% sure or more and every required field was read, the request goes straight to approval; anything less waits for the requester.",
       "adminOnly": "Only tenant-wide Studio admins change this.",
       "saved": "Scan to fill saved"
+    },
+    "scenarios": {
+      "title": "Approval scenarios",
+      "subtitle": "Named approvals that any service can use. Change one here and move its services to the new version when you are ready.",
+      "tile": "Named approvals any service or module can use",
+      "new": "New scenario",
+      "newTitle": "New approval scenario",
+      "name": "Name",
+      "namePlaceholder": "e.g. Manager then Finance",
+      "owner": "Who can use it",
+      "sharedOption": "Shared: every module",
+      "ownerHelp": "A shared scenario can be used by any service in any module. Only Studio admins change it.",
+      "create": "Create and design it",
+      "changeTitle": "New approval scenario: {{name}}",
+      "editTitle": "Change the approval scenario {{name}}",
+      "shared": "Shared",
+      "stages_one": "{{count}} stage",
+      "stages_other": "{{count}} stages",
+      "noStages": "Not published yet",
+      "usedBy_one": "Used by {{count}} service",
+      "usedBy_other": "Used by {{count}} services",
+      "unused": "No service uses it yet.",
+      "latest": "Latest",
+      "older": "On v{{n}}",
+      "outdated_one": "{{count}} service in {{app}} still uses an older version.",
+      "outdated_other": "{{count}} services in {{app}} still use an older version.",
+      "update": "Move them to v{{n}}",
+      "updated": "A change request was opened. Send it for review to move the services.",
+      "skipped": "Left out because they are already being changed: {{list}}",
+      "edit": "Change it",
+      "openDraft": "Continue the draft (v{{n}})",
+      "draftElsewhere": "Draft v{{n}} in progress",
+      "empty": "No approval scenarios yet",
+      "emptyHint": "Create one, name it, and link services to it.",
+      "use": "Use a saved scenario",
+      "useAnother": "Use another scenario",
+      "pickTitle": "Choose an approval scenario",
+      "pick": "Scenario",
+      "pickPlaceholder": "Search by name",
+      "useIt": "Use this scenario",
+      "sharedNote": "Shared scenario: it is changed for every service from the Approval scenarios page.",
+      "copy": "Make an own copy for this service",
+      "manage": "Manage scenarios",
+      "duplicate": "Duplicate",
+      "duplicateTitle": "Duplicate “{{name}}”",
+      "duplicateHint": "Starts with the same stages, approvers and times ({{stages}}). Change what you need, then send it for review.",
+      "copyName": "{{name}} (copy)"
     }
   },
   "cw": {
@@ -1713,7 +1814,7 @@
     },
     "tabs": {
       "label": "Which requests",
-      "waiting": "Waiting for me",
+      "waiting": "Inbox",
       "mine": "My requests"
     },
     "mineHint": "Requests you sent that are still running.",
@@ -1801,6 +1902,14 @@
     "band": {
       "urgent": "Act now · {{count}}",
       "rest": "Everything else · {{count}}"
+    },
+    "module": {
+      "all": "All",
+      "case": "Case",
+      "cts": "CTS",
+      "itsm": "ITSM",
+      "soon": "Soon",
+      "label": "Module"
     }
   },
   "newRequest": {
@@ -1846,7 +1955,14 @@
     "decide": "{{who}} needs your decision on",
     "assigned": "Assigned to you:",
     "finished": "Your request finished:",
-    "openInbox": "Open the inbox"
+    "openInbox": "Open the inbox",
+    "approved": "Your request was approved:",
+    "rejected": "Your request was rejected:",
+    "returned": "Your request came back for changes:",
+    "studio": "Studio",
+    "review": "{{who}} sent a change for your review",
+    "published": "{{who}} published your change",
+    "sentBack": "{{who}} sent your change back with a note"
   },
   "back": {
     "label": "Back to {{to}}"
@@ -1856,5 +1972,40 @@
     "late": "{{time}} past the deadline",
     "left": "{{time}} left before the deadline",
     "used": "{{pct}}% of the time to decide used"
+  },
+  "servicesRail": {
+    "label": "Quick services",
+    "all": "All services",
+    "fold": "Fold to icons",
+    "unfold": "Show names"
+  },
+  "actions": {
+    "title": "My actions",
+    "hint": "Every request you approved, rejected or sent back, and where it is now.",
+    "did": {
+      "approve": "You approved at {{stage}}",
+      "reject": "You rejected at {{stage}}",
+      "return": "You sent back at {{stage}}"
+    },
+    "now": {
+      "with": "Now with {{stage}}",
+      "inProgress": "In progress",
+      "returned": "Back with the requester",
+      "done": "Completed",
+      "rejected": "Rejected"
+    },
+    "nowHeading": "Where it is now",
+    "when": "Your action",
+    "filter": {
+      "label": "Show",
+      "all": "All",
+      "open": "Not finished",
+      "closed": "Finished"
+    },
+    "empty": {
+      "all": "You have not decided on any request yet.",
+      "open": "Everything you acted on is finished.",
+      "closed": "Nothing you acted on has finished yet."
+    }
   }
 }

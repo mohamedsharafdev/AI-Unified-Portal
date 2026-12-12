@@ -1,11 +1,11 @@
 import { DirectionProvider, MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { lazy, Suspense, useMemo, useState } from 'react';
-import { Center, Loader } from '@mantine/core';
+import { lazy, useEffect, useMemo, useState } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { ApiError } from '../api/client';
 import { NewRequestPage } from '../features/home/NewRequestPage';
+import { MyActionsPage } from '../features/lists/MyActionsPage';
 import { TaskListPage } from '../features/lists/TaskListPage';
 import { dirOf, initialLanguage } from '../i18n/i18n';
 import { cssVariablesResolver, themeFor } from '../theme/theme';
@@ -49,6 +49,7 @@ const SearchPage = lazy(() =>
 const studio = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
   lazy(() => import('../studio/modules').then(load).then((m) => ({ default: m[name] })));
 const StudioHome = studio(() => import('../studio/StudioHome'), 'StudioHome');
+const ScenariosPage = studio(() => import('../studio/ScenariosPage'), 'ScenariosPage');
 const StudioAppPage = studio(() => import('../studio/AppPage'), 'AppPage');
 const StudioServicePage = studio(() => import('../studio/ServiceAdminPage'), 'ServiceAdminPage');
 const StudioChangePage = studio(() => import('../studio/ChangePage'), 'ChangePage');
@@ -69,17 +70,29 @@ const DashboardPage = studio(() => import('../studio/admin/InsightsPages'), 'Das
 const ReportPage = studio(() => import('../studio/admin/InsightsPages'), 'ReportPage');
 const SettingsPage = studio(() => import('../studio/admin/SettingsPage'), 'SettingsPage');
 
-const page = (el: React.ReactNode) => (
-  <Suspense
-    fallback={
-      <Center py="xl">
-        <Loader size="sm" />
-      </Center>
+// One loading boundary for every screen sits around the page in the Layout: navigations run as
+// transitions, so the screen you are on stays until the next one is ready (no blank flash).
+const page = (el: React.ReactNode) => el;
+
+/** The everyday screens, fetched in the background once the portal is idle, so opening them is instant. */
+const everyday = [
+  () => import('../features/inbox/InboxPage'),
+  () => import('../features/request/RequestPage'),
+  () => import('../features/service/ServicePage'),
+  () => import('../features/search/SearchPage'),
+  () => import('../features/delegation/DelegationPage'),
+];
+function usePrefetchScreens() {
+  useEffect(() => {
+    const run = () => everyday.forEach((load) => void load().catch(() => undefined));
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(run, { timeout: 4000 });
+      return () => window.cancelIdleCallback(id);
     }
-  >
-    {el}
-  </Suspense>
-);
+    const id = setTimeout(run, 1500);
+    return () => clearTimeout(id);
+  }, []);
+}
 
 // Created after sign-in completes, so it starts from the path the user came back to
 // (not the /auth/callback URL the IdP redirected to).
@@ -117,9 +130,11 @@ const routes = () =>
               path: '/tasks/archived',
               element: <TaskListPage key="archived" kind="archived" />,
             },
+            { path: '/tasks/actions', element: page(<MyActionsPage />) },
             { path: '/delegation', element: page(<DelegationPage />) },
             { path: '/search', element: page(<SearchPage />) },
             { path: '/studio', element: page(<StudioHome />) },
+            { path: '/studio/scenarios', element: page(<ScenariosPage />) },
             { path: '/studio/apps/:app', element: page(<StudioAppPage />) },
             { path: '/studio/apps/:app/services/:code', element: page(<StudioServicePage />) },
             { path: '/studio/changes/:id', element: page(<StudioChangePage />) },
@@ -148,6 +163,7 @@ const routes = () =>
 
 function Routes() {
   const [router] = useState(routes);
+  usePrefetchScreens();
   return <RouterProvider router={router} />;
 }
 

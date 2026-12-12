@@ -24,6 +24,9 @@ const sand: MantineColorsTuple = ['#f4f6fa', '#eef1f6', '#e3e8ef', '#cdd5e0', '#
 // Red for rejections and destructive actions, deep enough that red text passes AA on the canvas too.
 const red: MantineColorsTuple = ['#fdecec', '#f9d4d4', '#f0a8a8', '#e57b7b', '#d95656', '#c94040', '#b83232', '#a12a2a', '#862323', '#6b1b1b'];
 
+// Approved: a deep, quiet green for one meaning only, a request or step that ended in approval (and work done or published).
+const green: MantineColorsTuple = ['#e8f5ee', '#cfe9db', '#a3d4b9', '#74bd95', '#4ca878', '#2f9563', '#1f8254', '#176b45', '#125839', '#0c432b'];
+
 // The logo's gold ring: counts and highlights on the deep frame only, never text on white.
 const gold: MantineColorsTuple = ['#fdf6d6', '#fbeeb0', '#f7e083', '#f2d052', '#e0b400', '#c9a100', '#a88500', '#7a6200', '#5e4b00', '#3f3200'];
 
@@ -40,13 +43,13 @@ function frameOf(darkest: string): string {
 export const theme = createTheme({
   primaryColor: 'brand',
   primaryShade: { light: 6, dark: 4 },
-  // Five colours only (navy, blue, gold, red, greys): Mantine's other hues map onto them, so no screen can drift.
+  // Six colours only (navy, blue, green for approved, gold, red, greys): Mantine's other hues map onto them, so no screen can drift.
   colors: {
     brand,
     sand,
     gold,
     red,
-    green: brand,
+    green,
     teal: brand,
     blue: brand,
     cyan: brand,
@@ -116,7 +119,7 @@ export const theme = createTheme({
 const READABLE_TEXT = (t: Parameters<CSSVariablesResolver>[0]): Record<string, string> => ({
   brand: t.colors.brand![7]!,
   sand: t.colors.sand![7]!,
-  green: t.colors.brand![7]!,
+  green: t.colors.green![7]!,
   red: t.colors.red![9]!,
   blue: t.colors.brand![7]!,
   teal: t.colors.brand![7]!,
@@ -201,7 +204,7 @@ export const STATE_COLOR: Record<string, string> = {
   open: 'brand',
   in_progress: 'blue',
   on_hold: 'yellow',
-  resolved: 'teal',
+  resolved: 'green',
   closed: 'green',
   cancelled: 'sand',
 };

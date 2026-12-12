@@ -1,5 +1,5 @@
 import { Badge, Card, Group, Stack, Text, Title, UnstyledButton } from '@mantine/core';
-import { IconApps, IconArrowNarrowRight } from '@tabler/icons-react';
+import { IconApps, IconArrowNarrowRight, IconRoute } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -66,6 +66,26 @@ export function StudioHome() {
                 </UnstyledButton>
               </Card>
             ))}
+            {!!apps.data?.length && (
+              <Card className={classes.panel} padding={0}>
+                <UnstyledButton component={Link} to="/studio/scenarios" className={classes.tileLink} p="lg">
+                  <Stack gap="xs">
+                    <Group justify="space-between" align="flex-start" wrap="nowrap" mb={4}>
+                      <span className={classes.appIcon} aria-hidden>
+                        <IconRoute size={22} stroke={1.7} />
+                      </span>
+                      <IconArrowNarrowRight size={18} className={`${classes.flipRtl} ${classes.tileArrow}`} aria-hidden />
+                    </Group>
+                    <Title order={2} size="h3">
+                      {t('studio.scenarios.title')}
+                    </Title>
+                    <Text size="sm" c="var(--app-text-muted)" lineClamp={2}>
+                      {t('studio.scenarios.tile')}
+                    </Text>
+                  </Stack>
+                </UnstyledButton>
+              </Card>
+            )}
           </div>
         )}
       </QueryState>

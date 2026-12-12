@@ -6,6 +6,8 @@ import {
   Group,
   Popover,
   SegmentedControl,
+  Skeleton,
+  Stack,
   Text,
   Tooltip,
   UnstyledButton,
@@ -20,6 +22,7 @@ import {
   IconInbox,
   IconLogout,
   IconLayoutGrid,
+  IconHistory,
   IconRosetteDiscountCheck,
   IconSearch,
   IconSettings,
@@ -27,7 +30,7 @@ import {
   IconUserShare,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import type { Counters } from '../api/types';
@@ -37,7 +40,10 @@ import { logoUrl, useBranding, usePortalName } from './branding';
 import { formatNumber } from './format';
 import { PersonAvatar } from '../components/PersonAvatar';
 import classes from './Layout.module.css';
+import { type TextSize, useTextSize } from './textSize';
+import { ServicesRail } from './ServicesRail';
 import { useSession } from './session';
+import { useGreeting } from './greeting';
 
 interface RailLink {
   to: string;
@@ -64,10 +70,14 @@ export function Layout() {
   const portalName = usePortalName();
   const { api, me, language, setLanguage, auth } = useSession();
   const { colorScheme, setColorScheme } = useMantineColorScheme();
+  const [textSize, setTextSize] = useTextSize();
   const location = useLocation();
   const navigate = useNavigate();
   const [accountOpen, setAccountOpen] = useState(false);
   const phone = useMediaQuery('(max-width: 47.99em)', false, { getInitialValueInEffect: false });
+  // Wide screens: no top bar; the page bar (greeting, search, language, bell) sits atop the content.
+  const wideBar = useMediaQuery('(min-width: 75em)', false, { getInitialValueInEffect: false });
+  const greeting = useGreeting();
   const searchRef = useRef<HTMLInputElement>(null);
   const mainRef = useRef<HTMLDivElement>(null);
 
@@ -88,6 +98,8 @@ export function Layout() {
     { to: '/tasks/inbox', label: t('nav.inbox'), icon: IconInbox, count: waiting, match: ['/requests/'] },
     { to: '/tasks/draft', label: t('nav.draft'), icon: IconFileDescription, match: ['/drafts/'] },
     { to: '/tasks/completed', label: t('nav.completed'), icon: IconRosetteDiscountCheck },
+    // What I approved, rejected or returned; on phones it sits in the profile panel instead.
+    ...(phone ? [] : [{ to: '/tasks/actions', label: t('nav.actions'), icon: IconHistory }]),
   ];
   const tools: RailLink[] = [
     ...(admin ? [{ to: '/studio/dashboard', label: t('nav.reports'), icon: IconChartBar }] : []),
@@ -119,15 +131,16 @@ export function Layout() {
 
   const logo =
     branding?.logoVersion && slug ? (
-      <img src={logoUrl(slug, branding.logoVersion)} height={phone ? 32 : 44} alt="" className={classes.tenantLogo} />
+      <img src={logoUrl(slug, branding.logoVersion)} height={phone ? 32 : wideBar ? 64 : 44} alt="" className={classes.tenantLogo} />
     ) : (
-      <img src="/brand-mark.png" width={phone ? 32 : 44} height={phone ? 32 : 44} alt="" className={classes.brandMark} />
+      <img src="/brand-mark.png" width={phone ? 32 : wideBar ? 64 : 44} height={phone ? 32 : wideBar ? 64 : 44} alt="" className={classes.brandMark} />
     );
 
   // The profile panel: what is not on the rail. Studio and Settings join it on phones, where the bottom bar has no room.
   const lists = [
     ...(phone && studio ? [{ to: '/studio', label: t('nav.studio'), icon: <IconTopologyStar3 size={18} stroke={1.6} />, n: undefined }] : []),
     ...(phone && admin ? [{ to: '/studio/settings', label: t('nav.settings'), icon: <IconSettings size={18} stroke={1.6} />, n: undefined }] : []),
+    ...(phone ? [{ to: '/tasks/actions', label: t('nav.actions'), icon: <IconHistory size={18} stroke={1.6} />, n: undefined }] : []),
     { to: '/tasks/archived', label: t('nav.archived'), icon: <IconArchive size={18} stroke={1.6} />, n: c?.archived },
     { to: '/delegation', label: t('nav.delegation'), icon: <IconUserShare size={18} stroke={1.6} />, n: undefined },
   ];
@@ -172,6 +185,19 @@ export function Layout() {
     />
   );
 
+  const textSizeSwitch = (
+    <SegmentedControl
+      size="xs"
+      value={textSize}
+      onChange={(v) => setTextSize(v as TextSize)}
+      data={[
+        { value: 'normal', label: t('header.textNormal') },
+        { value: 'large', label: t('header.textLarge') },
+      ]}
+      aria-label={t('header.textSize')}
+    />
+  );
+
   const profilePanel = (
     <Popover.Dropdown p={6} role="dialog" aria-label={t('header.account')}>
       <Group gap="sm" px="sm" py="xs" wrap="nowrap">
@@ -193,6 +219,10 @@ export function Layout() {
       <Group justify="space-between" px="sm" py={6} wrap="nowrap">
         <Text size="sm">{t('header.appearance')}</Text>
         {themeSwitch}
+      </Group>
+      <Group justify="space-between" px="sm" py={6} wrap="nowrap">
+        <Text size="sm">{t('header.textSize')}</Text>
+        {textSizeSwitch}
       </Group>
       <Divider my={4} />
       <nav aria-label={t('nav.lists')} onClick={(e) => (e.target as HTMLElement).closest('a') && setAccountOpen(false)}>
@@ -218,104 +248,182 @@ export function Layout() {
     </Popover.Dropdown>
   );
 
+  // The account panel opens from the profile item of the rail (the bottom bar on phones).
+  const account = (target: ReactNode) => (
+    <Popover
+      position={phone ? 'top-end' : language === 'ar' ? (wideBar ? 'left-end' : 'left-start') : wideBar ? 'right-end' : 'right-start'}
+      width={300}
+      shadow="md"
+      radius="md"
+      offset={phone ? 10 : 14}
+      opened={accountOpen}
+      onChange={setAccountOpen}
+      trapFocus
+      returnFocus
+      transitionProps={{ transition: 'pop', duration: 0 }}
+    >
+      <Popover.Target>{target}</Popover.Target>
+      {profilePanel}
+    </Popover>
+  );
+
+  const profileItem = account(
+    <UnstyledButton
+      className={`${classes.railItem} ${classes.railProfile}`}
+      onClick={() => setAccountOpen((o) => !o)}
+      aria-expanded={accountOpen}
+      aria-haspopup="dialog"
+    >
+      <span className={classes.railIcon}>
+        <PersonAvatar
+          userId={me.id}
+          size={phone ? 30 : wideBar ? 38 : 44}
+          radius="xl"
+          color="brand"
+          variant="filled"
+          name={me.displayName}
+          className={classes.railAvatar}
+          aria-hidden
+        />
+      </span>
+      <span className={classes.railLabel}>{t('nav.profile')}</span>
+    </UnstyledButton>,
+  );
+
   return (
     <div className={classes.shell}>
       <a href="#main" className={classes.skip}>
         {t('app.skipToContent')}
       </a>
+      {/* Wide screens: the logo stands above the rail, on the line of the greeting. */}
+      {wideBar && (
+        <Link to="/tasks/inbox" className={classes.railLogo} aria-label={portalName}>
+          {logo}
+        </Link>
+      )}
       <nav aria-label={t('nav.main')} className={classes.rail}>
-        <Popover
-          position={phone ? 'top-end' : language === 'ar' ? 'left-start' : 'right-start'}
-          width={300}
-          shadow="md"
-          radius="md"
-          offset={phone ? 10 : 14}
-          opened={accountOpen}
-          onChange={setAccountOpen}
-          trapFocus
-          returnFocus
-          transitionProps={{ transition: 'pop', duration: 0 }}
-        >
-          <Popover.Target>
-            <UnstyledButton
-              className={`${classes.railItem} ${classes.railProfile}`}
-              onClick={() => setAccountOpen((o) => !o)}
-              aria-expanded={accountOpen}
-              aria-haspopup="dialog"
-            >
-              <span className={classes.railIcon}>
-                <PersonAvatar
-                  userId={me.id}
-                  size={phone ? 30 : 44}
-                  radius="xl"
-                  color="brand"
-                  variant="filled"
-                  name={me.displayName}
-                  className={classes.railAvatar}
-                  aria-hidden
-                />
-              </span>
-              <span className={classes.railLabel}>{t('nav.profile')}</span>
-            </UnstyledButton>
-          </Popover.Target>
-          {profilePanel}
-        </Popover>
-        <span className={classes.railSep} aria-hidden />
+        {!wideBar && (
+          <>
+            {profileItem}
+            <span className={classes.railSep} aria-hidden />
+          </>
+        )}
         {rail.map(railItem)}
         {tools.length > 0 && <span className={classes.railSep} aria-hidden />}
         {tools.filter((l) => !(phone && l.to === '/studio')).map(railItem)}
         {/* Settings sit at the foot of the rail card, apart from the daily lists. */}
-        {admin && !phone && <div className={classes.railFoot}>{railItem({ to: '/studio/settings', label: t('nav.settings'), icon: IconSettings })}</div>}
+        {!phone && (admin || wideBar) && (
+          <div className={classes.railFoot}>
+            {admin && railItem({ to: '/studio/settings', label: t('nav.settings'), icon: IconSettings })}
+            {/* Wide screens: the logo heads the rail, so your account sits at its foot. */}
+            {wideBar && profileItem}
+          </div>
+        )}
       </nav>
       <div className={classes.frame}>
-        <header className={classes.header}>
-          <div className={classes.bar}>
-            <UnstyledButton component={Link} to="/tasks/inbox" className={classes.brand}>
-              {logo}
-              <span className={classes.brandText}>
-                <Text component="span" fw={600} lineClamp={1} display="block" className={classes.brandName}>
-                  {portalName}
-                </Text>
-                <Text component="span" display="block" className={classes.brandHint} visibleFrom="sm">
-                  {t('nav.portalHint')}
-                </Text>
-              </span>
-            </UnstyledButton>
+        {!wideBar && (
+          <header className={classes.header}>
+            <div className={classes.bar}>
+              <UnstyledButton component={Link} to="/tasks/inbox" className={classes.brand}>
+                {logo}
+                <span className={classes.brandText}>
+                  <Text component="span" fw={600} lineClamp={1} display="block" className={classes.brandName}>
+                    {portalName}
+                  </Text>
+                  <Text component="span" display="block" className={classes.brandHint} visibleFrom="sm">
+                    {t('nav.portalHint')}
+                  </Text>
+                </span>
+              </UnstyledButton>
 
-            <Box role="search" className={classes.search} visibleFrom="md">
-              <QuickSearch inputRef={searchRef} />
-            </Box>
+              <Box role="search" className={classes.search} visibleFrom="md">
+                <QuickSearch inputRef={searchRef} />
+              </Box>
 
-            <Group gap={6} ms="auto" wrap="nowrap" className={classes.right}>
-              <ActionIcon component={Link} to="/search" variant="subtle" color="gray" size={38} radius="md" hiddenFrom="md" aria-label={t('header.search')}>
-                <IconSearch size={20} stroke={1.7} />
-              </ActionIcon>
-              <Button
-                component={Link}
-                to="/services"
-                leftSection={<IconLayoutGrid size={17} stroke={2} />}
-                className={classes.newBtn}
-                visibleFrom="sm"
-                radius="md"
-              >
-                {t('newRequest.button')}
-              </Button>
-              <Tooltip label={t('newRequest.button')}>
-                <ActionIcon component={Link} to="/services" size={38} radius="xl" hiddenFrom="sm" aria-label={t('newRequest.button')}>
-                  <IconLayoutGrid size={20} />
+              <Group gap={6} ms="auto" wrap="nowrap" className={classes.right}>
+                <ActionIcon component={Link} to="/search" variant="subtle" color="gray" size={38} radius="md" hiddenFrom="md" aria-label={t('header.search')}>
+                  <IconSearch size={20} stroke={1.7} />
                 </ActionIcon>
+                <Button
+                  component={Link}
+                  to="/services"
+                  leftSection={<IconLayoutGrid size={17} stroke={2} />}
+                  className={classes.newBtn}
+                  visibleFrom="sm"
+                  hiddenFrom="lg" /* wide screens have "All services" at the top of the services rail */
+                  radius="md"
+                >
+                  {t('newRequest.button')}
+                </Button>
+                <Tooltip label={t('newRequest.button')}>
+                  <ActionIcon component={Link} to="/services" size={38} radius="xl" hiddenFrom="sm" aria-label={t('newRequest.button')}>
+                    <IconLayoutGrid size={20} />
+                  </ActionIcon>
+                </Tooltip>
+                <NotificationsMenu />
+              </Group>
+            </div>
+          </header>
+        )}
+
+        <ServicesRail />
+        <main id="main" tabIndex={-1} className={classes.main}>
+          {wideBar && (
+            <div className={classes.pageBar}>
+              <div className={classes.pageTitle}>
+                <span className={classes.pageHello}>
+                  <GreetingText hello={greeting.hello} name={greeting.name} />
+                </span>
+                <span className={classes.pageDate}>{greeting.today}</span>
+              </div>
+              <Box role="search" className={classes.pageSearch}>
+                <QuickSearch inputRef={searchRef} />
+              </Box>
+              <Tooltip label={t('header.languageTitle')}>
+                <UnstyledButton
+                  className={classes.langBtn}
+                  onClick={() => void setLanguage(language === 'ar' ? 'en' : 'ar')}
+                  lang={language === 'ar' ? 'en' : 'ar'}
+                  aria-label={language === 'ar' ? 'EN · English' : 'ع · العربية'}
+                >
+                  {language === 'ar' ? 'EN' : 'ع'}
+                </UnstyledButton>
               </Tooltip>
               <NotificationsMenu />
-            </Group>
-          </div>
-        </header>
-
-        <main id="main" tabIndex={-1} className={classes.main}>
+            </div>
+          )}
           <div ref={mainRef} className={classes.content}>
-            <Outlet />
+            <Suspense fallback={<PageLoading />}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>
     </div>
+  );
+}
+
+/** While a screen's code loads for the first time: the shape of a page, not a spinner. */
+function PageLoading() {
+  const { t } = useTranslation();
+  return (
+    <Stack gap="md" py="md" role="status" aria-label={t('app.loading')} aria-busy>
+      <Skeleton height={26} width="34%" radius="md" />
+      <Skeleton height={14} width="52%" radius="xl" />
+      <Skeleton height={180} radius="lg" mt="sm" />
+    </Stack>
+  );
+}
+
+/** "Good evening, Omar": the greeting light, the name bold. */
+function GreetingText({ hello, name }: { hello: string; name: string }) {
+  const at = name ? hello.lastIndexOf(name) : -1;
+  if (at < 0) return <>{hello}</>;
+  return (
+    <>
+      <span className={classes.pageHelloLight}>{hello.slice(0, at)}</span>
+      {name}
+      {hello.slice(at + name.length)}
+    </>
   );
 }

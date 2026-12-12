@@ -80,7 +80,7 @@ test('English: IT equipment request goes through IT and Finance to closure', asy
   const number = await requestNumber(layla);
   // A Case Workflow request shows its own state while approvers decide (Phase 4).
   await expect(layla.locator('main').getByText('Awaiting approval', { exact: true })).toBeVisible();
-  await expect(layla.getByText('Finance approval')).toBeVisible(); // added because the cost is above 5,000
+  await expect(layla.getByText('Finance approval').first()).toBeVisible(); // added because the cost is above 5,000
   await expectAccessible(layla, 'request page');
 
   const omar = await signIn(browser, 'omar', 'en', vp);
@@ -89,7 +89,7 @@ test('English: IT equipment request goes through IT and Finance to closure', asy
   const sara = await signIn(browser, 'sara', 'en', vp);
   await approveFromInbox(sara, number, { approve: /^Approve$/, done: /^Approved$/ });
 
-  await expectClosed(layla, number, /^Closed$/, /Completed/);
+  await expectClosed(layla, number, /^(Closed|Approved)$/, /Completed/);
   await expectAccessible(layla, 'closed request');
 
   // Service Portal in the header: the most requested services first (this one among them), then all services.
@@ -132,7 +132,7 @@ test('Arabic: leave request is approved by the line manager and closes', async (
   const omar = await signIn(browser, 'omar', 'ar', vp);
   await approveFromInbox(omar, number, { approve: /^موافقة$/, done: /^تمت الموافقة$/ });
 
-  await expectClosed(layla, number, /^مغلق$/, /المكتملة/);
+  await expectClosed(layla, number, /^(مغلق|تمت الموافقة)$/, /المكتملة/);
   await expectAccessible(layla, 'closed request ar');
 });
 

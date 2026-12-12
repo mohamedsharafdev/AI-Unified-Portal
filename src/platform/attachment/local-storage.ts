@@ -139,6 +139,8 @@ export class DevStorageController {
   async get(@Param('token') token: string, @Res() res: Response): Promise<void> {
     if (this.config.STORAGE_DRIVER !== 'local') throw new NotFoundException();
     const g = verify(token, 'get');
+    // A file whose bytes are gone (say, the container was recreated) answers 404, not a dropped connection.
+    if (!(await this.storage.head(g.k))) throw new NotFoundException();
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(g.t)}`);
     res.setHeader('Content-Type', 'application/octet-stream');
     await pipeline(await this.storage.read(g.k), res);

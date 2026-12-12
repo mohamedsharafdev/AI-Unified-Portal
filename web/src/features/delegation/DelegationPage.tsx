@@ -17,7 +17,7 @@ import classes from './DelegationPage.module.css';
 
 type Status = 'active' | 'scheduled' | 'ended' | 'revokedState';
 const STATUS_COLOR: Record<Status, string> = {
-  active: 'green',
+  active: 'brand',
   scheduled: 'brand',
   ended: 'sand',
   revokedState: 'sand',

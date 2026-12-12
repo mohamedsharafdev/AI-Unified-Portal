@@ -56,6 +56,17 @@ export class StudioController {
     return this.studio.forms(app);
   }
 
+  @Get('scenarios')
+  scenarios() {
+    return this.studio.scenarios();
+  }
+
+  @Post('apps/:app/scenarios/:code/update-services')
+  @HttpCode(200)
+  updateScenarioServices(@Param('app') app: string, @Param('code') code: string) {
+    return this.studio.updateScenarioServices(app, code);
+  }
+
   @Get('apps/:app/workflows')
   workflows(@Param('app') app: string) {
     return this.studio.workflows(app);

@@ -16,7 +16,7 @@
   color: #e6edf8;
   /* Arabic labels need a joining Arabic face; monospace fonts have none. */
   font-family: 'IBM Plex Mono', 'IBM Plex Sans Arabic', ui-monospace, monospace;
-  font-size: 13.5px;
+  font-size: rem(13.5px);
   line-height: 1.6;
 }
 

@@ -6,7 +6,7 @@ import { currentDbContext, currentTx } from '../shared/database/request-context'
 import { invalid } from '../shared/errors/domain-error';
 import type { DomainEvent } from '../shared/events/domain-event';
 import { compileCached } from '../shared/expression/expression';
-import { render } from './template';
+import { escapeHtml, render } from './template';
 
 const recipientSpec = z.union([
   z.enum(['requester', 'assignee', 'approvers']),
@@ -25,6 +25,9 @@ export const templateInputSchema = z.object({
     .refine((b) => b.some((x) => x.locale === 'en'), 'an English body is required as fallback'),
 });
 export type TemplateInput = z.infer<typeof templateInputSchema>;
+
+/** Studio review events; their emails use built-in wording (no template). */
+export const STUDIO_REVIEW_EVENTS = ['studio.change_submitted.v1', 'studio.change_reviewed.v1'] as const;
 
 /** Event types the engine listens to; templates select among them. */
 export const NOTIFIABLE_EVENTS = [
@@ -88,6 +91,47 @@ export class NotificationService {
   }
 
   /** Called by the consumer inside the worker transaction. Returns the number of messages queued. */
+  /**
+   * Studio review emails: "X sent a change for your review" to the app's publishers, and
+   * "X published your change" / "X sent your change back" to its author. The recipients were
+   * worked out by the Studio when the event was written.
+   */
+  async planStudioEvent(event: DomainEvent): Promise<number> {
+    const tx = currentTx();
+    const p = event.payload as { change_id: string; title: string; outcome?: 'published' | 'rejected'; comment?: string; author_id?: string; reviewer_id?: string; recipients?: string[] };
+    if (!p.recipients?.length) return 0;
+    const actorId = event.type === 'studio.change_submitted.v1' ? p.author_id : p.reviewer_id;
+    const people = await tx.query<{ id: string; email: string; display_name: string; locale: string }>(
+      `SELECT id, email, display_name, locale FROM app.app_user WHERE tenant_id = $1 AND id = ANY ($2::uuid[])`,
+      [event.tenantId, [...p.recipients, actorId].filter(Boolean)],
+    );
+    const actor = people.rows.find((u) => u.id === actorId)?.display_name ?? '';
+    const ref = `CR-${p.change_id.slice(-6).toUpperCase()}`;
+    const link = `${this.config.PORTAL_BASE_URL}/studio/changes/${p.change_id}`;
+    let queued = 0;
+    for (const u of people.rows.filter((x) => p.recipients!.includes(x.id) && x.email)) {
+      const ar = u.locale.startsWith('ar');
+      const line =
+        event.type === 'studio.change_submitted.v1'
+          ? ar ? `${actor} أرسل تعديلًا لمراجعتك قبل النشر` : `${actor} sent a change for your review`
+          : p.outcome === 'published'
+            ? ar ? `${actor} نشر تعديلك` : `${actor} published your change`
+            : ar ? `${actor} أعاد إليك التعديل بملاحظة` : `${actor} sent your change back with a note`;
+      const note = p.outcome === 'rejected' && p.comment ? `<p style="border-inline-start:3px solid #c9a227;padding-inline-start:10px">${escapeHtml(p.comment)}</p>` : '';
+      const body =
+        `<div dir="${ar ? 'rtl' : 'ltr'}"><p>${escapeHtml(line)}: <strong>${escapeHtml(p.title)}</strong> (${ref})</p>${note}` +
+        `<p><a href="${escapeHtml(link)}">${ar ? 'افتح التعديل' : 'Open the change'}</a></p></div>`;
+      const r = await tx.query(
+        `INSERT INTO app.notification_message (tenant_id, event_id, studio_change_id, recipient_id, channel, address, locale, subject, body)
+         VALUES ($1, $2, $3, $4, 'email', $5, $6, $7, $8)
+         ON CONFLICT (tenant_id, event_id, recipient_id) WHERE template_id IS NULL DO NOTHING`,
+        [event.tenantId, event.id, p.change_id, u.id, u.email, u.locale, `${line} · ${p.title} (${ref})`, body],
+      );
+      queued += r.rowCount ?? 0;
+    }
+    return queued;
+  }
+
   async planForEvent(event: DomainEvent): Promise<number> {
     const tx = currentTx();
     const tenantId = event.tenantId;

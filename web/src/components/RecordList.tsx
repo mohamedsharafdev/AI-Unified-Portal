@@ -1,7 +1,7 @@
 import { Anchor, Card, Group, Stack, Table, Text, UnstyledButton } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import classes from './RecordList.module.css';
 
 export interface RecordRow {
@@ -27,11 +27,23 @@ export function RecordList({
   rows,
   headings,
   label,
+  onOpen,
+  openId,
 }: {
   rows: RecordRow[];
   headings: { number: string; title: string; status: string; date: string };
   label: string;
+  /** Quick view: a plain click on a row opens it beside the list; Ctrl/Cmd-click still opens the page. */
+  onOpen?: (id: string) => void;
+  openId?: string | null;
 }) {
+  const navigate = useNavigate();
+  // One click: the quick view. A double click: the full page (the link's own target).
+  const opener = (id: string) => (e: React.MouseEvent) => {
+    if (!onOpen || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0 || e.detail >= 2) return;
+    e.preventDefault();
+    onOpen(id);
+  };
   const wide = useMediaQuery('(min-width: 48em)', false, {
     getInitialValueInEffect: false,
   });
@@ -40,7 +52,7 @@ export function RecordList({
       <Stack gap="sm" aria-label={label} role="list">
         {rows.map((r) => (
           <Card key={r.id} padding="md" role="listitem" className={classes.card}>
-            <UnstyledButton component={Link} to={r.href} className={classes.cardLink}>
+            <UnstyledButton component={Link} to={r.href} className={classes.cardLink} onClick={opener(r.id)}>
               <Group justify="space-between" gap="sm" wrap="nowrap" mb={4}>
                 <Text size="sm" ff="monospace" c="var(--app-text-muted)">
                   {r.number}
@@ -83,9 +95,19 @@ export function RecordList({
         </Table.Thead>
         <Table.Tbody>
           {rows.map((r) => (
-            <Table.Tr key={r.id}>
+            <Table.Tr
+              key={r.id}
+              className={onOpen ? classes.openable : undefined}
+              data-open={openId === r.id || undefined}
+              onClick={(e) => {
+                // The whole row opens the quick view; the number stays the link for the keyboard.
+                if (!onOpen || (e.target as HTMLElement).closest('a,button,input')) return;
+                if (e.detail >= 2) void navigate(r.href);
+                else onOpen(r.id);
+              }}
+            >
               <Table.Td>
-                <Anchor component={Link} to={r.href} ff="monospace" size="sm" fw={500}>
+                <Anchor component={Link} to={r.href} ff="monospace" size="sm" fw={500} onClick={opener(r.id)} aria-current={openId === r.id || undefined}>
                   {r.number}
                 </Anchor>
               </Table.Td>

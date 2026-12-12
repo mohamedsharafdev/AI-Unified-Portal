@@ -126,6 +126,8 @@ export interface WorkflowVersion {
   code: string;
   name: string;
   appCode: string | null;
+  /** A shared approval scenario: any app and service may link to it. */
+  shared?: boolean;
   versionNo: number;
   status: VersionStatus;
   spec: WorkflowSpec;
@@ -274,3 +276,15 @@ export function can(me: StudioMe | undefined, role: StudioRole, app?: string | n
 }
 
 export const emptyText = (): LocalizedText => ({ en: '', ar: '' });
+
+/** A named approval scenario, its latest versions and the services linked to it (GET /studio/scenarios). */
+export interface Scenario {
+  code: string;
+  name: string;
+  appCode: string | null;
+  shared: boolean;
+  published: { versionId: string; versionNo: number; publishedAt: string | null; stages: { name: string; nameAr?: string }[] } | null;
+  draft: { versionId: string; versionNo: number; changeId: string | null } | null;
+  usedBy: { appCode: string; code: string; name: string; nameAr: string | null; versionNo: number; latest: boolean }[];
+  canEdit: boolean;
+}

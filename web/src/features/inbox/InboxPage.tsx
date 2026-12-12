@@ -1,13 +1,29 @@
-import { Avatar, Badge, Button, Card, Checkbox, Group, Popover, Table, Text, Textarea, TextInput, UnstyledButton, VisuallyHidden } from '@mantine/core';
-import { useMediaQuery } from '@mantine/hooks';
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Checkbox,
+  Group,
+  Popover,
+  SegmentedControl,
+  Table,
+  Text,
+  Textarea,
+  TextInput,
+  UnstyledButton,
+  VisuallyHidden,
+} from '@mantine/core';
+import { useLocalStorage, useMediaQuery } from '@mantine/hooks';
 import { IconCheck, IconChecklist, IconClipboardText, IconSearch, IconSend, IconX } from '@tabler/icons-react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import type { InboxItem, MyDecisions, Page, TaskView } from '../../api/types';
-import { formatDateTime, formatNumber, intlLocale } from '../../app/format';
+import { formatDateTime, formatNumber } from '../../app/format';
 import { useSession } from '../../app/session';
+import { useGreeting } from '../../app/greeting';
 import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
 import { QueryState } from '../../components/QueryState';
@@ -16,10 +32,16 @@ import { useUserNames } from '../../components/useUserNames';
 import { CompletedCard, MyRequestsCard } from '../home/RequestCards';
 import { RequestView } from '../request/RequestPage';
 import { InboxFigures, urgencyOf } from './InboxFigures';
+import { QuickOpenContext } from '../lists/quickOpen';
+import { RequesterFigures } from './RequesterFigures';
+import { StudioFigures, useStudioMaker, useStudioWork } from './StudioFigures';
+
+type FigSet = 'approvals' | 'studio' | 'requests';
 import { PriorityBars } from '../../components/PriorityBars';
 import { SlaRing } from '../../components/SlaRing';
 import classes from './InboxPage.module.css';
-import { Done, type Item, type QuickDecision, type QuickProps, QuickActions, typeOf, useQuickDecisions, waited } from './quick';
+import { Done, type Item, type QuickDecision, type QuickProps, moduleOf, QuickActions, typeOf, useQuickDecisions, waited } from './quick';
+import { ModuleChips, moduleCounts } from './ModuleChips';
 
 const PAGE = 25;
 /** Your own requests under the work waiting for you; the full list is one click away. */
@@ -38,7 +60,7 @@ const REFRESH_MS = 30_000;
  */
 export function InboxPage() {
   const { t } = useTranslation();
-  const { api, language, me } = useSession();
+  const { api, language } = useSession();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const openId = params.get('open');
@@ -55,9 +77,8 @@ export function InboxPage() {
   // Ages are measured from when the list was opened (rows refresh with the data).
   const [now] = useState(() => Date.now());
   // The greeting after sign-in: good morning / afternoon / evening, and today's date at the far end.
-  const hour = new Date(now).getHours();
-  const dayPart = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
-  const today = new Intl.DateTimeFormat(intlLocale(language), { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(now));
+  const { ref: greetRef, stuck } = useStickyGreeting();
+  const { hello, today } = useGreeting();
 
   const approvals = useInfiniteQuery({
     queryKey: ['tasks', 'inbox'],
@@ -126,19 +147,13 @@ export function InboxPage() {
     return [...a, ...w].sort((x, y) => rank(x) - rank(y) || due(x) - due(y) || x.at.localeCompare(y.at));
   }, [approvals.data, tasks.data, language, now]);
   const nameOf = useUserNames(waiting.flatMap((i) => [i.requestedBy, i.onBehalfOf]));
-  // One chip per type present, in a stable order: decisions first, then each module's task class.
-  const types = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const i of waiting) m.set(typeOf(i), (m.get(typeOf(i)) ?? 0) + 1);
-    return [...m.entries()].sort(([a], [b]) => (a === 'approval' ? -1 : b === 'approval' ? 1 : a.localeCompare(b)));
-  }, [waiting]);
   const counts = { all: waiting.length };
   const moreWaiting = !!(approvals.hasNextPage || tasks.hasNextPage);
   const needle = query.trim().toLowerCase();
   const source = waiting;
   const shown = source.filter(
     (i) =>
-      (filter === 'all' || typeOf(i) === filter) &&
+      (filter === 'all' || moduleOf(i.sysClassName) === filter) &&
       (!needle || i.number.toLowerCase().includes(needle) || i.title.toLowerCase().includes(needle) || nameOf(i.requestedBy).toLowerCase().includes(needle)),
   );
 
@@ -152,7 +167,13 @@ export function InboxPage() {
       },
       { replace: key !== 'open' },
     );
-  const open = (i: Item) => (wide ? setParam('open', i.taskId) : navigate(`/requests/${i.taskId}`));
+  const openById = useCallback(
+    (id: string, full = false) => (wide && !full ? setParam('open', id) : navigate(`/requests/${id}`)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [wide],
+  );
+  // One click opens the quick view beside the list; a double click (or a narrow screen) opens the full page.
+  const open = (i: Item, full = false) => (wide && !full ? setParam('open', i.taskId) : navigate(`/requests/${i.taskId}`));
   // Once open, the pane stays mounted whatever the width (a resize must not throw away a half-typed
   // decision); below the wide breakpoint the CSS stacks it under the list.
   const paneOpen = !!openId;
@@ -218,26 +239,63 @@ export function InboxPage() {
   // decision area. With nothing waiting, an approver's own requests come first too.
   const tz = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
   const decided = useQuery({ queryKey: ['my-decisions', tz], queryFn: () => api.get<MyDecisions>('/workflows/my-decisions', { tz }) });
-  const roleKnown = !loading && !decided.isLoading;
+  const studio = useStudioMaker();
+  const roleKnown = !loading && !decided.isLoading && studio.known;
   const approver = waiting.length > 0 || (decided.data?.month.decided ?? 0) > 0;
   const waitingFirst = !roleKnown || waiting.length > 0;
+  // The figures follow the role: decisions for an approver, the Studio for someone who builds
+  // services, their own requests for everyone. With more than one, a switch picks; it is remembered.
+  const sets: FigSet[] = [...(approver ? (['approvals'] as const) : []), ...(studio.maker ? (['studio'] as const) : []), 'requests'];
+  const [picked, setFigSet] = useLocalStorage<FigSet | null>({ key: 'portal.home.figures', defaultValue: null });
+  const figSet: FigSet = picked && sets.includes(picked) ? picked : sets[0]!;
+  // What waits in each set, so a number on the switch says where to look.
+  const studioWork = useStudioWork(studio.me, studio.maker, now);
+  const returnedToMe = useQuery({ queryKey: ['tasks', 'returned'], queryFn: () => api.get<string[]>('/workflows/returned-to-me') });
+  const pendingIn: Record<FigSet, number> = {
+    approvals: waiting.length,
+    studio: studioWork.toReview.length + studioWork.back.length,
+    requests: returnedToMe.data?.length ?? 0,
+  };
   const mine = <MyRequestsCard rows={MINE_ROWS} viewAll="/tasks/open" id="mine-requests" />;
 
   return (
-    <>
-      <PageHeader
-        title={t('home.hello', { dayPart: t(`home.dayPart.${dayPart}`), name: me.displayName.split(' ')[0] })}
-        subtitle={
-          loading
-            ? ' '
-            : waiting.length === 0
-              ? t('home.allClear')
-              : t('home.needDecision', { count: waiting.length, n: formatNumber(waiting.length, language) })
-        }
-        actions={<Text className={classes.today}>{today}</Text>}
-      />
-      {roleKnown && approver && (
-        <InboxFigures approvals={approvals.data?.pages.flat() ?? []} assigned={tasks.data?.pages.flatMap((p) => p.items).length ?? 0} now={now} />
+    <QuickOpenContext.Provider value={openById}>
+      <div ref={greetRef} className={classes.greeting} data-stuck={stuck || undefined}>
+        <PageHeader title={hello} actions={<Text className={classes.today}>{today}</Text>} />
+      </div>
+      {roleKnown && (
+        <>
+          {sets.length > 1 && (
+            <SegmentedControl
+              className={classes.figSwitch}
+              size="xs"
+              radius="xl"
+              value={figSet}
+              onChange={(v) => setFigSet(v as FigSet)}
+              data={sets.map((v) => ({
+                value: v,
+                label: (
+                  <span className={classes.figSwitchLabel}>
+                    {t(`home.sets.${v}`)}
+                    {pendingIn[v] > 0 && (
+                      <span className={classes.figSwitchCount} aria-label={t('home.sets.waiting', { count: pendingIn[v] })}>
+                        {formatNumber(pendingIn[v], language)}
+                      </span>
+                    )}
+                  </span>
+                ),
+              }))}
+              aria-label={t('home.sets.label')}
+            />
+          )}
+          {figSet === 'approvals' ? (
+            <InboxFigures approvals={approvals.data?.pages.flat() ?? []} assigned={tasks.data?.pages.flatMap((p) => p.items).length ?? 0} now={now} />
+          ) : figSet === 'studio' ? (
+            <StudioFigures me={studio.me} now={now} />
+          ) : (
+            <RequesterFigures now={now} />
+          )}
+        </>
       )}
       <div className={classes.layout} data-pane={paneOpen || undefined}>
         <div className={classes.listColumn}>
@@ -252,25 +310,7 @@ export function InboxPage() {
                 <Count n={countLabel(counts.all, moreWaiting)} hot={counts.all > 0} />
               </div>
               <Group justify="space-between" gap="sm" wrap="wrap" className={classes.toolbar}>
-                {types.length > 0 ? (
-                  <Group gap={6} wrap="wrap" role="group" aria-label={t('inbox.filterLabel')}>
-                    {[['all', counts.all] as const, ...types].map(([k, n]) => (
-                      <UnstyledButton
-                        key={k}
-                        className={classes.typeChip}
-                        data-on={filter === k || undefined}
-                        aria-pressed={filter === k}
-                        onClick={() => setParam('show', k === 'all' ? null : k)}
-                      >
-                        {k !== 'all' && <span className={classes.typeDot} data-type={k} aria-hidden />}
-                        {k === 'all' ? t('inbox.type.all') : t(`inbox.type.${k}`, { defaultValue: t('inbox.type.other') })}
-                        <span className={classes.typeCount}>{n}</span>
-                      </UnstyledButton>
-                    ))}
-                  </Group>
-                ) : (
-                  <span />
-                )}
+                <ModuleChips counts={moduleCounts(waiting.map((i) => i.sysClassName))} value={filter} onChange={(v) => setParam('show', v)} />
                 <TextInput
                   className={classes.search}
                   value={query}
@@ -281,7 +321,8 @@ export function InboxPage() {
                   size="sm"
                 />
               </Group>
-              {selectable.length > 0 && (
+              {/* Choosing several only helps when there are several. */}
+              {selectable.length > 1 && (
                 <Group gap="sm" className={classes.bulk} wrap="nowrap">
                   <Checkbox
                     size="xs"
@@ -293,12 +334,15 @@ export function InboxPage() {
                   <Text size="sm" c="dimmed">
                     {chosen.length ? t('inbox.bulk.selected', { n: chosen.length }) : t('inbox.bulk.hint')}
                   </Text>
-                  <Group gap={8} ms="auto" wrap="nowrap">
-                    <Button size="xs" variant="light" leftSection={<IconCheck size={15} />} disabled={!chosen.length} onClick={() => decide(chosen, 'approve')}>
-                      {t('inbox.bulk.approve')}
-                    </Button>
-                    <BulkReject disabled={!chosen.length} onConfirm={(c) => decide(chosen, 'reject', c)} />
-                  </Group>
+                  {/* The bulk actions appear once something is chosen. */}
+                  {chosen.length > 0 && (
+                    <Group gap={8} ms="auto" wrap="nowrap">
+                      <Button size="xs" variant="light" leftSection={<IconCheck size={15} />} onClick={() => decide(chosen, 'approve')}>
+                        {t('inbox.bulk.approve')}
+                      </Button>
+                      <BulkReject disabled={false} onConfirm={(c) => decide(chosen, 'reject', c)} />
+                    </Group>
+                  )}
                 </Group>
               )}
               <QueryState isLoading={loading} error={error} retry={() => void queries.forEach((q) => void q.refetch())}>
@@ -344,8 +388,11 @@ export function InboxPage() {
               )}
             </Card>
           </section>
-          {waitingFirst && mine}
-          <CompletedCard rows={COMPLETED_ROWS} id="inbox-completed" />
+          {/* Two empty cards share one row. */}
+          <div className={classes.cardPair}>
+            {waitingFirst && mine}
+            <CompletedCard rows={COMPLETED_ROWS} id="inbox-completed" />
+          </div>
         </div>
         {paneOpen && (
           <aside className={classes.pane} aria-label={t('inbox.previewLabel')}>
@@ -353,7 +400,7 @@ export function InboxPage() {
           </aside>
         )}
       </div>
-    </>
+    </QuickOpenContext.Provider>
   );
 }
 
@@ -365,11 +412,11 @@ function Count({ n, hot }: { n: string; hot?: boolean }) {
   );
 }
 
-/** Plain clicks open the preview; Ctrl/Cmd-click and middle-click still open the full page in a new tab. */
-const opener = (item: Item, onOpen: (i: Item) => void) => (e: MouseEvent) => {
+/** One click opens the preview, a double click the full page; Ctrl/Cmd-click and middle-click still open it in a new tab. */
+const opener = (item: Item, onOpen: (i: Item, full?: boolean) => void) => (e: MouseEvent) => {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
   e.preventDefault();
-  onOpen(item);
+  onOpen(item, e.detail >= 2);
 };
 
 function InboxTable({
@@ -384,7 +431,7 @@ function InboxTable({
   now: number;
   openId: string | null;
   nameOf: (id: string) => string;
-  onOpen: (i: Item) => void;
+  onOpen: (i: Item, full?: boolean) => void;
   quick: QuickProps;
 }) {
   const { t, i18n } = useTranslation();
@@ -400,10 +447,10 @@ function InboxTable({
               <VisuallyHidden>{t('inbox.bulk.select')}</VisuallyHidden>
             </Table.Th>
             <Table.Th>{t('inbox.col.request')}</Table.Th>
+            <Table.Th className={classes.decideCol}>{t('inbox.col.decide')}</Table.Th>
             <Table.Th data-col="requester">{t('inbox.col.requester')}</Table.Th>
             <Table.Th data-col="priority">{t('inbox.col.priority')}</Table.Th>
             <Table.Th data-col="age">{t('inbox.col.received')}</Table.Th>
-            <Table.Th ta="end">{t('inbox.col.decide')}</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -486,6 +533,9 @@ function InboxTable({
                     </div>
                   </div>
                 </Table.Td>
+                <Table.Td className={classes.decideCol} onClick={(e) => e.stopPropagation()}>
+                  <QuickActions item={i} quick={quick} />
+                </Table.Td>
                 <Table.Td data-col="requester">
                   <Group gap={8} wrap="nowrap">
                     <Avatar name={nameOf(i.requestedBy)} color="initials" size={26} aria-hidden />
@@ -501,9 +551,6 @@ function InboxTable({
                   <Text span size="sm" className={classes.age} data-long={long || undefined} title={formatDateTime(i.at, i18n.language)}>
                     {waited(ms, i18n.language)}
                   </Text>
-                </Table.Td>
-                <Table.Td onClick={(e) => e.stopPropagation()}>
-                  <QuickActions item={i} quick={quick} />
                 </Table.Td>
               </Table.Tr>,
             ];
@@ -526,7 +573,7 @@ function Row({
   now: number;
   selected: boolean;
   nameOf: (id: string) => string;
-  onOpen: (i: Item) => void;
+  onOpen: (i: Item, full?: boolean) => void;
   quick: QuickProps;
 }) {
   const { t, i18n } = useTranslation();
@@ -654,4 +701,46 @@ function BulkReject({ disabled, onConfirm }: { disabled: boolean; onConfirm: (re
       </Popover.Dropdown>
     </Popover>
   );
+}
+
+/**
+ * The greeting (name and today's date) stays pinned under the top bar while the page scrolls.
+ * Reports when it is pinned (for its shadow) and publishes its height as --greeting-h so the
+ * sticky reading pane sits below it.
+ */
+function useStickyGreeting() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const phone = window.matchMedia('(max-width: 47.99em)');
+    const publish = () => {
+      root.style.setProperty('--greeting-h', `${el.offsetHeight}px`);
+      // Phones pin only the date and the name: the line under the name folds away, and its
+      // height is kept as space below so the list does not jump.
+      const line = el.querySelector('h1')?.nextElementSibling as HTMLElement | null;
+      if (!line?.offsetHeight) return;
+      const hide = phone.matches ? line.offsetHeight + 4 : 0;
+      el.style.setProperty('--greeting-hide', `${hide}px`);
+    };
+    publish();
+    const sizes = new ResizeObserver(publish);
+    sizes.observe(el);
+    phone.addEventListener('change', publish);
+    const onScroll = () => {
+      const top = parseFloat(getComputedStyle(el).top) || 0;
+      setStuck(el.getBoundingClientRect().top <= top + 0.5 && window.scrollY > 0);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      sizes.disconnect();
+      phone.removeEventListener('change', publish);
+      window.removeEventListener('scroll', onScroll);
+      root.style.removeProperty('--greeting-h');
+    };
+  }, []);
+  return { ref, stuck };
 }

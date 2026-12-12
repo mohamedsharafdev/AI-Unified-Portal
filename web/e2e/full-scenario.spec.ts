@@ -160,7 +160,7 @@ test('End to end: add an employee, design the service and flow, request, approve
   // 4. Noura requests it, in Arabic.
   const noura = await signIn(browser, 'noura', 'ar');
   await openServices(noura);
-  await noura.getByRole('link', { name: new RegExp(`^${SERVICE_AR}`) }).click();
+  await noura.getByRole('main').getByRole('link', { name: new RegExp(`^${SERVICE_AR}`) }).click();
   await noura.getByLabel(/^التفاصيل/).fill('بطاقات باسمي ومسماي الجديد، فرع جدة.');
   await noura.getByLabel(/عدد العلب/).fill('2');
   await shot(noura, 'e05-noura-request-ar');

@@ -67,18 +67,17 @@ export async function expectAccessible(page: Page, label: string): Promise<void>
   ).toEqual([]);
 }
 
-/** The self portal (what waits for you, your requests) is the logo in the top bar. */
+/** The self portal (what waits for you, your requests): the logo (top bar or rail) or Self portal on the rail. */
 export async function openPortal(page: Page): Promise<void> {
-  await page.getByRole('banner').locator('a[href="/tasks/inbox"]').first().click();
+  await page.locator('a[href="/tasks/inbox"]').filter({ visible: true }).first().click();
   await page.waitForURL(/\/tasks\/inbox/);
   await page.waitForLoadState('networkidle');
 }
 
-/** Every service is behind Service Portal in the top bar (a button on desktop, an icon on phones). */
+/** Every service: Service Portal in the top bar (tablets and phones) or All services atop the services rail (wide screens). */
 export async function openServices(page: Page): Promise<void> {
   await page
-    .getByRole('banner')
-    .getByRole('link', { name: /^(Service Portal|بوابة الخدمات)$/ })
+    .getByRole('link', { name: /^(Service Portal|بوابة الخدمات|All services|كل الخدمات)$/ })
     .filter({ visible: true })
     .first()
     .click();

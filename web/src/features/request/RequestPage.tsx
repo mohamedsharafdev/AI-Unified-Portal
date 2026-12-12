@@ -1,17 +1,28 @@
 import { ActionIcon, Button, Card, Group, Portal, Stack, Text, Title, Tooltip, UnstyledButton } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconArrowsMaximize, IconChevronLeft, IconChevronRight, IconFileText, IconFileTypePdf, IconPhoto, IconPrinter, IconX } from '@tabler/icons-react';
+import {
+  IconArrowsMaximize,
+  IconChevronLeft,
+  IconChevronRight,
+  IconCopy,
+  IconFileText,
+  IconFileTypePdf,
+  IconPhoto,
+  IconPrinter,
+  IconX,
+} from '@tabler/icons-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useParams } from 'react-router';
+import { Link, Navigate, useLocation, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import type { ApprovalView, AttachmentView, CaseView, DirectoryUser, FieldSpec, InboxItem, TaskDetail } from '../../api/types';
 import { formatDate, formatDateTime, formatNumber, localized } from '../../app/format';
 import { notify } from '../../app/notify';
 import { useSession } from '../../app/session';
 import { ConfirmAction } from '../../components/ConfirmAction';
-import { PageHeader } from '../../components/PageHeader';
+import { BackButton } from '../../components/BackButton';
+import { PersonAvatar } from '../../components/PersonAvatar';
 import { QueryState } from '../../components/QueryState';
 import { StateBadge } from '../../components/StateBadge';
 import { useUserNames } from '../../components/useUserNames';
@@ -20,7 +31,7 @@ import { duration, waited } from '../inbox/quick';
 import { AttachmentList, useAttachments } from '../service/AttachmentField';
 import { AttachmentViewContext, AttachmentViewer, canView, useDownload } from '../service/AttachmentViewer';
 import { ApprovalPath } from './ApprovalPath';
-import { ActivityCard, ApprovalCard, RequesterCard } from './RequestAside';
+import { AboutCard, ActivityCard, ApprovalCard } from './RequestAside';
 import { FulfilmentInfo, FulfilmentPanel, FulfilmentTaskPanel, ResubmitPanel } from './CasePanels';
 import { DecisionPanel, type StageField } from './DecisionPanel';
 import classes from './RequestPage.module.css';
@@ -28,6 +39,15 @@ import classes from './RequestPage.module.css';
 /** A request: what was asked, where it is in the approval, and (for an approver) the decision. */
 export function RequestPage() {
   const { id = '' } = useParams();
+  // Coming back to the request (even to the same address) shows it as it is now: others move it on meanwhile.
+  const { key } = useLocation();
+  const qc = useQueryClient();
+  const seen = useRef(key);
+  useEffect(() => {
+    if (seen.current === key) return;
+    seen.current = key;
+    void qc.invalidateQueries({ queryKey: ['tasks'] });
+  }, [key, qc]);
   return <RequestView id={id} />;
 }
 
@@ -314,51 +334,93 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
     </Title>
   );
 
+  const copyLink = async () => {
+    await navigator.clipboard?.writeText(`${window.location.origin}/requests/${d.id}`).catch(() => undefined);
+    notify(t('request.linkCopied'));
+  };
+  const approvalCard = d.sysClassName !== 'case_fulfilment' && (
+    <ApprovalCard approval={a}>
+      <QueryState isLoading={approval.isLoading} error={approval.error} retry={() => void approval.refetch()}>
+        {a ? (
+          <ApprovalPath approval={a} requester={d.openedBy} submittedAt={d.createdAt} nameOf={nameOf} deadlines={deadlines} vertical />
+        ) : (
+          <Text c="var(--app-text-muted)">{t('request.noApproval')}</Text>
+        )}
+      </QueryState>
+    </ApprovalCard>
+  );
+  const about = <AboutCard task={d} email={requester.data?.[0]?.email} />;
+  const activity = (
+    <ActivityCard
+      approval={a}
+      files={files.data ?? []}
+      requester={d.openedBy}
+      submittedAt={d.createdAt}
+      waitingSince={pending ? (mine?.openedAt ?? null) : null}
+      nameOf={nameOf}
+    />
+  );
+  const answerFields = shownFields.filter((f) => f.type !== 'attachment');
+
   return (
     <AttachmentViewContext value={view}>
-      <PageHeader
-        back={{ to: '/tasks/inbox', label: t('nav.inbox') }}
-        lead={
-          pending && mine ? (
-            <SlaRing
-              startedAt={mine.slaStartedAt ?? null}
-              warningAt={mine.slaWarningAt ?? null}
-              dueAt={mine.slaDueAt ?? null}
-              openedAt={mine.openedAt}
-              now={now}
-            />
-          ) : undefined
-        }
-        eyebrow={
-          <Group gap="sm" component="span">
-            <Text span ff="monospace" fw={600} c="var(--mantine-color-brand-7)">
-              {d.number}
-            </Text>
-            {/* A Case Workflow request waits for its own state, so the badge never flips from Open to Awaiting approval. */}
-            {(!isCase || cv) && <StateBadge state={d.state} outcome={outcome} detail={cv?.caseState} />}
-          </Group>
-        }
-        title={<bdi>{d.shortDescription}</bdi>}
-        subtitle={[
-          t('request.subtitle', { name: nameOf(d.openedBy), ago: waited(now - Date.parse(d.createdAt), language) }),
-          deadlineNote,
-          d.closedAt && t('request.closedOn', { date: formatDateTime(d.closedAt, language) }),
-        ]
-          .filter(Boolean)
-          .join(' · ')}
-        actions={
-          <>
-            <Button variant="default" leftSection={<IconPrinter size={16} />} onClick={() => window.print()} className={classes.noPrint}>
+      {/* The head: where it came from, what it is and where it stands, in one card. */}
+      <Card className={classes.head} component="header" padding={0}>
+        <div className={classes.headMain}>
+          <Stack gap={6} miw={0} className={classes.headText}>
+            <BackButton to="/tasks/inbox" label={t('nav.inbox')} />
+            <Group gap="sm">
+              <Text span ff="monospace" fw={600} c="var(--mantine-color-brand-7)" data-ltr-number>
+                {d.number}
+              </Text>
+              {/* A Case Workflow request waits for its own state, so the badge never flips from Open to Awaiting approval. */}
+              {(!isCase || cv) && <StateBadge state={d.state} outcome={outcome} detail={cv?.caseState} />}
+            </Group>
+            <Group gap="md" wrap="nowrap" align="center">
+              {pending && mine && (
+                <SlaRing
+                  startedAt={mine.slaStartedAt ?? null}
+                  warningAt={mine.slaWarningAt ?? null}
+                  dueAt={mine.slaDueAt ?? null}
+                  openedAt={mine.openedAt}
+                  now={now}
+                />
+              )}
+              <Title order={1} className={classes.headTitle}>
+                <bdi>{d.shortDescription}</bdi>
+              </Title>
+            </Group>
+            <Group gap="xs" className={classes.who}>
+              <PersonAvatar userId={d.openedBy} size={26} radius="xl" color="brand" variant="light" name={nameOf(d.openedBy)} aria-hidden />
+              <Text fw={600} size="sm">
+                <bdi>{nameOf(d.openedBy)}</bdi>
+              </Text>
+              <Text size="sm" c="var(--app-text-muted)">
+                {[
+                  t('request.submittedAgo', { ago: waited(now - Date.parse(d.createdAt), language) }),
+                  deadlineNote,
+                  d.closedAt && t('request.closedOn', { date: formatDateTime(d.closedAt, language) }),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            </Group>
+          </Stack>
+          <Group gap="xs" className={classes.noPrint}>
+            <Button variant="default" leftSection={<IconPrinter size={16} />} onClick={() => window.print()}>
               {t('request.print')}
+            </Button>
+            <Button variant="default" leftSection={<IconCopy size={16} />} onClick={() => void copyLink()}>
+              {t('request.copyLink')}
             </Button>
             {/* Previous and next follow this user's inbox; only the ones that exist are shown. */}
             {prevItem && (
-              <Button variant="default" component={Link} to={`/requests/${prevItem.taskId}`} className={classes.noPrint} leftSection={<Back size={16} />}>
+              <Button variant="default" component={Link} to={`/requests/${prevItem.taskId}`} leftSection={<Back size={16} />}>
                 {t('request.previous')}
               </Button>
             )}
             {nextItem && (
-              <Button variant="default" component={Link} to={`/requests/${nextItem.taskId}`} className={classes.noPrint} rightSection={<Forward size={16} />}>
+              <Button variant="default" component={Link} to={`/requests/${nextItem.taskId}`} rightSection={<Forward size={16} />}>
                 {t('request.next')}
               </Button>
             )}
@@ -373,28 +435,31 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
                 icon={<IconX size={16} />}
               />
             )}
-          </>
-        }
-      />
+          </Group>
+        </div>
+        {/* Where it stands, across the head (the full path with times is beside the request). */}
+        {wide && a && a.instance.stages.length > 0 && (
+          <div className={classes.headPath}>
+            <ApprovalPath approval={a} requester={d.openedBy} submittedAt={d.createdAt} nameOf={nameOf} deadlines={deadlines} />
+          </div>
+        )}
+      </Card>
       <div className={classes.layout} data-viewing={viewing ? '' : undefined}>
         <Stack gap="lg" className={classes.main}>
+          {/* On narrower screens the path comes first: where the request stands, then what it asks. */}
+          {!wide && approvalCard}
           <Card className={classes.sheet} padding={0}>
             <section className={classes.section} aria-labelledby="details-title">
+              {sectionTitle(t('request.answers'), 'details-title')}
               {d.sysClassName === 'case_fulfilment' ? (
-                <>
-                  {sectionTitle(t('request.answers'), 'details-title')}
-                  <FulfilmentInfo task={d} />
-                </>
+                <FulfilmentInfo task={d} />
               ) : (
-                <>
-                  {sectionTitle(t('request.answers'), 'details-title')}
-                  <Answers taskId={d.id} fields={shownFields.filter((f) => f.type !== 'attachment')} data={shownData} nameOf={nameOf} layout="grid" />
-                </>
+                <Answers taskId={d.id} fields={answerFields} data={shownData} nameOf={nameOf} layout="grid" figures />
               )}
             </section>
             {requestFiles.length > 0 && (
               <section className={classes.section} aria-labelledby="files-title">
-                <Group gap="sm" mb="md" align="baseline">
+                <Group justify="space-between" mb="md" align="baseline">
                   {sectionTitle(t('request.attachments'), 'files-title')}
                   <Text size="sm" c="var(--app-text-muted)">
                     {t('request.filesList', { count: requestFiles.length })}
@@ -423,6 +488,8 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
             <ResubmitPanel key={cv.stages.length} view={cv} form={d.form} onDone={refresh} />
           )}
           {cv && <FulfilmentPanel view={cv} />}
+          {activity}
+          {!wide && about}
         </Stack>
         {viewing ? (
           <QuickPanel portal={!wide}>
@@ -436,28 +503,12 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
             </div>
           </QuickPanel>
         ) : (
-          <Stack gap="lg" className={classes.aside}>
-            <RequesterCard userId={d.openedBy} user={requester.data?.[0]} name={nameOf(d.openedBy)} service={d.service?.name} submittedAt={d.createdAt} />
-            {d.sysClassName !== 'case_fulfilment' && (
-              <ApprovalCard approval={a}>
-                <QueryState isLoading={approval.isLoading} error={approval.error} retry={() => void approval.refetch()}>
-                  {a ? (
-                    <ApprovalPath approval={a} requester={d.openedBy} submittedAt={d.createdAt} nameOf={nameOf} deadlines={deadlines} vertical />
-                  ) : (
-                    <Text c="var(--app-text-muted)">{t('request.noApproval')}</Text>
-                  )}
-                </QueryState>
-              </ApprovalCard>
-            )}
-            <ActivityCard
-              approval={a}
-              files={files.data ?? []}
-              requester={d.openedBy}
-              submittedAt={d.createdAt}
-              waitingSince={pending ? (mine?.openedAt ?? null) : null}
-              nameOf={nameOf}
-            />
-          </Stack>
+          wide && (
+            <Stack gap="lg" className={classes.aside}>
+              {approvalCard}
+              {about}
+            </Stack>
+          )
         )}
       </div>
     </AttachmentViewContext>
@@ -524,6 +575,7 @@ function Answers({
   data,
   nameOf,
   layout = 'rows',
+  figures,
 }: {
   taskId: string;
   fields: FieldSpec[];
@@ -531,6 +583,8 @@ function Answers({
   nameOf: (id: string) => string;
   /** rows: label beside value (narrow pane); grid: up to three short answers a row, long text across. */
   layout?: 'rows' | 'grid';
+  /** Numbers first, as up to three large figures (quantities, amounts), then the rest. */
+  figures?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const lng = i18n.language;
@@ -558,20 +612,36 @@ function Answers({
         return String(v);
     }
   };
+  const big = figures ? shown.filter((f) => f.type === 'number' && typeof data[f.key] === 'number').slice(0, 3) : [];
+  const rest = shown.filter((f) => !big.includes(f));
   return (
-    <dl className={layout === 'grid' ? classes.answerGrid : classes.answers}>
-      {shown.map((f) => (
-        <div key={f.key} className={classes.answer} data-wide={f.type === 'textarea' || f.type === 'multiselect' || undefined}>
-          <dt>{localized(f.label, lng)}</dt>
-          <dd>
-            {f.type === 'attachment' && Array.isArray(data[f.key]) ? (
-              <AttachmentList taskId={taskId} ids={data[f.key] as string[]} />
-            ) : (
-              <bdi>{display(f, data[f.key])}</bdi>
-            )}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      {big.length > 0 && (
+        <dl className={classes.figures}>
+          {big.map((f) => (
+            <div key={f.key} className={classes.figure}>
+              <dt>{localized(f.label, lng)}</dt>
+              <dd data-ltr-number>{display(f, data[f.key])}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {rest.length > 0 && (
+        <dl className={layout === 'grid' ? classes.answerGrid : classes.answers}>
+          {rest.map((f) => (
+            <div key={f.key} className={classes.answer} data-wide={f.type === 'textarea' || f.type === 'multiselect' || undefined}>
+              <dt>{localized(f.label, lng)}</dt>
+              <dd>
+                {f.type === 'attachment' && Array.isArray(data[f.key]) ? (
+                  <AttachmentList taskId={taskId} ids={data[f.key] as string[]} />
+                ) : (
+                  <bdi>{display(f, data[f.key])}</bdi>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </>
   );
 }

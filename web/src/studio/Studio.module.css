@@ -159,6 +159,9 @@
   position: relative;
   display: grid;
   justify-items: center;
+  /* React Flow turns pointer events off on nodes that are neither draggable nor
+     selectable; the stage button and the + inside still need clicks. */
+  pointer-events: all;
 }
 
 .nodeIcon {
@@ -565,5 +568,74 @@
   @media (min-width: 62em) {
     position: sticky;
     top: calc(var(--app-header-height) + var(--mantine-spacing-md));
+  }
+}
+
+/* Approval scenarios: the stages in order, as numbered steps joined by arrows. */
+.scenarioStages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scenarioStage {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-surface);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+
+  [dir='rtl'] & {
+    padding: 6px 6px 6px 12px;
+  }
+}
+
+.scenarioStep {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-7);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.scenarioArrow {
+  color: var(--app-text-muted);
+}
+
+.scenarioUses {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+
+  & a {
+    color: var(--mantine-color-anchor);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  & a:hover {
+    text-decoration: underline;
   }
 }

@@ -3,6 +3,25 @@
 .shell {
   --rail-w: 92px;
   --rail-gap: 12px;
+  /* The quick services rail on the reading-end side (wide screens only). */
+  --srail-w: 0px;
+  --srail-space: 0px;
+
+  @media (min-width: $mantine-breakpoint-lg) {
+    --srail-w: 92px;
+    --srail-space: calc(var(--srail-w) + var(--rail-gap));
+  }
+
+  @media (min-width: 90em) {
+    --srail-w: 236px;
+  }
+
+  /* Folded by the person: icons only. */
+  :global(html[data-srail='folded']) & {
+    @media (min-width: 90em) {
+      --srail-w: 92px;
+    }
+  }
   min-height: 100dvh;
 
   @media (min-width: $mantine-breakpoint-sm) and (max-width: 61.99em) {
@@ -19,6 +38,7 @@
   /* The content starts after the rail card and its gaps; the top bar runs edge to edge. */
   & > main {
     padding-inline-start: calc(var(--rail-w) + var(--rail-gap));
+    padding-inline-end: var(--srail-space);
   }
 
   @media (max-width: 47.99em) {
@@ -28,6 +48,7 @@
 
 /* The rail: profile, the user's lists, then the tools. Labels sit under the icons; tablets show icons only. */
 .rail {
+  view-transition-name: app-rail;
   position: fixed;
   z-index: 110;
   top: calc(var(--app-header-height) + var(--rail-gap));
@@ -79,7 +100,7 @@
   padding-block: 2px;
   border-radius: 12px;
   color: var(--app-text-muted);
-  font-size: 12.5px;
+  font-size: rem(12.5px);
   font-weight: 500;
   line-height: 1.15;
   text-align: center;
@@ -104,7 +125,7 @@
     flex: 1 1 0;
     width: auto;
     min-width: 0;
-    font-size: 12px;
+    font-size: rem(12px);
   }
 }
 
@@ -112,6 +133,7 @@
   position: relative;
   display: grid;
   place-items: center;
+  color: var(--mantine-color-brand-7); /* same icon colour as the services rail */
   width: 50px;
   height: 34px;
   border-radius: 12px;
@@ -135,7 +157,9 @@
   padding-top: 12px;
   width: 100%;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
   border-top: 1px solid var(--app-border);
 }
 
@@ -186,7 +210,7 @@
   border-radius: 10px;
   background: var(--mantine-color-red-7);
   color: #fff;
-  font-size: 12px;
+  font-size: rem(12px);
   font-weight: 700;
   display: grid;
   place-items: center;
@@ -206,6 +230,7 @@
 }
 
 .header {
+  view-transition-name: app-header;
   position: sticky;
   top: 0;
   z-index: 100;
@@ -251,26 +276,27 @@
 }
 
 .brandName {
-  font-size: 18px;
+  font-size: rem(18px);
   line-height: 1.2;
   color: var(--mantine-color-text);
 }
 
 .brandHint {
-  font-size: 12px;
+  font-size: rem(12px);
   color: var(--app-text-muted);
 }
 
 /* Search: the centre of the bar, large enough to be the obvious way in. */
 .search {
   flex: 1 1 40rem;
+  min-width: 0;
   max-width: 40rem;
   margin-inline: auto;
 
   & input {
     height: 46px;
     border-radius: 14px;
-    font-size: 15px;
+    font-size: rem(15px);
     background: var(--mantine-color-body);
     border: 1.5px solid color-mix(in srgb, var(--mantine-color-brand-6) 35%, transparent);
     box-shadow: 0 6px 18px -12px rgba(37, 87, 178, 0.55);
@@ -360,4 +386,123 @@
 .accountLabel {
   flex: 1;
   min-width: 0;
+}
+
+/* Wide screens: no top bar. The page bar sits pinned atop the content: where you are (the
+   greeting on Self portal) and today's date, then search, language and notifications. The rails
+   start at the top edge; --app-header-height becomes the page bar's height, so whatever pins
+   itself under the top bar elsewhere pins under the page bar. */
+.shell {
+  @media (min-width: 75em) {
+    --app-header-height: 76px;
+  }
+}
+
+.rail {
+  @media (min-width: 75em) {
+    top: calc(var(--app-header-height) + var(--rail-gap));
+  }
+}
+
+.pageBar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--app-header-height);
+  max-width: 1600px;
+  margin-inline: auto;
+  padding-inline: 40px;
+  background: color-mix(in srgb, var(--app-canvas) 88%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.pageTitle {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 2px;
+  min-width: 0;
+  margin-inline-end: var(--mantine-spacing-lg);
+  white-space: nowrap;
+}
+
+.pageHello {
+  color: var(--mantine-color-text);
+  font-size: rem(24px);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.pageHelloLight {
+  font-weight: 400;
+}
+
+.pageDate {
+  color: var(--app-text-muted);
+  font-size: rem(13px);
+  line-height: 1.2;
+}
+
+.pageSearch {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 40rem;
+  margin-inline-start: auto;
+
+  & input {
+    height: 46px;
+    border-radius: 14px;
+    font-size: rem(15px);
+    background: var(--app-surface);
+    border: 1.5px solid color-mix(in srgb, var(--mantine-color-brand-6) 35%, transparent);
+    box-shadow: 0 6px 18px -12px rgba(37, 87, 178, 0.55);
+  }
+}
+
+/* The logo at the top of the rail, where the top bar used to carry it. */
+/* Wide screens: the logo above the rail, centred on it, as tall as the page bar. */
+.railLogo {
+  position: fixed;
+  z-index: 110;
+  top: 0;
+  inset-inline-start: var(--rail-gap);
+  width: var(--rail-w);
+  height: var(--app-header-height);
+  display: grid;
+  place-items: center;
+
+  & img {
+    max-width: calc(var(--rail-w) - 8px);
+    object-fit: contain;
+  }
+}
+
+/* The language switch: one tap shows the other language. */
+.langBtn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  background: var(--app-surface);
+  color: var(--mantine-color-brand-7);
+  font-family: 'IBM Plex Sans Arabic', 'IBM Plex Sans', sans-serif;
+  font-size: rem(15px);
+  font-weight: 700;
+  transition: background var(--app-dur-1) var(--app-ease);
+
+  &:hover {
+    background: var(--app-row-hover);
+  }
+}
+
+/* The page bar already spaces the content from the top. */
+.content {
+  @media (min-width: 75em) {
+    padding-top: 8px;
+  }
 }

@@ -1,5 +1,5 @@
-import { Alert, Anchor, Button, Card, Group, List, Modal, Stack, Text, TextInput, Title, VisuallyHidden } from '@mantine/core';
-import { IconAlertTriangle, IconArrowLeft, IconArrowRight, IconCheck, IconPencil, IconPlus, IconSend } from '@tabler/icons-react';
+import { Alert, Anchor, Button, Card, Group, List, Modal, Select, Stack, Text, TextInput, Title, VisuallyHidden } from '@mantine/core';
+import { IconAlertTriangle, IconArrowLeft, IconArrowRight, IconCheck, IconLink, IconPencil, IconPlus, IconRoute, IconSend } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -331,6 +331,10 @@ function PartStep({ kind, ctx }: { kind: 'form' | 'approval'; ctx: EditorContext
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const me = useStudioMe();
+  // A shared scenario is changed by Studio admins only (for every service at once); others may copy it.
+  const sharedLocked = kind === 'approval' && !!(published.data as WorkflowVersion | undefined)?.shared && !can(me.data, 'admin');
 
   /** Points the service at another form or flow (or none) and keeps everything else as saved. */
   const link = async (next: ChangeRequest, versionId: string | null) => {
@@ -365,6 +369,29 @@ function PartStep({ kind, ctx }: { kind: 'form' | 'approval'; ctx: EditorContext
       await link(next, next.items.filter((i) => i.kind === 'approval' && i.code === code).at(-1)!.versionId);
     });
   const removeFlow = () => run(() => link(ctx.change, null));
+  const linkScenario = (versionId: string) =>
+    run(async () => {
+      await link(ctx.change, versionId);
+      setPicking(false);
+    });
+  /** An own copy of a shared scenario, for this service only. */
+  const copyAsOwn = () =>
+    run(async () => {
+      const p = published.data as WorkflowVersion;
+      const code = `${ctx.item.code}-flow`;
+      const next = await api.post<ChangeRequest>(`/studio/changes/${ctx.change.id}/workflows`, { code, name: `${svc.name} approval`, spec: p.spec });
+      await link(next, next.items.filter((i) => i.kind === 'approval' && i.code === code).at(-1)!.versionId);
+    });
+  const picker = kind === 'approval' && (
+    <ScenarioPicker
+      opened={picking}
+      onClose={() => setPicking(false)}
+      appCode={ctx.change.appCode}
+      current={linked ?? null}
+      onPick={(id) => void linkScenario(id)}
+      busy={busy}
+    />
+  );
 
   const errorAlert = error && (
     <Alert color="red" icon={<IconAlertTriangle size={18} />} role="alert" mb="md" withCloseButton onClose={() => setError(null)}>
@@ -379,8 +406,19 @@ function PartStep({ kind, ctx }: { kind: 'form' | 'approval'; ctx: EditorContext
         {kind === 'form' ? (
           <FormDesigner key={draft.versionId} ctx={{ ...ctx, item: draft }} />
         ) : (
-          <WorkflowDesigner key={draft.versionId} ctx={{ ...ctx, item: draft }} />
+          <WorkflowDesigner
+            key={draft.versionId}
+            ctx={{ ...ctx, item: draft }}
+            actions={
+              ctx.editable && (
+                <Button variant="default" leftSection={<IconLink size={16} />} onClick={() => setPicking(true)} disabled={busy}>
+                  {t('studio.scenarios.use')}
+                </Button>
+              )
+            }
+          />
         )}
+        {picker}
         {kind === 'approval' && ctx.editable && (
           <Group gap="xs" mt="md">
             <Text size="sm" c="var(--app-text-muted)">
@@ -407,10 +445,16 @@ function PartStep({ kind, ctx }: { kind: 'form' | 'approval'; ctx: EditorContext
         {errorAlert}
         <Text mb="md">{t('studio.guide.approval.none')}</Text>
         {ctx.editable && (
-          <Button leftSection={<IconPlus size={18} />} onClick={() => void addFlow()} loading={busy}>
-            {t('studio.guide.approval.add')}
-          </Button>
+          <Group gap="sm">
+            <Button leftSection={<IconPlus size={18} />} onClick={() => void addFlow()} loading={busy}>
+              {t('studio.guide.approval.add')}
+            </Button>
+            <Button variant="default" leftSection={<IconLink size={18} />} onClick={() => setPicking(true)} disabled={busy}>
+              {t('studio.scenarios.use')}
+            </Button>
+          </Group>
         )}
+        {picker}
       </Card>
     );
 
@@ -421,11 +465,27 @@ function PartStep({ kind, ctx }: { kind: 'form' | 'approval'; ctx: EditorContext
           {errorAlert}
           <Text mb="sm">{t(`studio.guide.${kind}.published`, { name: published.data.name, n: published.data.versionNo })}</Text>
           <PartSummary kind={kind} part={published.data} />
+          {sharedLocked && (
+            <Text size="sm" c="var(--app-text-muted)" mt="sm">
+              {t('studio.scenarios.sharedNote')}
+            </Text>
+          )}
           {ctx.editable && (
             <Group gap="sm" mt="md">
-              <Button leftSection={<IconPencil size={18} />} onClick={() => void copyPublished()} loading={busy}>
-                {t(`studio.guide.${kind}.change`)}
-              </Button>
+              {sharedLocked ? (
+                <Button leftSection={<IconPencil size={18} />} onClick={() => void copyAsOwn()} loading={busy}>
+                  {t('studio.scenarios.copy')}
+                </Button>
+              ) : (
+                <Button leftSection={<IconPencil size={18} />} onClick={() => void copyPublished()} loading={busy}>
+                  {t(`studio.guide.${kind}.change`)}
+                </Button>
+              )}
+              {kind === 'approval' && (
+                <Button variant="default" leftSection={<IconLink size={18} />} onClick={() => setPicking(true)} disabled={busy}>
+                  {t('studio.scenarios.useAnother')}
+                </Button>
+              )}
               {kind === 'approval' && (
                 <Button variant="subtle" color="red" onClick={() => void removeFlow()} disabled={busy}>
                   {t('studio.guide.approval.remove')}
@@ -433,9 +493,86 @@ function PartStep({ kind, ctx }: { kind: 'form' | 'approval'; ctx: EditorContext
               )}
             </Group>
           )}
+          {picker}
         </Card>
       )}
     </QueryState>
+  );
+}
+
+/** Choose a saved approval scenario (this app's and the shared ones), with its stages shown before linking. */
+function ScenarioPicker({
+  opened,
+  onClose,
+  appCode,
+  current,
+  onPick,
+  busy,
+}: {
+  opened: boolean;
+  onClose: () => void;
+  appCode: string;
+  current: string | null;
+  onPick: (versionId: string) => void;
+  busy: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const { api } = useSession();
+  const flows = useQuery({
+    queryKey: ['studio', 'workflows', appCode],
+    queryFn: () => api.get<WorkflowVersion[]>(`/studio/apps/${appCode}/workflows`),
+    enabled: opened,
+  });
+  // The latest published version of each scenario (the list is newest first per code).
+  const byCode = new Map<string, WorkflowVersion>();
+  for (const v of (flows.data ?? []).filter((x) => x.status === 'published')) if (!byCode.has(v.code)) byCode.set(v.code, v);
+  const options = [...byCode.values()].sort((a, b) => Number(!!b.shared) - Number(!!a.shared) || a.name.localeCompare(b.name));
+  const [chosen, setChosen] = useState<string | null>(null);
+  const pick = options.find((o) => o.id === chosen);
+  return (
+    <Modal opened={opened} onClose={onClose} title={t('studio.scenarios.pickTitle')} centered size="lg">
+      <QueryState isLoading={flows.isLoading} error={flows.error} retry={() => void flows.refetch()}>
+        <Stack gap="md">
+          <Select
+            label={t('studio.scenarios.pick')}
+            placeholder={t('studio.scenarios.pickPlaceholder')}
+            data={options.map((o) => ({
+              value: o.id,
+              label: `${o.name}${o.shared ? ` · ${t('studio.scenarios.shared')}` : ''} · ${t('studio.scenarios.stages', { count: o.spec?.stages?.length ?? 0 })}`,
+              disabled: o.id === current,
+            }))}
+            value={chosen}
+            onChange={setChosen}
+            searchable
+            nothingFoundMessage={t('studio.scenarios.empty')}
+            leftSection={<IconRoute size={16} aria-hidden />}
+            data-autofocus
+          />
+          {pick && (
+            <List type="ordered" size="sm" spacing={4} className={classes.summary}>
+              {(pick.spec?.stages ?? []).map((s, i) => (
+                <List.Item key={i}>
+                  <bdi>{(i18n.language === 'ar' && s.nameAr) || s.name}</bdi>
+                </List.Item>
+              ))}
+            </List>
+          )}
+          <Group justify="space-between" gap="sm">
+            <Anchor component={Link} to="/studio/scenarios" size="sm">
+              {t('studio.scenarios.manage')}
+            </Anchor>
+            <Group gap="sm">
+              <Button variant="default" onClick={onClose}>
+                {t('app.cancel')}
+              </Button>
+              <Button onClick={() => pick && onPick(pick.id)} disabled={!pick} loading={busy}>
+                {t('studio.scenarios.useIt')}
+              </Button>
+            </Group>
+          </Group>
+        </Stack>
+      </QueryState>
+    </Modal>
   );
 }
 
