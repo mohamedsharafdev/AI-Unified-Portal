@@ -85,6 +85,14 @@ await migrator.query(
      ($1, 'publisher', $4, 'cw', tstzrange(now(), now() + interval '365 days'), 'Demo set-up')`,
   [T, omar, huda, sara],
 );
+// Arabic names of the directory's departments (the directory has English only; the sync keeps these).
+for (const [en, ar] of [['Sales', 'المبيعات'], ['Human resources', 'الموارد البشرية'], ['Procurement', 'المشتريات'], ['Finance', 'المالية'], ['Shared services', 'الخدمات المشتركة']]) {
+  await migrator.query(
+    `INSERT INTO app.org_unit (tenant_id, name, name_ar, directory_name) VALUES ($1, $2, $3, $2)
+     ON CONFLICT (tenant_id, directory_name) DO UPDATE SET name_ar = EXCLUDED.name_ar`,
+    [T, en, ar],
+  );
+}
 // Two catalog administrators (maker and checker); seed-only accounts that never sign in.
 const adminA = await user('seed-catalog-maker', 'catalog.maker@demo.example', 'Catalog maker', true);
 const adminB = await user('seed-catalog-checker', 'catalog.checker@demo.example', 'Catalog checker', true);

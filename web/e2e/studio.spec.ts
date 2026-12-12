@@ -88,6 +88,8 @@ test('Studio: build, check, review and publish a new service; it appears under S
   await expectAccessible(huda, 'workflow designer');
   await huda.getByRole('button', { name: 'Next: After approval' }).click();
   await expect(huda.getByRole('heading', { level: 2, name: 'After approval' })).toBeVisible();
+  await huda.getByRole('button', { name: 'Next: Word documents' }).click();
+  await expect(huda.getByRole('button', { name: 'Add Word template' })).toBeVisible();
   await huda.getByRole('button', { name: 'Next: Review and send' }).click();
 
   // What goes to review, a dry run, then send. The form's new field was saved on the way.

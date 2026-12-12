@@ -87,6 +87,12 @@
     "platform/ai": [
       "ai_settings",
       "service_scan_settings"
+    ],
+    "platform/documents": [
+      "document_blob",
+      "document_template",
+      "document_template_version",
+      "generated_document"
     ]
   }
 }

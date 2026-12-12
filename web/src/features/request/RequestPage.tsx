@@ -32,6 +32,7 @@ import { AttachmentList, useAttachments } from '../service/AttachmentField';
 import { AttachmentViewContext, AttachmentViewer, canView, useDownload } from '../service/AttachmentViewer';
 import { ApprovalPath } from './ApprovalPath';
 import { AboutCard, ActivityCard, ApprovalCard } from './RequestAside';
+import { DocumentPdfButton, RequestDocuments } from '../documents/RequestDocuments';
 import { FulfilmentInfo, FulfilmentPanel, FulfilmentTaskPanel, ResubmitPanel } from './CasePanels';
 import { DecisionPanel, type StageField } from './DecisionPanel';
 import classes from './RequestPage.module.css';
@@ -160,6 +161,7 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
 
   const canCancel = d && d.openedBy === me.id && !['closed', 'cancelled'].includes(d.state);
   const outcome = (d?.extension.outcome as string | null | undefined) ?? null;
+  const completed = !!d && outcome === 'approved' && d.state === 'closed';
   const specs = new Map((d?.form?.fields ?? []).map((f) => [f.key, f]));
   // Case Workflow answers: only what this user may see, with values as the server gave them.
   const shownFields = cv ? cv.fields.filter((f) => f.visible && specs.has(f.key)).map((f) => specs.get(f.key)!) : (d?.form?.fields ?? []);
@@ -407,6 +409,8 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
             </Group>
           </Stack>
           <Group gap="xs" className={classes.noPrint}>
+            {/* Once every approval is in: the signed document, as PDF, by the request. */}
+            <DocumentPdfButton taskId={d.id} completed={completed} />
             <Button variant="default" leftSection={<IconPrinter size={16} />} onClick={() => window.print()}>
               {t('request.print')}
             </Button>
@@ -488,6 +492,7 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
             <ResubmitPanel key={cv.stages.length} view={cv} form={d.form} onDone={refresh} />
           )}
           {cv && <FulfilmentPanel view={cv} />}
+          <RequestDocuments taskId={d.id} completed={completed} />
           {activity}
           {!wide && about}
         </Stack>

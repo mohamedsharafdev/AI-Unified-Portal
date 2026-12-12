@@ -6,6 +6,9 @@ WORKDIR /app
 # Slow or unsteady networks (and npm's "Exit handler never called" bug): fewer parallel
 # downloads, longer retries, and up to three tries, keeping what was already downloaded.
 ENV npm_config_fetch_retries=5 npm_config_fetch_retry_mintimeout=20000 npm_config_fetch_retry_maxtimeout=120000 npm_config_maxsockets=4
+# LibreOffice turns generated Word documents into PDF in the worker; Noto has the Arabic fonts.
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice-writer-nogui fonts-noto-core fonts-crosextra-carlito \
+  && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
 RUN for i in 1 2 3; do npm ci --no-audit --no-fund --prefer-offline && break || { [ $i = 3 ] && exit 1; echo "npm ci failed, retrying ($i)"; sleep 5; }; done
 COPY web/package.json web/package-lock.json web/

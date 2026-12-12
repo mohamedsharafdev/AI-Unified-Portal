@@ -6,6 +6,7 @@
 | --- | --- | --- | --- |
 | API | `node dist/main.js` | `app_rw` | Stateless; scale horizontally |
 | Worker | `node dist/worker.js` | `app_worker` | Outbox relay, event consumers (approval, SLA, notification planner, attachment scanner), SLA scanner, notification delivery, maintenance jobs; run 2+ for HA (claims use SKIP LOCKED) |
+| LibreOffice | `soffice` on the worker's machine (`DOCUMENTS_PDF_CONVERTER`) | | Makes the PDF of each generated Word document, headless, one temporary profile per conversion. Install `libreoffice-writer-nogui` and Arabic fonts (`fonts-noto-core`). Without it documents are offered as Word only, and the worker logs `PDF not made` |
 | ClamAV | `clamd` on `CLAMD_HOST:CLAMD_PORT` | | Required by the attachment scanner; keep signatures updated (freshclam) |
 | Object storage | S3 API (`S3_*` settings) | | Bucket private, versioning on, lifecycle rule deleting `quarantine/` after 30 days |
 
