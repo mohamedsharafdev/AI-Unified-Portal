@@ -66,7 +66,7 @@ export function StudioFigures({ me: studioMe, now }: { me?: StudioMe; now: numbe
           ]}
         />
       </FigureTile>
-      <FigureTile label={t('home.studio.toReview')} value={n(toReview.length)} tone={toReview.length ? 'warn' : undefined}>
+      <FigureTile label={t('home.studio.toReview')} value={n(toReview.length)}>
         {first ? (
           <Link to={`/studio/changes/${first.id}`} className={classes.lateCallout} data-tone="warn">
             <span className={classes.lateDot} aria-hidden />

@@ -53,7 +53,9 @@ export function RequesterFigures({ now }: { now: number }) {
   const week = Array.from({ length: 7 }, () => 0);
   for (const r of [...openItems, ...(done.data?.items ?? [])]) {
     const at = Date.parse(r.createdAt);
-    if (at >= start) week[Math.min(6, Math.floor((at - start) / DAY))]++;
+    if (at < start) continue;
+    const d = Math.min(6, Math.floor((at - start) / DAY));
+    week[d] = (week[d] ?? 0) + 1;
   }
   const weekday = new Intl.DateTimeFormat(intlLocale(language), { weekday: 'short' }).format(new Date(start));
 
@@ -73,7 +75,7 @@ export function RequesterFigures({ now }: { now: number }) {
           ]}
         />
       </FigureTile>
-      <FigureTile label={t('home.req.yourTurn')} value={n(back.length + drafts)} tone={back.length ? 'warn' : undefined}>
+      <FigureTile label={t('home.req.yourTurn')} value={n(back.length + drafts)}>
         {back[0] ? (
           <Link to={`/requests/${back[0].id}`} className={classes.lateCallout} data-tone="warn">
             <span className={classes.lateDot} aria-hidden />
