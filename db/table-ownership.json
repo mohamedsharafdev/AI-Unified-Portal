@@ -74,7 +74,8 @@
       "cts_delivery",
       "cts_recipient",
       "cts_referral",
-      "cts_link"
+      "cts_link",
+      "cts_reference_sequence"
     ],
     "platform/studio": [
       "studio_role",

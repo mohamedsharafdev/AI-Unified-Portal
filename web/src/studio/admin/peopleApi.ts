@@ -66,6 +66,8 @@ export interface OrgUnit {
   headUserId: string | null;
   headName: string | null;
   headSource: Source;
+  /** Short code for reference numbers (IT/2026/0001); null when not set. */
+  code: string | null;
   members: number;
 }
 

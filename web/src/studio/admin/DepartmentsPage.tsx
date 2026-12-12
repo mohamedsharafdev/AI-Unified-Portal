@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
+import { ApiError } from '../../api/client';
 import { notify } from '../../app/notify';
 import { useSession } from '../../app/session';
 import { EmptyState } from '../../components/EmptyState';
@@ -52,6 +53,7 @@ export function DepartmentsPage() {
                 depth: u.depth,
                 title: unitName(u, i18n.language),
                 meta: [
+                  ...(u.code ? [t('studio.departments.codeIs', { code: u.code })] : []),
                   u.headName ? t('studio.departments.headIs', { name: u.headName }) : t('studio.departments.noHead'),
                   t('studio.departments.members', { count: u.members }),
                 ],
@@ -76,6 +78,8 @@ function UnitModal({ unit, units, onClose }: { unit?: OrgUnit; units: OrgUnit[];
   const qc = useQueryClient();
   const [name, setName] = useState(unit?.name ?? '');
   const [nameAr, setNameAr] = useState(unit?.nameAr ?? '');
+  const [code, setCode] = useState(unit?.code ?? '');
+  const codeValid = code === '' || /^[A-Z][A-Z0-9]{1,9}$/.test(code);
   const [parentId, setParentId] = useState<string | null>(unit?.parentId ?? null);
   const [headUserId, setHeadUserId] = useState<string | null>(unit?.headUserId ?? null);
   const [backToDirectory, setBackToDirectory] = useState<('parent' | 'head')[]>([]);
@@ -98,18 +102,19 @@ function UnitModal({ unit, units, onClose }: { unit?: OrgUnit; units: OrgUnit[];
         await api.put(`/studio/departments/${unit.id}`, {
           name: name.trim(),
           nameAr: nameAr.trim() || null,
+          ...(code !== (unit.code ?? '') ? { code: code || null } : {}),
           ...(!backToDirectory.includes('parent') && parentId !== unit.parentId ? { parentId } : {}),
           ...(!backToDirectory.includes('head') && headUserId !== unit.headUserId ? { headUserId } : {}),
           useDirectory: backToDirectory,
         });
       } else {
-        await api.post('/studio/departments', { name: name.trim(), nameAr: nameAr.trim() || null, parentId, headUserId });
+        await api.post('/studio/departments', { name: name.trim(), nameAr: nameAr.trim() || null, code: code || null, parentId, headUserId });
       }
       notify(t('studio.departments.saved'), 'green');
       await qc.invalidateQueries({ queryKey: ['studio'] });
       onClose();
     } catch (e) {
-      setError(errorMessage(e, t));
+      setError(e instanceof ApiError && e.code === 'unit_code_taken' ? t('studio.departments.codeTaken') : errorMessage(e, t));
     } finally {
       setBusy(false);
     }
@@ -121,6 +126,15 @@ function UnitModal({ unit, units, onClose }: { unit?: OrgUnit; units: OrgUnit[];
         {unit?.fromDirectory && <Muted>{t('studio.departments.fromDirectoryHint')}</Muted>}
         <TextInput label={t('studio.departments.name')} value={name} onChange={(e) => setName(e.currentTarget.value)} required dir="ltr" />
         <TextInput label={t('studio.departments.nameAr')} value={nameAr} onChange={(e) => setNameAr(e.currentTarget.value)} dir="rtl" lang="ar" />
+        <TextInput
+          label={t('studio.departments.code')}
+          description={t('studio.departments.codeHint', { example: `\u2066${code || 'IT'}/${new Date().getFullYear()}/0001\u2069` })}
+          value={code}
+          onChange={(e) => setCode(e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+          error={codeValid ? undefined : t('studio.departments.codeInvalid')}
+          dir="ltr"
+          styles={{ wrapper: { maxWidth: 220 }, input: { fontFamily: 'var(--mantine-font-family-monospace)', letterSpacing: '0.04em' } }}
+        />
         <Select
           label={
             <Group gap="xs" component="span">
@@ -167,7 +181,7 @@ function UnitModal({ unit, units, onClose }: { unit?: OrgUnit; units: OrgUnit[];
           <Button variant="default" onClick={onClose}>
             {t('app.cancel')}
           </Button>
-          <Button onClick={() => void save()} loading={busy} disabled={!name.trim()}>
+          <Button onClick={() => void save()} loading={busy} disabled={!name.trim() || !codeValid}>
             {t('studio.departments.save')}
           </Button>
         </Group>

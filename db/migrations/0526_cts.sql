@@ -83,6 +83,8 @@ CREATE TABLE app.cts_correspondence (
   -- Not printed: shown in tracking and the inbox only.
   due_at              timestamptz,
   tags                text[]      NOT NULL DEFAULT '{}',
+  -- The official reference, given when the letter is sent: department code / year / counter (IT/2026/0001).
+  reference_no        text,
   version             integer     NOT NULL DEFAULT 1,
   created_at          timestamptz NOT NULL DEFAULT now(),
   updated_at          timestamptz NOT NULL DEFAULT now(),
@@ -99,6 +101,7 @@ CREATE TABLE app.cts_correspondence (
     END),
   CONSTRAINT cts_correspondence_form_data_ck CHECK (jsonb_typeof(form_data) = 'object'),
   CONSTRAINT cts_correspondence_template_ck CHECK (direction = 'incoming' OR service_version_id IS NOT NULL),
+  CONSTRAINT cts_correspondence_reference_uk UNIQUE (tenant_id, reference_no),
   CONSTRAINT cts_correspondence_external_ref_ck CHECK (external_ref IS NULL OR length(btrim(external_ref)) BETWEEN 1 AND 100),
   CONSTRAINT cts_correspondence_tags_ck CHECK (cardinality(tags) <= 20
     AND array_position(tags, NULL) IS NULL),
@@ -142,6 +145,59 @@ CREATE INDEX cts_correspondence_party_idx ON app.cts_correspondence (tenant_id, 
 SELECT app.register_extension_table('app.cts_correspondence'::regclass);
 INSERT INTO app.class_registry (sys_class_name, app_code, label, number_prefix, extension_table)
 VALUES ('cts_correspondence', 'cts', 'Correspondence', 'CTS', 'app.cts_correspondence'::regclass);
+
+-- ---------------------------------------------------------------------------
+-- Official reference numbers: {department code}/{year}/{counter}, a counter per department
+-- code and calendar year (Dubai time), starting again at 1 each year. The code is the sending
+-- department's, or its nearest parent's (Studio > Departments).
+-- ---------------------------------------------------------------------------
+CREATE TABLE app.cts_reference_sequence (
+  tenant_id   uuid     NOT NULL,
+  unit_code   text     NOT NULL,
+  year        smallint NOT NULL,
+  next_value  integer  NOT NULL DEFAULT 1,
+  CONSTRAINT cts_reference_sequence_pkey PRIMARY KEY (tenant_id, unit_code, year),
+  CONSTRAINT cts_reference_sequence_value_ck CHECK (next_value > 0),
+  CONSTRAINT cts_reference_sequence_tenant_fk FOREIGN KEY (tenant_id) REFERENCES app.tenant (id) ON DELETE RESTRICT
+);
+
+-- Gives the letter its reference once (a second call returns the same one). Raises
+-- cts_no_unit_code when neither the sending department nor a parent has a code.
+CREATE OR REPLACE FUNCTION app.cts_assign_reference(p_tenant uuid, p_correspondence uuid, p_at timestamptz DEFAULT now())
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, app AS $$
+DECLARE
+  v_ref  text;
+  v_unit uuid;
+  v_code text;
+  v_year smallint := extract(year FROM p_at AT TIME ZONE 'Asia/Dubai')::smallint;
+  v      integer;
+BEGIN
+  IF p_tenant IS DISTINCT FROM app.ctx_tenant() OR NOT app.cts_can_read(p_tenant, p_correspondence) THEN
+    RAISE EXCEPTION 'letter not found' USING ERRCODE = 'P0002';
+  END IF;
+  SELECT reference_no, from_unit_id INTO v_ref, v_unit
+    FROM app.cts_correspondence WHERE tenant_id = p_tenant AND id = p_correspondence FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'letter not found' USING ERRCODE = 'P0002';
+  END IF;
+  IF v_ref IS NOT NULL THEN
+    RETURN v_ref;
+  END IF;
+  v_code := app.org_unit_code_of(p_tenant, v_unit);
+  IF v_code IS NULL THEN
+    RAISE EXCEPTION 'the sending department has no code' USING ERRCODE = '23514', CONSTRAINT = 'cts_no_unit_code';
+  END IF;
+  INSERT INTO app.cts_reference_sequence AS s (tenant_id, unit_code, year, next_value)
+  VALUES (p_tenant, v_code, v_year, 2)
+  ON CONFLICT (tenant_id, unit_code, year) DO UPDATE SET next_value = s.next_value + 1
+  RETURNING s.next_value - 1 INTO v;
+  v_ref := v_code || '/' || v_year || '/' || CASE WHEN v < 10000 THEN lpad(v::text, 4, '0') ELSE v::text END;
+  UPDATE app.cts_correspondence SET reference_no = v_ref WHERE tenant_id = p_tenant AND id = p_correspondence;
+  RETURN v_ref;
+END
+$$;
+REVOKE ALL ON FUNCTION app.cts_assign_reference(uuid, uuid, timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.cts_assign_reference(uuid, uuid, timestamptz) TO app_rw, app_worker;
 
 -- ---------------------------------------------------------------------------
 -- Delivery: the recipient's child task (extension of task)
@@ -282,6 +338,18 @@ CREATE TRIGGER cts_link_audit AFTER INSERT OR UPDATE OR DELETE ON app.cts_link
   FOR EACH ROW EXECUTE FUNCTION app.tg_audit('tenant_id', 'correspondence_id');
 CREATE TRIGGER cts_correspondence_frozen BEFORE UPDATE ON app.cts_correspondence
   FOR EACH ROW EXECUTE FUNCTION app.tg_immutable_columns('direction', 'service_version_id', 'form_version_id');
+-- The reference is given once and never changes.
+CREATE OR REPLACE FUNCTION app.tg_cts_reference_frozen() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, app AS $$
+BEGIN
+  IF OLD.reference_no IS NOT NULL AND NEW.reference_no IS DISTINCT FROM OLD.reference_no THEN
+    RAISE EXCEPTION 'reference_no is frozen once given' USING ERRCODE = '23514', CONSTRAINT = 'cts_reference_frozen';
+  END IF;
+  RETURN NEW;
+END
+$$;
+CREATE TRIGGER cts_correspondence_reference_frozen BEFORE UPDATE OF reference_no ON app.cts_correspondence
+  FOR EACH ROW EXECUTE FUNCTION app.tg_cts_reference_frozen();
 
 -- ---------------------------------------------------------------------------
 -- Visibility
@@ -324,6 +392,13 @@ $$;
 CREATE POLICY cts_correspondence_recipient_read ON app.cts_correspondence FOR SELECT TO app_rw, app_ro
   USING (app.cts_can_read(tenant_id, id));
 
+-- Reference counters: written only through app.cts_assign_reference.
+ALTER TABLE app.cts_reference_sequence ENABLE ROW LEVEL SECURITY;
+CREATE POLICY cts_reference_sequence_tenant_isolation ON app.cts_reference_sequence AS RESTRICTIVE FOR ALL TO app_rw, app_worker, app_ro
+  USING (tenant_id = (SELECT app.ctx_tenant())) WITH CHECK (tenant_id = (SELECT app.ctx_tenant()));
+CREATE POLICY cts_reference_sequence_worker ON app.cts_reference_sequence FOR ALL TO app_worker USING (true) WITH CHECK (true);
+GRANT SELECT ON app.cts_reference_sequence TO app_worker;
+
 -- Parties: everyone signed in reads them (to pick one); the CTS admin role maintains them.
 CREATE POLICY cts_party_read ON app.cts_party FOR SELECT TO app_rw, app_ro USING (true);
 CREATE POLICY cts_party_write ON app.cts_party FOR ALL TO app_rw
@@ -350,6 +425,8 @@ GRANT SELECT, INSERT ON app.cts_referral TO app_rw;
 GRANT SELECT, INSERT, DELETE ON app.cts_link TO app_rw;
 
 -- Down Migration
+DROP FUNCTION IF EXISTS app.cts_assign_reference(uuid, uuid, timestamptz);
+DROP TABLE IF EXISTS app.cts_reference_sequence;
 DROP TABLE IF EXISTS app.cts_link;
 DROP TABLE IF EXISTS app.cts_referral;
 DROP TABLE IF EXISTS app.cts_recipient;
@@ -359,5 +436,6 @@ DROP TABLE IF EXISTS app.cts_correspondence;
 DROP FUNCTION IF EXISTS app.cts_can_read(uuid, uuid);
 DROP FUNCTION IF EXISTS app.cts_tags_valid(text[]);
 DROP FUNCTION IF EXISTS app.tg_cts_correspondence_versions();
+DROP FUNCTION IF EXISTS app.tg_cts_reference_frozen();
 DROP TABLE IF EXISTS app.cts_party;
 DELETE FROM app.app_registry WHERE code = 'cts';

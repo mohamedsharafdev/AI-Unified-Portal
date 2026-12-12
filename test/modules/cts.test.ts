@@ -308,4 +308,75 @@ describe("CTS: correspondence tables and visibility", () => {
       expect.objectContaining({ kind: "ministry", nameAr: null }),
     ]);
   });
+  it("gives the official reference on send: department code / year / counter, once, per department and year", async () => {
+    const ref = (id: string, at = "2026-06-01T08:00:00Z") =>
+      asUser(
+        t,
+        t.alice,
+        async () =>
+          (
+            await currentTx().query<{ r: string }>(
+              `SELECT app.cts_assign_reference($1, $2, $3) AS r`,
+              [t.tenantId, id, at],
+            )
+          ).rows[0]!.r,
+      );
+    const a = await write("No code yet");
+    await expect(ref(a.id)).rejects.toThrow(/no code/);
+
+    // A sub-department without a code borrows its parent's.
+    const parent = (
+      await m().query<{ id: string }>(
+        `INSERT INTO app.org_unit (tenant_id, name, code) VALUES ($1, 'Information Technology', 'IT') RETURNING id`,
+        [t.tenantId],
+      )
+    ).rows[0]!.id;
+    await m().query(
+      `UPDATE app.org_unit SET parent_id = $3, parent_source = 'manual' WHERE tenant_id = $1 AND id = $2`,
+      [t.tenantId, unit, parent],
+    );
+    expect(await ref(a.id)).toBe("IT/2026/0001");
+    expect(await ref(a.id)).toBe("IT/2026/0001");
+    const b = await write("Second");
+    expect(await ref(b.id)).toBe("IT/2026/0002");
+    // A new year starts again at 1 (Dubai time: 31 Dec 21:00 UTC is already 1 Jan).
+    const c = await write("New year");
+    expect(await ref(c.id, "2026-12-31T21:00:00Z")).toBe("IT/2027/0001");
+
+    // Its own code wins once set; the reference never changes after it is given.
+    await m().query(
+      `UPDATE app.org_unit SET code = 'FIN' WHERE tenant_id = $1 AND id = $2`,
+      [t.tenantId, unit],
+    );
+    const d = await write("Finance");
+    expect(await ref(d.id)).toBe("FIN/2026/0001");
+    await expect(
+      m().query(
+        `UPDATE app.cts_correspondence SET reference_no = 'X/1' WHERE tenant_id = $1 AND id = $2`,
+        [t.tenantId, a.id],
+      ),
+    ).rejects.toThrow(/frozen/);
+    await expect(
+      m().query(
+        `INSERT INTO app.org_unit (tenant_id, name, code) VALUES ($1, 'Other', 'FIN')`,
+        [t.tenantId],
+      ),
+    ).rejects.toThrow(/org_unit_code_uk/);
+    await expect(
+      m().query(
+        `UPDATE app.org_unit SET code = 'it' WHERE tenant_id = $1 AND id = $2`,
+        [t.tenantId, unit],
+      ),
+    ).rejects.toThrow(/org_unit_code_ck/);
+
+    // Someone who cannot read the letter cannot number it.
+    await expect(
+      asUser(t, u.outsider!, () =>
+        currentTx().query(`SELECT app.cts_assign_reference($1, $2)`, [
+          t.tenantId,
+          b.id,
+        ]),
+      ),
+    ).rejects.toThrow(/not found/);
+  });
 });

@@ -36,6 +36,14 @@ const unitInput = z
     nameAr: z.string().trim().max(200).nullable().optional(),
     parentId: uuid.nullable().optional(),
     headUserId: uuid.nullable().optional(),
+    /** Short code for reference numbers (IT/2026/0001): capitals and digits, 2 to 10. */
+    code: z
+      .string()
+      .trim()
+      .transform((v) => v.toUpperCase())
+      .pipe(z.string().regex(/^([A-Z][A-Z0-9]{1,9})?$/, 'Use 2 to 10 capital letters or digits, starting with a letter'))
+      .nullable()
+      .optional(),
   })
   .strict();
 const unitUpdate = unitInput.partial().extend({ useDirectory: z.array(z.enum(['parent', 'head'])).max(2).default([]) }).strict();
@@ -405,9 +413,10 @@ export class PeopleService {
       head_user_id: string | null;
       head_name: string | null;
       head_source: string;
+      code: string | null;
       members: number;
     }>(
-      `SELECT o.id, o.name, o.name_ar, o.directory_name, o.parent_id, o.parent_source, o.head_user_id, h.display_name AS head_name, o.head_source,
+      `SELECT o.id, o.name, o.name_ar, o.code, o.directory_name, o.parent_id, o.parent_source, o.head_user_id, h.display_name AS head_name, o.head_source,
               (SELECT count(*)::int FROM app.app_user u WHERE u.tenant_id = o.tenant_id AND u.org_unit_id = o.id AND u.active) AS members
          FROM app.org_unit o LEFT JOIN app.app_user h ON h.tenant_id = o.tenant_id AND h.id = o.head_user_id
         WHERE o.tenant_id = $1 AND o.active ORDER BY o.name`,
@@ -423,6 +432,7 @@ export class PeopleService {
       headUserId: r.head_user_id,
       headName: r.head_name,
       headSource: r.head_source,
+      code: r.code,
       members: r.members,
     }));
   }
@@ -433,9 +443,9 @@ export class PeopleService {
     const { tenantId } = ctx();
     try {
       const { rows } = await currentTx().query<{ id: string }>(
-        `INSERT INTO app.org_unit (tenant_id, name, name_ar, parent_id, parent_source, head_user_id, head_source)
-         VALUES ($1, $2, $3, $4, 'manual', $5, 'manual') RETURNING id`,
-        [tenantId, p.name, p.nameAr || null, p.parentId ?? null, p.headUserId ?? null],
+        `INSERT INTO app.org_unit (tenant_id, name, name_ar, parent_id, parent_source, head_user_id, head_source, code)
+         VALUES ($1, $2, $3, $4, 'manual', $5, 'manual', $6) RETURNING id`,
+        [tenantId, p.name, p.nameAr || null, p.parentId ?? null, p.headUserId ?? null, p.code || null],
       );
       return { id: rows[0]!.id };
     } catch (e) {
@@ -455,6 +465,7 @@ export class PeopleService {
     };
     if (p.name !== undefined) set('name', p.name);
     if (p.nameAr !== undefined) set('name_ar', p.nameAr || null);
+    if (p.code !== undefined) set('code', p.code || null);
     if (p.useDirectory.includes('parent')) sets.push(`parent_source = 'directory'`);
     else if (p.parentId !== undefined) {
       set('parent_id', p.parentId);
@@ -622,6 +633,7 @@ export class PeopleService {
 }
 
 function unitError(e: unknown): unknown {
+  if (isPgError(e, '23505', 'org_unit_code_uk')) return conflict('unit_code_taken', 'Another department already uses this code');
   if (isPgError(e, '23505')) return conflict('unit_name_taken', 'A department with this name already exists');
   if (isPgError(e, '23514', 'org_unit_cycle_ck') || isPgError(e, '23514', 'org_unit_parent_self_ck')) {
     return invalid('unit_cycle', 'A department cannot sit under itself or one of its own sub-departments');

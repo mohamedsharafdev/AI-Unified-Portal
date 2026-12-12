@@ -157,6 +157,19 @@ describe('people and directory sync', () => {
     expect((await unitOf('Sales')).head_user_id).toBe(id.faisal);
   });
 
+  it('keeps a department code for reference numbers: capitals, unique, kept by the directory sync', async () => {
+    const sales = await unitOf('Sales');
+    const hr = await unitOf('Human resources');
+    await asAdmin(() => people.updateUnit(sales.id, { code: 'sl' }));
+    await asAdmin(() => people.syncNow());
+    expect((await unitOf('Sales')).code).toBe('SL');
+    await expect(asAdmin(() => people.updateUnit(hr.id, { code: 'SL' }))).rejects.toMatchObject({ response: { code: 'unit_code_taken' } });
+    await expect(asAdmin(() => people.updateUnit(hr.id, { code: 'H R' }))).rejects.toThrow();
+    expect((await asAdmin(() => people.units())).find((u) => u.id === sales.id)?.code).toBe('SL');
+    await asAdmin(() => people.updateUnit(sales.id, { code: null }));
+    expect((await unitOf('Sales')).code).toBeNull();
+  });
+
   it('follows the directory when an account is switched off and on, but not an admin decision', async () => {
     dir.set('huda', { enabled: false });
     await asAdmin(() => people.syncNow());
