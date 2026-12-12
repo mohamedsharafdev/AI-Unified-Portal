@@ -1145,7 +1145,10 @@
       "headHint": "Leave the head empty to use the person the directory shows at the top of the department.",
       "useDirectory": "Use the directory value again for",
       "save": "Save",
-      "saved": "Department saved"
+      "saved": "Department saved",
+      "viewLabel": "Show departments as",
+      "viewTree": "Tree",
+      "viewList": "List"
     },
     "groups": {
       "title": "Groups and roles",

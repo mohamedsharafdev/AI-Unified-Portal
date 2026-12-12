@@ -1,5 +1,6 @@
-import { Alert, Badge, Button, Card, Checkbox, Group, Modal, Select, Stack, TextInput } from '@mantine/core';
-import { IconPlus } from '@tabler/icons-react';
+import { Alert, Badge, Button, Card, Checkbox, Group, Modal, SegmentedControl, Select, Stack, TextInput } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { IconHierarchy2, IconList, IconPlus } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +15,7 @@ import { errorMessage, QueryState } from '../../components/QueryState';
 import { UserPicker } from '../../features/service/UserPicker';
 import classes from '../Studio.module.css';
 import { Muted, SourceBadge, usePeopleAdmin, useUnits } from './AdminShared';
+import { OrgTree } from './OrgTree';
 import { type OrgUnit, treeOrder, unitName } from './peopleApi';
 
 /** The organisation tree from the directory, with heads; any unit can be corrected or added by hand. */
@@ -24,7 +26,20 @@ export function DepartmentsPage() {
   const editing = params.get('edit');
   const units = useUnits();
   const tree = treeOrder(units.data ?? []);
-  const close = () => setParams({}, { replace: true });
+  // Drawn as a tree on wide screens; the indented list reads better on a phone.
+  const wide = useMediaQuery('(min-width: 48em)', true, { getInitialValueInEffect: false });
+  const view = params.get('view') ?? (wide ? 'tree' : 'list');
+  const setView = (v: string) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        next.set('view', v);
+        return next;
+      },
+      { replace: true },
+    );
+  const hrefOf = (u: OrgUnit) => (admin ? `/studio/departments?view=${view}&edit=${u.id}` : `/studio/people?unit=${u.id}`);
+  const close = () => setParams(view ? { view } : {}, { replace: true });
   const current = editing && editing !== 'new' ? units.data?.find((u) => u.id === editing) : undefined;
   return (
     <>
@@ -34,22 +49,54 @@ export function DepartmentsPage() {
         subtitle={t('studio.departments.subtitle')}
         actions={
           admin && (
-            <Button leftSection={<IconPlus size={18} />} onClick={() => setParams({ edit: 'new' })}>
+            <Button leftSection={<IconPlus size={18} />} onClick={() => setParams({ view, edit: 'new' })}>
               {t('studio.departments.new')}
             </Button>
           )
         }
       />
+      {tree.length > 0 && (
+        <Group justify="flex-end" mb="sm">
+          <SegmentedControl
+            size="xs"
+            value={view}
+            onChange={setView}
+            aria-label={t('studio.departments.viewLabel')}
+            data={[
+              {
+                value: 'tree',
+                label: (
+                  <Group gap={6} wrap="nowrap">
+                    <IconHierarchy2 size={15} aria-hidden />
+                    {t('studio.departments.viewTree')}
+                  </Group>
+                ),
+              },
+              {
+                value: 'list',
+                label: (
+                  <Group gap={6} wrap="nowrap">
+                    <IconList size={15} aria-hidden />
+                    {t('studio.departments.viewList')}
+                  </Group>
+                ),
+              },
+            ]}
+          />
+        </Group>
+      )}
       <Card className={classes.panel} padding={0}>
         <QueryState isLoading={units.isLoading} error={units.error} retry={() => void units.refetch()}>
           {tree.length === 0 ? (
             <EmptyState title={t('studio.departments.empty')} hint={t('studio.departments.emptyHint')} />
+          ) : view === 'tree' ? (
+            <OrgTree units={units.data ?? []} hrefOf={hrefOf} />
           ) : (
             <LinkList
               label={t('studio.departments.title')}
               rows={tree.map((u) => ({
                 key: u.id,
-                href: admin ? `/studio/departments?edit=${u.id}` : `/studio/people?unit=${u.id}`,
+                href: hrefOf(u),
                 depth: u.depth,
                 title: unitName(u, i18n.language),
                 meta: [

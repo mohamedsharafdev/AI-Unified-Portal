@@ -1,0 +1,214 @@
+/* The frame scrolls sideways when the tree is wider than the page. */
+.frame {
+  overflow: auto;
+  padding: var(--mantine-spacing-lg) var(--mantine-spacing-md) var(--mantine-spacing-xl);
+}
+
+/* Centred when it fits; when wider, it starts at the edge so every branch can be scrolled to. */
+.canvas {
+  width: max-content;
+  margin-inline: auto;
+}
+
+.level {
+  --line: #b9c4d8;
+  --gap: 28px;
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  padding: var(--gap) 0 0;
+  list-style: none;
+  position: relative;
+
+  /* The stem from the parent card down to the children's rail. */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    height: var(--gap);
+    border-left: 1.5px solid var(--line);
+  }
+}
+
+/* The top level has no parent above it. */
+.canvas > .level {
+  padding-top: 0;
+
+  &::before {
+    display: none;
+  }
+
+  & > .item {
+    padding-top: 0;
+
+    &::before,
+    &::after {
+      display: none;
+    }
+  }
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  padding: var(--gap) 6px 0;
+
+  /* Each child hangs from the rail: half a rail on each side, and its own drop. */
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    width: 50%;
+    height: var(--gap);
+    border-top: 1.5px solid var(--line);
+  }
+
+  &::before {
+    inset-inline-end: 50%;
+  }
+
+  &::after {
+    inset-inline-start: 50%;
+    border-inline-start: 1.5px solid var(--line);
+  }
+
+  &:only-child {
+    padding-top: var(--gap);
+
+    &::before {
+      display: none;
+    }
+
+    &::after {
+      border-top: 0;
+    }
+  }
+
+  &:first-child::before,
+  &:last-child::after {
+    border-top: 0;
+  }
+
+  &:first-child:not(:only-child)::after {
+    border-start-start-radius: 8px;
+  }
+
+  &:last-child:not(:only-child)::before {
+    border-inline-end: 1.5px solid var(--line);
+    border-start-end-radius: 8px;
+  }
+
+  &:last-child:not(:only-child)::after {
+    border-inline-start: 0;
+  }
+}
+
+.node {
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-card-border);
+  border-top: 3px solid var(--mantine-color-brand-4);
+  box-shadow: 0 1px 2px rgba(15, 42, 92, 0.06);
+  text-align: start;
+  transition:
+    box-shadow var(--app-dur-2) var(--app-ease),
+    transform var(--app-dur-2) var(--app-ease),
+    border-color var(--app-dur-2) var(--app-ease);
+
+  &:hover {
+    box-shadow: 0 6px 18px rgba(15, 42, 92, 0.12);
+    transform: translateY(-1px);
+    border-color: var(--mantine-color-brand-3);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 2px;
+  }
+
+  &[data-root] {
+    border-top-color: var(--app-navy);
+  }
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.name {
+  font-weight: 600;
+  font-size: rem(14px);
+  line-height: 1.3;
+  color: var(--mantine-color-text);
+}
+
+.short {
+  flex: none;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: rem(12px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 1px 7px;
+  border-radius: 6px;
+  color: var(--app-navy);
+  background: rgba(15, 42, 92, 0.07);
+}
+
+.code {
+  font-size: rem(12.5px);
+  color: var(--app-text-muted);
+}
+
+.mono {
+  font-family: var(--mantine-font-family-monospace);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--app-card-border);
+}
+
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.personName {
+  font-size: rem(12.5px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.noHead {
+  font-size: rem(12.5px);
+  color: var(--app-text-muted);
+  font-style: italic;
+}
+
+.count {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: rem(12.5px);
+  color: var(--app-text-muted);
+}
