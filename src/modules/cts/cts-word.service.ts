@@ -340,19 +340,54 @@ export class CtsWordService {
   }
 }
 
-/** A blank A4 Word document, right to left, for a memo whose template has no Word file yet. */
+/**
+ * The starter memo when the template has no Word file of its own: an A4, right-to-left page with
+ * the printed details as placeholders ({{from}}, {{to}}, {{date}}, {{reference}}, {{subject}}),
+ * filled in by the preview and the final PDF, and the preparer under the body.
+ */
 export function blankMemo(): Uint8Array {
   const xml = (s: string) => strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>${s}`);
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const run = (text: string, o: { bold?: boolean; size?: number; color?: string } = {}) =>
+    `<w:r><w:rPr>${o.bold ? '<w:b/><w:bCs/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}<w:rtl/>${o.size ? `<w:sz w:val="${o.size}"/><w:szCs w:val="${o.size}"/>` : ''}</w:rPr>` +
+    text
+      .split('\t')
+      .map((part) => `<w:t xml:space="preserve">${esc(part)}</w:t>`)
+      .join('<w:tab/>') +
+    '</w:r>';
+  const para = (runs: string, o: { jc?: 'center' | 'left' | 'right'; after?: number; border?: boolean; tabs?: boolean } = {}) =>
+    `<w:p><w:pPr><w:bidi/>${o.border ? '<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="6" w:color="0F2A5C"/></w:pBdr>' : ''}` +
+    `${o.tabs ? '<w:tabs><w:tab w:val="left" w:pos="5200"/></w:tabs>' : ''}<w:spacing w:after="${o.after ?? 120}"/>${o.jc ? `<w:jc w:val="${o.jc}"/>` : ''}</w:pPr>${runs}</w:p>`;
+  const label = (l: string, v: string) => run(`${l} `, { bold: true, color: '5B6B85' }) + run(v);
+  const body =
+    para(run('مذكرة داخلية', { bold: true, size: 36, color: '0F2A5C' }), { border: true, after: 240 }) +
+    para(label('من:', '{{from}}') + run('\t') + label('التاريخ:', '{{date}}'), { tabs: true }) +
+    para(label('إلى:', '{{to}}') + run('\t') + label('الرقم المرجعي:', '{{reference}}'), { tabs: true, after: 240 }) +
+    para(run('الموضوع: {{subject}}', { bold: true, size: 26 }), { jc: 'center', border: true, after: 320 }) +
+    para(run('السادة / {{to}}   المحترمين،')) +
+    para(run('تحية طيبة وبعد،'), { after: 240 }) +
+    para(run('اكتب نص المذكرة هنا.'), { after: 480 }) +
+    para(run('وتفضلوا بقبول فائق الاحترام،'), { after: 360 }) +
+    para(run('{{author}}', { bold: true }), { jc: 'right', after: 40 }) +
+    para(run('{{author_department}}', { color: '5B6B85' }), { jc: 'right' });
   return zipSync({
     '[Content_Types].xml': xml(
-      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',
     ),
     '_rels/.rels': xml(
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
     ),
+    'word/_rels/document.xml.rels': xml(
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+    ),
+    'word/styles.xml': xml(
+      '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr>' +
+        '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-GB" w:bidi="ar-AE"/>' +
+        '</w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:bidi/><w:spacing w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>',
+    ),
     'word/document.xml': xml(
       '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
-        '<w:p><w:pPr><w:bidi/></w:pPr><w:r><w:rPr><w:rtl/></w:rPr><w:t xml:space="preserve"></w:t></w:r></w:p>' +
+        body +
         '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>',
     ),
   });

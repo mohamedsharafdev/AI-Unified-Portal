@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CtsCorrespondenceHandler, CtsDeliveryHandler } from '../../src/modules/cts/cts.handler';
 import { CtsService } from '../../src/modules/cts/cts.service';
 import { blankMemo, CtsWordService } from '../../src/modules/cts/cts-word.service';
+import { CtsMemoService } from '../../src/modules/cts/cts-memo.service';
+import { writeFileSync } from 'node:fs';
 import { loadConfig } from '../../src/platform/shared/config/config';
 import { ApprovalService } from '../../src/platform/approval/approval.service';
 import { CatalogService } from '../../src/platform/catalog/catalog.service';
@@ -322,5 +324,51 @@ describe('CTS: correspondence tables and visibility', () => {
       expect(back).toMatchObject({ versionNo: 3, source: 'restore' });
       expect((await asUser(t, t.alice, () => word().file(r.id))).data.equals((await asUser(t, t.alice, () => word().file(r.id, 1))).data)).toBe(true);
     });
+  });
+
+  describe('the memo details and preview', () => {
+    const word = () => new CtsWordService(database(), loadConfig());
+    const memos = () => new CtsMemoService(word(), approvals, loadConfig());
+
+    it('keeps the details the author sets, refuses the same person in To and CC, and previews them filled into the Word file', async () => {
+      const r = await write('Preview me');
+      await m().query(`UPDATE app.cts_correspondence SET cts_state = 'draft' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, r.id]);
+      const hr = (
+        await m().query<{ id: string }>(`INSERT INTO app.org_unit (tenant_id, name, name_ar) VALUES ($1, 'Human Resources', 'الموارد البشرية') RETURNING id`, [
+          t.tenantId,
+        ])
+      ).rows[0]!.id;
+      const v = await asUser(t, t.alice, () =>
+        memos().update(r.id, {
+          subject: 'زيادة ميزانية التدريب للربع الأول',
+          to: [{ unitId: hr }],
+          designatedUserId: u.reader,
+          cc: [{ userId: u.manager }],
+          priority: 2,
+          classification: 'confidential',
+          documentDate: '2026-12-13',
+          tags: ['#Training', 'budget-2027'],
+        }),
+      );
+      expect(v).toMatchObject({
+        subject: 'زيادة ميزانية التدريب للربع الأول',
+        priority: 2,
+        classification: 'confidential',
+        tags: ['training', 'budget-2027'],
+        editable: true,
+      });
+      expect(v.recipients.map((x) => [x.kind, x.name])).toEqual([
+        ['to', 'Human Resources'],
+        ['cc', 'manager'],
+        ['designated', 'reader'],
+      ]);
+      await expect(asUser(t, t.alice, () => memos().update(r.id, { cc: [{ unitId: hr }] }))).rejects.toMatchObject({ response: { code: 'cts_cc_duplicate' } });
+      await expect(asUser(t, u.manager!, () => memos().view(r.id))).resolves.toMatchObject({ editable: false });
+
+      await asUser(t, t.alice, () => word().startEdit(r.id));
+      const pdf = await asUser(t, t.alice, () => memos().preview(r.id));
+      expect(pdf?.subarray(0, 5).toString()).toBe('%PDF-');
+      if (process.env.CTS_PREVIEW_OUT) writeFileSync(process.env.CTS_PREVIEW_OUT, pdf!);
+    }, 60_000);
   });
 });

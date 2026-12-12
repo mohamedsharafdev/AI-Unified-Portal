@@ -18,7 +18,9 @@
     "GET /api/v1/catalog/services/:code/scan",
     "GET /api/v1/catalog/services/popular",
     "GET /api/v1/cts/directions",
+    "GET /api/v1/cts/letters/:id",
     "GET /api/v1/cts/letters/:id/file",
+    "GET /api/v1/cts/letters/:id/preview",
     "GET /api/v1/cts/letters/:id/versions",
     "GET /api/v1/cts/letters/:id/word",
     "GET /api/v1/cts/parties",
@@ -143,6 +145,7 @@
     "POST /api/v1/workflows/:taskId/resubmit",
     "PUT /api/v1/admin/catalog/services/:code/active",
     "PUT /api/v1/admin/catalog/services/:code/audience",
+    "PUT /api/v1/cts/letters/:id",
     "PUT /api/v1/cts/letters/:id/file",
     "PUT /api/v1/me/preferences",
     "PUT /api/v1/studio/apps/:app/services/:code/active",
@@ -250,7 +253,12 @@
       "DOCUMENTS_CONSUMER",
       "DocumentsModule",
       "DocumentsService",
-      "DocumentsWorkerModule"
+      "DocumentsWorkerModule",
+      "DocxError",
+      "detectLanguage",
+      "libreOfficePdf",
+      "readPlaceholders",
+      "renderDocx"
     ],
     "src/platform/insights": [
       "InsightsCoreModule",

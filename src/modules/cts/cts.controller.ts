@@ -1,6 +1,21 @@
-import { Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Req, StreamableFile } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+  Query,
+  Req,
+  ServiceUnavailableException,
+  StreamableFile,
+} from '@nestjs/common';
 import type { Request } from 'express';
 import { invalid } from '../../platform/shared/errors/domain-error';
+import { CtsMemoService } from './cts-memo.service';
 import { CtsService } from './cts.service';
 import { DOCX_MAX_BYTES, DOCX_TYPE, CtsWordService } from './cts-word.service';
 
@@ -27,7 +42,27 @@ export class CtsController {
   constructor(
     private readonly cts: CtsService,
     private readonly word: CtsWordService,
+    private readonly memos: CtsMemoService,
   ) {}
+
+  /** The memo page: details, recipients, who has it open in Word, and the current version. */
+  @Get('letters/:id')
+  memo(@Param('id', ParseUUIDPipe) id: string) {
+    return this.memos.view(id);
+  }
+
+  @Put('letters/:id')
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.memos.update(id, body);
+  }
+
+  /** The memo as it will be sent (details filled in, approvals so far), as a PDF. ?version=n */
+  @Get('letters/:id/preview')
+  async preview(@Param('id', ParseUUIDPipe) id: string, @Query('version') version?: string) {
+    const pdf = await this.memos.preview(id, versionNo(version));
+    if (!pdf) throw new ServiceUnavailableException({ code: 'preview_unavailable', message: 'The preview cannot be made right now' });
+    return new StreamableFile(pdf, { type: 'application/pdf', disposition: 'inline' });
+  }
 
   /** ?ids=a,b,c: the direction of each letter (or delivery task) the caller can see. */
   @Get('directions')
