@@ -1912,6 +1912,13 @@
       "itsm": "ITSM",
       "soon": "Soon",
       "label": "Module"
+    },
+    "direction": {
+      "label": "Correspondence direction",
+      "all": "All correspondence",
+      "internal": "Internal",
+      "incoming": "Incoming",
+      "outgoing": "Outgoing"
     }
   },
   "newRequest": {

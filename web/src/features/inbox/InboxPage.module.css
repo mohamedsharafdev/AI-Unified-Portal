@@ -832,3 +832,37 @@
     box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5);
   }
 }
+
+/* CTS direction: a second, lighter row tied to the CTS chip by its purple rule. */
+.dirChips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  flex-basis: 100%;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid #7c4dbd;
+}
+
+.dirChip {
+  height: 28px;
+  border-radius: 14px;
+  padding-inline: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: rem(12.5px);
+  font-weight: 500;
+  color: var(--app-text-muted);
+
+  &:hover {
+    color: var(--mantine-color-text);
+    background: rgba(124, 77, 189, 0.06);
+  }
+
+  &[data-on] {
+    background: rgba(124, 77, 189, 0.12);
+    color: #5b3590;
+    font-weight: 600;
+  }
+}

@@ -41,6 +41,7 @@ import { PriorityBars } from '../../components/PriorityBars';
 import { SlaRing } from '../../components/SlaRing';
 import classes from './InboxPage.module.css';
 import { Done, type Item, type QuickDecision, type QuickProps, moduleOf, QuickActions, typeOf, useQuickDecisions, waited } from './quick';
+import { CtsDirectionChips, directionCounts, useCtsDirections } from './CtsDirectionChips';
 import { ModuleChips, moduleCounts } from './ModuleChips';
 
 const PAGE = 25;
@@ -151,9 +152,14 @@ export function InboxPage() {
   const moreWaiting = !!(approvals.hasNextPage || tasks.hasNextPage);
   const needle = query.trim().toLowerCase();
   const source = waiting;
+  // CTS has a second row: internal, incoming and outgoing correspondence.
+  const ctsIds = filter === 'cts' ? source.filter((i) => moduleOf(i.sysClassName) === 'cts').map((i) => i.taskId) : [];
+  const directions = useCtsDirections(ctsIds, filter === 'cts');
+  const direction = filter === 'cts' ? (params.get('dir') ?? 'all') : 'all';
   const shown = source.filter(
     (i) =>
       (filter === 'all' || moduleOf(i.sysClassName) === filter) &&
+      (direction === 'all' || directions[i.taskId] === direction) &&
       (!needle || i.number.toLowerCase().includes(needle) || i.title.toLowerCase().includes(needle) || nameOf(i.requestedBy).toLowerCase().includes(needle)),
   );
 
@@ -310,7 +316,22 @@ export function InboxPage() {
                 <Count n={countLabel(counts.all, moreWaiting)} hot={counts.all > 0} />
               </div>
               <Group justify="space-between" gap="sm" wrap="wrap" className={classes.toolbar}>
-                <ModuleChips counts={moduleCounts(waiting.map((i) => i.sysClassName))} value={filter} onChange={(v) => setParam('show', v)} />
+                <ModuleChips
+                  counts={moduleCounts(waiting.map((i) => i.sysClassName))}
+                  value={filter}
+                  onChange={(v) =>
+                    setParams(
+                      (p) => {
+                        const next = new URLSearchParams(p);
+                        if (v) next.set('show', v);
+                        else next.delete('show');
+                        next.delete('dir');
+                        return next;
+                      },
+                      { replace: true },
+                    )
+                  }
+                />
                 <TextInput
                   className={classes.search}
                   value={query}
@@ -320,6 +341,7 @@ export function InboxPage() {
                   leftSection={<IconSearch size={16} />}
                   size="sm"
                 />
+                {filter === 'cts' && <CtsDirectionChips counts={directionCounts(ctsIds, directions)} value={direction} onChange={(v) => setParam('dir', v)} />}
               </Group>
               {/* Choosing several only helps when there are several. */}
               {selectable.length > 1 && (

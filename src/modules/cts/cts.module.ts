@@ -1,0 +1,36 @@
+import { Injectable, Module, type OnModuleInit } from "@nestjs/common";
+import { TaskTypeRegistry } from "../../platform/task/public-api";
+import { CtsController } from "./cts.controller";
+import { CtsCorrespondenceHandler, CtsDeliveryHandler } from "./cts.handler";
+import { CtsService } from "./cts.service";
+
+@Injectable()
+class CtsRegistrar implements OnModuleInit {
+  constructor(
+    private readonly types: TaskTypeRegistry,
+    private readonly correspondence: CtsCorrespondenceHandler,
+    private readonly delivery: CtsDeliveryHandler,
+  ) {}
+  onModuleInit(): void {
+    this.types.register(this.correspondence);
+    this.types.register(this.delivery);
+  }
+}
+
+/** CTS (correspondence) in the API process: the two task types and the reads for shared screens. */
+@Module({
+  controllers: [CtsController],
+  providers: [
+    CtsCorrespondenceHandler,
+    CtsDeliveryHandler,
+    CtsRegistrar,
+    CtsService,
+  ],
+})
+export class CtsModule {}
+
+/** CTS in the worker: the task types (the send lifecycle arrives in phase B). */
+@Module({
+  providers: [CtsCorrespondenceHandler, CtsDeliveryHandler, CtsRegistrar],
+})
+export class CtsWorkerModule {}

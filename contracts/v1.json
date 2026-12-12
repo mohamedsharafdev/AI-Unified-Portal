@@ -189,6 +189,15 @@
       "WorkflowCaseLifecycle",
       "caseSettingsValidator"
     ],
+    "src/modules/cts": [
+      "CTS_CORRESPONDENCE",
+      "CTS_DELIVERY",
+      "CTS_DIRECTIONS",
+      "CtsCorrespondenceHandler",
+      "CtsDeliveryHandler",
+      "CtsModule",
+      "CtsWorkerModule"
+    ],
     "src/platform/ai": [
       "AiModule",
       "AiService",

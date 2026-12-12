@@ -1959,6 +1959,13 @@
       "itsm": "ITSM",
       "soon": "قريبًا",
       "label": "الموديول"
+    },
+    "direction": {
+      "label": "اتجاه المراسلة",
+      "all": "كل المراسلات",
+      "internal": "داخلي",
+      "incoming": "وارد",
+      "outgoing": "صادر"
     }
   },
   "newRequest": {

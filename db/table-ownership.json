@@ -68,6 +68,14 @@
       "case_task",
       "case_fulfilment"
     ],
+    "modules/cts": [
+      "cts_party",
+      "cts_correspondence",
+      "cts_delivery",
+      "cts_recipient",
+      "cts_referral",
+      "cts_link"
+    ],
     "platform/studio": [
       "studio_role",
       "studio_role_assignment",

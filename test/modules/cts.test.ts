@@ -1,0 +1,311 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  CtsCorrespondenceHandler,
+  CtsDeliveryHandler,
+} from "../../src/modules/cts/cts.handler";
+import { CtsService } from "../../src/modules/cts/cts.service";
+import { ApprovalService } from "../../src/platform/approval/approval.service";
+import { CatalogService } from "../../src/platform/catalog/catalog.service";
+import { FieldTypeRegistry } from "../../src/platform/renderer/field-types";
+import { RendererService } from "../../src/platform/renderer/renderer.service";
+import { currentTx } from "../../src/platform/shared/database/request-context";
+import { BaseTaskService } from "../../src/platform/task/base-task.service";
+import { TaskTypeRegistry } from "../../src/platform/task/task-type-registry";
+import {
+  closePools,
+  createTenant,
+  pool,
+  type TenantFixture,
+} from "../support/db";
+import { addUsers, asUser, closeDatabase } from "../support/engine";
+
+/** CTS phase A: the letter and delivery task types, their visibility and the inbox direction lookup. */
+describe("CTS: correspondence tables and visibility", () => {
+  let t: TenantFixture;
+  let u: Record<string, string>;
+  let unit: string;
+  let svcVersion: string;
+  const renderer = new RendererService(new FieldTypeRegistry());
+  const approvals = new ApprovalService();
+  const catalog = new CatalogService(renderer, approvals);
+  const types = new TaskTypeRegistry();
+  types.register(new CtsCorrespondenceHandler());
+  types.register(new CtsDeliveryHandler());
+  const tasks = new BaseTaskService(types, catalog, renderer, approvals);
+  const cts = new CtsService();
+  const admin = { roles: ["platform.catalog_admin"] };
+  const m = () => pool("app_migrator");
+
+  const letterRow = async (id: string) =>
+    (
+      await m().query(
+        `SELECT * FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2`,
+        [t.tenantId, id],
+      )
+    ).rows[0];
+  const write = (subject: string) =>
+    asUser(t, t.alice, () =>
+      tasks.createRequest("memo", {
+        formData: { subject },
+        companyId: t.companyA,
+      }),
+    );
+
+  /** What the delivery step of phase B will do: a child task for the recipient. */
+  const deliver = async (
+    letterId: string,
+    to: string,
+    purpose: "action" | "info",
+  ) => {
+    const c = await m().connect();
+    try {
+      await c.query("BEGIN");
+      const r = await c.query<{ id: string }>(
+        `INSERT INTO app.task (tenant_id, company_id, sys_class_name, opened_by, state, short_description, parent_id, assigned_to)
+         VALUES ($1, $2, 'cts_delivery', $3, 'open', 'Memo', $4, $5) RETURNING id`,
+        [t.tenantId, t.companyA, t.alice, letterId, to],
+      );
+      await c.query(
+        `INSERT INTO app.cts_delivery (tenant_id, id, correspondence_id, purpose) VALUES ($1, $2, $3, $4)`,
+        [t.tenantId, r.rows[0]!.id, letterId, purpose],
+      );
+      await c.query(
+        `INSERT INTO app.cts_recipient (tenant_id, correspondence_id, kind, user_id, position, delivery_id) VALUES ($1, $2, $3, $4, 1, $5)`,
+        [
+          t.tenantId,
+          letterId,
+          purpose === "action" ? "to" : "cc",
+          to,
+          r.rows[0]!.id,
+        ],
+      );
+      await c.query("COMMIT");
+      return r.rows[0]!.id;
+    } catch (e) {
+      await c.query("ROLLBACK");
+      throw e;
+    } finally {
+      c.release();
+    }
+  };
+
+  beforeAll(async () => {
+    t = await createTenant("cts");
+    u = await addUsers(t, [
+      "admin2",
+      "manager",
+      "reader",
+      "outsider",
+      "ctsadmin",
+    ]);
+    unit = (
+      await m().query<{ id: string }>(
+        `INSERT INTO app.org_unit (tenant_id, name, name_ar) VALUES ($1, 'Finance', 'المالية') RETURNING id`,
+        [t.tenantId],
+      )
+    ).rows[0]!.id;
+    await m().query(
+      `UPDATE app.app_user SET org_unit_id = $3, org_unit_source = 'manual' WHERE tenant_id = $1 AND id = $2`,
+      [t.tenantId, t.alice, unit],
+    );
+    const spec = {
+      stages: [
+        {
+          key: "manager",
+          name: "Manager",
+          approvers: [{ type: "user", userId: u.manager }],
+        },
+      ],
+    };
+    const a = await asUser(
+      t,
+      t.bob,
+      () => approvals.createDefinitionVersion("memo-flow", "Memo", spec),
+      admin,
+    );
+    await asUser(
+      t,
+      u.admin2!,
+      () => approvals.publishDefinitionVersion(a.versionId),
+      admin,
+    );
+    const f = await asUser(
+      t,
+      t.bob,
+      () =>
+        catalog.createFormVersion({
+          code: "memo-form",
+          name: "Memo",
+          schema: {
+            fields: [
+              {
+                key: "subject",
+                type: "text",
+                label: { en: "Subject" },
+                required: true,
+              },
+            ],
+          },
+        }),
+      admin,
+    );
+    await asUser(
+      t,
+      u.admin2!,
+      () => catalog.publishFormVersion(f.versionId),
+      admin,
+    );
+    const s = await asUser(
+      t,
+      t.bob,
+      () =>
+        catalog.createServiceVersion({
+          code: "memo",
+          sysClassName: "cts_correspondence",
+          name: "Internal memo",
+          category: "Correspondence",
+          formVersionId: f.versionId,
+          approvalDefinitionVersionId: a.versionId,
+        }),
+      admin,
+    );
+    await asUser(
+      t,
+      u.admin2!,
+      () => catalog.publishServiceVersion(s.versionId),
+      admin,
+    );
+    await asUser(
+      t,
+      t.bob,
+      () => catalog.setAudience("memo", [{ kind: "everyone" }]),
+      admin,
+    );
+    svcVersion = s.versionId;
+  });
+  afterAll(async () => {
+    await closeDatabase();
+    await closePools();
+  });
+
+  it("stores a memo from a template as an internal letter from the author's department, numbered CTS", async () => {
+    const r = await write("Budget 2027");
+    expect(r.number).toMatch(/^CTS\d+$/);
+    expect(r.request).toMatchObject({
+      serviceVersionId: svcVersion,
+      formData: { subject: "Budget 2027" },
+    });
+    const row = await letterRow(r.id);
+    expect(row).toMatchObject({
+      direction: "internal",
+      from_unit_id: unit,
+      cts_state: "awaiting_approval",
+      classification: "normal",
+      service_version_id: svcVersion,
+    });
+    expect(row.form_version_id).toEqual(expect.any(String));
+    const detail = await asUser(t, t.alice, () => tasks.get(r.id));
+    expect(detail.extension).toMatchObject({
+      direction: "internal",
+      ctsState: "awaiting_approval",
+      tags: [],
+    });
+  });
+
+  it("freezes the direction and template, and checks tags", async () => {
+    const r = await write("Frozen");
+    await expect(
+      m().query(
+        `UPDATE app.cts_correspondence SET direction = 'outgoing' WHERE tenant_id = $1 AND id = $2`,
+        [t.tenantId, r.id],
+      ),
+    ).rejects.toThrow();
+    await expect(
+      m().query(
+        `UPDATE app.cts_correspondence SET tags = '{" Bad"}' WHERE tenant_id = $1 AND id = $2`,
+        [t.tenantId, r.id],
+      ),
+    ).rejects.toThrow(/tags_format/);
+    await m().query(
+      `UPDATE app.cts_correspondence SET tags = '{budget,2027}' WHERE tenant_id = $1 AND id = $2`,
+      [t.tenantId, r.id],
+    );
+    expect((await letterRow(r.id)).tags).toEqual(["budget", "2027"]);
+  });
+
+  it("shows a letter to its author and approver and to the holder of a delivery task, not to others", async () => {
+    const r = await write("Who sees me");
+    const sees = (who: string) =>
+      asUser(
+        t,
+        who,
+        async () =>
+          (
+            await currentTx().query(
+              `SELECT 1 FROM app.cts_correspondence WHERE id = $1`,
+              [r.id],
+            )
+          ).rowCount,
+      );
+    const recipients = (who: string) =>
+      asUser(
+        t,
+        who,
+        async () =>
+          (
+            await currentTx().query(
+              `SELECT 1 FROM app.cts_recipient WHERE correspondence_id = $1`,
+              [r.id],
+            )
+          ).rowCount,
+      );
+    expect(await sees(t.alice)).toBe(1);
+    expect(await sees(u.reader!)).toBe(0);
+
+    const delivery = await deliver(r.id, u.reader!, "info");
+    expect(await sees(u.reader!)).toBe(1);
+    expect(await recipients(u.reader!)).toBe(1);
+    expect(await sees(u.outsider!)).toBe(0);
+    expect(await recipients(u.outsider!)).toBe(0);
+
+    // The recipient finds the delivery task in their To-Do.
+    const todo = await asUser(t, u.reader!, () => tasks.todo());
+    expect(JSON.stringify(todo)).toContain(delivery);
+  });
+
+  it("gives the inbox the direction of letters and delivery tasks the caller can see, and nothing else", async () => {
+    const r = await write("Directions");
+    const d = await deliver(r.id, u.reader!, "action");
+    const other = await write("Not for reader");
+    const forReader = await asUser(t, u.reader!, () =>
+      cts.directions([r.id, d, other.id]),
+    );
+    expect(forReader).toEqual({ [r.id]: "internal", [d]: "internal" });
+    expect(
+      await asUser(t, u.outsider!, () => cts.directions([r.id, d])),
+    ).toEqual({});
+    await expect(
+      asUser(t, u.reader!, () => cts.directions(["not-a-uuid"])),
+    ).rejects.toThrow();
+  });
+
+  it("lets everyone pick an external party but only the CTS admin maintain them", async () => {
+    const add = (who: string, roles: string[]) =>
+      asUser(
+        t,
+        who,
+        () =>
+          currentTx().query(
+            `INSERT INTO app.cts_party (tenant_id, name, kind) VALUES ($1, $2, 'ministry')`,
+            [t.tenantId, `Ministry ${who.slice(0, 6)}`],
+          ),
+        { roles },
+      );
+    await expect(add(t.alice, [])).rejects.toThrow(/row-level security/);
+    await add(u.ctsadmin!, ["cts.admin"]);
+    const list = await asUser(t, t.alice, () => cts.parties());
+    expect(list).toEqual([
+      expect.objectContaining({ kind: "ministry", nameAr: null }),
+    ]);
+  });
+});

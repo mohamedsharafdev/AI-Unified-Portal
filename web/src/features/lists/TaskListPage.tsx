@@ -13,6 +13,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { QueryState } from '../../components/QueryState';
 import { type RecordRow, RecordList } from '../../components/RecordList';
 import { StateBadge } from '../../components/StateBadge';
+import { CtsDirectionChips, directionCounts, useCtsDirections } from '../inbox/CtsDirectionChips';
 import { ModuleChips, moduleCounts } from '../inbox/ModuleChips';
 import { moduleOf } from '../inbox/quick';
 import { PreviewLayout, usePreview } from './Preview';
@@ -65,6 +66,22 @@ export function TaskListPage({ kind }: { kind: ListKind }) {
         const next = new URLSearchParams(p);
         if (v) next.set('module', v);
         else next.delete('module');
+        next.delete('dir');
+        return next;
+      },
+      { replace: true },
+    );
+
+  // CTS has a second row: internal, incoming and outgoing correspondence.
+  const ctsIds = module === 'cts' ? items.filter((r) => moduleOf(r.sysClassName) === 'cts').map((r) => r.id) : [];
+  const directions = useCtsDirections(ctsIds, module === 'cts');
+  const direction = module === 'cts' ? (params.get('dir') ?? 'all') : 'all';
+  const setDirection = (v: string | null) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (v) next.set('dir', v);
+        else next.delete('dir');
         return next;
       },
       { replace: true },
@@ -78,7 +95,7 @@ export function TaskListPage({ kind }: { kind: ListKind }) {
   };
 
   const rows: RecordRow[] = items.flatMap((r, i) =>
-    module !== 'all' && moduleOf(r.sysClassName) !== module
+    (module !== 'all' && moduleOf(r.sysClassName) !== module) || (direction !== 'all' && directions[r.id] !== direction)
       ? []
       : [
           {
@@ -116,6 +133,7 @@ export function TaskListPage({ kind }: { kind: ListKind }) {
         {byModule && items.length > 0 && (
           <div className={classes.filters}>
             <ModuleChips counts={moduleCounts(items.map((r) => r.sysClassName))} value={module} onChange={setModule} />
+            {module === 'cts' && <CtsDirectionChips counts={directionCounts(ctsIds, directions)} value={direction} onChange={setDirection} />}
           </div>
         )}
         <ListBody isLoading={q.isLoading} error={q.error} retry={() => void q.refetch()} empty={items.length === 0} emptyTitle={t(`lists.${kind}.empty`)}>

@@ -39,6 +39,9 @@
 /* My actions: what I did, and where the request is now. */
 .filters {
   margin-bottom: var(--mantine-spacing-md);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .did {
