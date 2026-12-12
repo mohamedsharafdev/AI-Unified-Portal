@@ -1,26 +1,20 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  CtsCorrespondenceHandler,
-  CtsDeliveryHandler,
-} from "../../src/modules/cts/cts.handler";
-import { CtsService } from "../../src/modules/cts/cts.service";
-import { ApprovalService } from "../../src/platform/approval/approval.service";
-import { CatalogService } from "../../src/platform/catalog/catalog.service";
-import { FieldTypeRegistry } from "../../src/platform/renderer/field-types";
-import { RendererService } from "../../src/platform/renderer/renderer.service";
-import { currentTx } from "../../src/platform/shared/database/request-context";
-import { BaseTaskService } from "../../src/platform/task/base-task.service";
-import { TaskTypeRegistry } from "../../src/platform/task/task-type-registry";
-import {
-  closePools,
-  createTenant,
-  pool,
-  type TenantFixture,
-} from "../support/db";
-import { addUsers, asUser, closeDatabase } from "../support/engine";
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CtsCorrespondenceHandler, CtsDeliveryHandler } from '../../src/modules/cts/cts.handler';
+import { CtsService } from '../../src/modules/cts/cts.service';
+import { blankMemo, CtsWordService } from '../../src/modules/cts/cts-word.service';
+import { loadConfig } from '../../src/platform/shared/config/config';
+import { ApprovalService } from '../../src/platform/approval/approval.service';
+import { CatalogService } from '../../src/platform/catalog/catalog.service';
+import { FieldTypeRegistry } from '../../src/platform/renderer/field-types';
+import { RendererService } from '../../src/platform/renderer/renderer.service';
+import { currentTx } from '../../src/platform/shared/database/request-context';
+import { BaseTaskService } from '../../src/platform/task/base-task.service';
+import { TaskTypeRegistry } from '../../src/platform/task/task-type-registry';
+import { closePools, createTenant, pool, type TenantFixture } from '../support/db';
+import { addUsers, asUser, closeDatabase, database } from '../support/engine';
 
 /** CTS phase A: the letter and delivery task types, their visibility and the inbox direction lookup. */
-describe("CTS: correspondence tables and visibility", () => {
+describe('CTS: correspondence tables and visibility', () => {
   let t: TenantFixture;
   let u: Record<string, string>;
   let unit: string;
@@ -33,56 +27,45 @@ describe("CTS: correspondence tables and visibility", () => {
   types.register(new CtsDeliveryHandler());
   const tasks = new BaseTaskService(types, catalog, renderer, approvals);
   const cts = new CtsService();
-  const admin = { roles: ["platform.catalog_admin"] };
-  const m = () => pool("app_migrator");
+  const admin = { roles: ['platform.catalog_admin'] };
+  const m = () => pool('app_migrator');
 
-  const letterRow = async (id: string) =>
-    (
-      await m().query(
-        `SELECT * FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2`,
-        [t.tenantId, id],
-      )
-    ).rows[0];
+  const letterRow = async (id: string) => (await m().query(`SELECT * FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2`, [t.tenantId, id])).rows[0];
   const write = (subject: string) =>
     asUser(t, t.alice, () =>
-      tasks.createRequest("memo", {
+      tasks.createRequest('memo', {
         formData: { subject },
         companyId: t.companyA,
       }),
     );
 
   /** What the delivery step of phase B will do: a child task for the recipient. */
-  const deliver = async (
-    letterId: string,
-    to: string,
-    purpose: "action" | "info",
-  ) => {
+  const deliver = async (letterId: string, to: string, purpose: 'action' | 'info') => {
     const c = await m().connect();
     try {
-      await c.query("BEGIN");
+      await c.query('BEGIN');
       const r = await c.query<{ id: string }>(
         `INSERT INTO app.task (tenant_id, company_id, sys_class_name, opened_by, state, short_description, parent_id, assigned_to)
          VALUES ($1, $2, 'cts_delivery', $3, 'open', 'Memo', $4, $5) RETURNING id`,
         [t.tenantId, t.companyA, t.alice, letterId, to],
       );
-      await c.query(
-        `INSERT INTO app.cts_delivery (tenant_id, id, correspondence_id, purpose) VALUES ($1, $2, $3, $4)`,
-        [t.tenantId, r.rows[0]!.id, letterId, purpose],
-      );
-      await c.query(
-        `INSERT INTO app.cts_recipient (tenant_id, correspondence_id, kind, user_id, position, delivery_id) VALUES ($1, $2, $3, $4, 1, $5)`,
-        [
-          t.tenantId,
-          letterId,
-          purpose === "action" ? "to" : "cc",
-          to,
-          r.rows[0]!.id,
-        ],
-      );
-      await c.query("COMMIT");
+      await c.query(`INSERT INTO app.cts_delivery (tenant_id, id, correspondence_id, purpose) VALUES ($1, $2, $3, $4)`, [
+        t.tenantId,
+        r.rows[0]!.id,
+        letterId,
+        purpose,
+      ]);
+      await c.query(`INSERT INTO app.cts_recipient (tenant_id, correspondence_id, kind, user_id, position, delivery_id) VALUES ($1, $2, $3, $4, 1, $5)`, [
+        t.tenantId,
+        letterId,
+        purpose === 'action' ? 'to' : 'cc',
+        to,
+        r.rows[0]!.id,
+      ]);
+      await c.query('COMMIT');
       return r.rows[0]!.id;
     } catch (e) {
-      await c.query("ROLLBACK");
+      await c.query('ROLLBACK');
       throw e;
     } finally {
       c.release();
@@ -90,58 +73,35 @@ describe("CTS: correspondence tables and visibility", () => {
   };
 
   beforeAll(async () => {
-    t = await createTenant("cts");
-    u = await addUsers(t, [
-      "admin2",
-      "manager",
-      "reader",
-      "outsider",
-      "ctsadmin",
-    ]);
-    unit = (
-      await m().query<{ id: string }>(
-        `INSERT INTO app.org_unit (tenant_id, name, name_ar) VALUES ($1, 'Finance', 'المالية') RETURNING id`,
-        [t.tenantId],
-      )
-    ).rows[0]!.id;
-    await m().query(
-      `UPDATE app.app_user SET org_unit_id = $3, org_unit_source = 'manual' WHERE tenant_id = $1 AND id = $2`,
-      [t.tenantId, t.alice, unit],
-    );
+    t = await createTenant('cts');
+    u = await addUsers(t, ['admin2', 'manager', 'reader', 'outsider', 'ctsadmin']);
+    unit = (await m().query<{ id: string }>(`INSERT INTO app.org_unit (tenant_id, name, name_ar) VALUES ($1, 'Finance', 'المالية') RETURNING id`, [t.tenantId]))
+      .rows[0]!.id;
+    await m().query(`UPDATE app.app_user SET org_unit_id = $3, org_unit_source = 'manual' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, t.alice, unit]);
     const spec = {
       stages: [
         {
-          key: "manager",
-          name: "Manager",
-          approvers: [{ type: "user", userId: u.manager }],
+          key: 'manager',
+          name: 'Manager',
+          approvers: [{ type: 'user', userId: u.manager }],
         },
       ],
     };
-    const a = await asUser(
-      t,
-      t.bob,
-      () => approvals.createDefinitionVersion("memo-flow", "Memo", spec),
-      admin,
-    );
-    await asUser(
-      t,
-      u.admin2!,
-      () => approvals.publishDefinitionVersion(a.versionId),
-      admin,
-    );
+    const a = await asUser(t, t.bob, () => approvals.createDefinitionVersion('memo-flow', 'Memo', spec), admin);
+    await asUser(t, u.admin2!, () => approvals.publishDefinitionVersion(a.versionId), admin);
     const f = await asUser(
       t,
       t.bob,
       () =>
         catalog.createFormVersion({
-          code: "memo-form",
-          name: "Memo",
+          code: 'memo-form',
+          name: 'Memo',
           schema: {
             fields: [
               {
-                key: "subject",
-                type: "text",
-                label: { en: "Subject" },
+                key: 'subject',
+                type: 'text',
+                label: { en: 'Subject' },
                 required: true,
               },
             ],
@@ -149,38 +109,23 @@ describe("CTS: correspondence tables and visibility", () => {
         }),
       admin,
     );
-    await asUser(
-      t,
-      u.admin2!,
-      () => catalog.publishFormVersion(f.versionId),
-      admin,
-    );
+    await asUser(t, u.admin2!, () => catalog.publishFormVersion(f.versionId), admin);
     const s = await asUser(
       t,
       t.bob,
       () =>
         catalog.createServiceVersion({
-          code: "memo",
-          sysClassName: "cts_correspondence",
-          name: "Internal memo",
-          category: "Correspondence",
+          code: 'memo',
+          sysClassName: 'cts_correspondence',
+          name: 'Internal memo',
+          category: 'Correspondence',
           formVersionId: f.versionId,
           approvalDefinitionVersionId: a.versionId,
         }),
       admin,
     );
-    await asUser(
-      t,
-      u.admin2!,
-      () => catalog.publishServiceVersion(s.versionId),
-      admin,
-    );
-    await asUser(
-      t,
-      t.bob,
-      () => catalog.setAudience("memo", [{ kind: "everyone" }]),
-      admin,
-    );
+    await asUser(t, u.admin2!, () => catalog.publishServiceVersion(s.versionId), admin);
+    await asUser(t, t.bob, () => catalog.setAudience('memo', [{ kind: 'everyone' }]), admin);
     svcVersion = s.versionId;
   });
   afterAll(async () => {
@@ -189,80 +134,48 @@ describe("CTS: correspondence tables and visibility", () => {
   });
 
   it("stores a memo from a template as an internal letter from the author's department, numbered CTS", async () => {
-    const r = await write("Budget 2027");
+    const r = await write('Budget 2027');
     expect(r.number).toMatch(/^CTS\d+$/);
     expect(r.request).toMatchObject({
       serviceVersionId: svcVersion,
-      formData: { subject: "Budget 2027" },
+      formData: { subject: 'Budget 2027' },
     });
     const row = await letterRow(r.id);
     expect(row).toMatchObject({
-      direction: "internal",
+      direction: 'internal',
       from_unit_id: unit,
-      cts_state: "awaiting_approval",
-      classification: "normal",
+      cts_state: 'awaiting_approval',
+      classification: 'normal',
       service_version_id: svcVersion,
     });
     expect(row.form_version_id).toEqual(expect.any(String));
     const detail = await asUser(t, t.alice, () => tasks.get(r.id));
     expect(detail.extension).toMatchObject({
-      direction: "internal",
-      ctsState: "awaiting_approval",
+      direction: 'internal',
+      ctsState: 'awaiting_approval',
       tags: [],
     });
   });
 
-  it("freezes the direction and template, and checks tags", async () => {
-    const r = await write("Frozen");
-    await expect(
-      m().query(
-        `UPDATE app.cts_correspondence SET direction = 'outgoing' WHERE tenant_id = $1 AND id = $2`,
-        [t.tenantId, r.id],
-      ),
-    ).rejects.toThrow();
-    await expect(
-      m().query(
-        `UPDATE app.cts_correspondence SET tags = '{" Bad"}' WHERE tenant_id = $1 AND id = $2`,
-        [t.tenantId, r.id],
-      ),
-    ).rejects.toThrow(/tags_format/);
-    await m().query(
-      `UPDATE app.cts_correspondence SET tags = '{budget,2027}' WHERE tenant_id = $1 AND id = $2`,
-      [t.tenantId, r.id],
+  it('freezes the direction and template, and checks tags', async () => {
+    const r = await write('Frozen');
+    await expect(m().query(`UPDATE app.cts_correspondence SET direction = 'outgoing' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, r.id])).rejects.toThrow();
+    await expect(m().query(`UPDATE app.cts_correspondence SET tags = '{" Bad"}' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, r.id])).rejects.toThrow(
+      /tags_format/,
     );
-    expect((await letterRow(r.id)).tags).toEqual(["budget", "2027"]);
+    await m().query(`UPDATE app.cts_correspondence SET tags = '{budget,2027}' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, r.id]);
+    expect((await letterRow(r.id)).tags).toEqual(['budget', '2027']);
   });
 
-  it("shows a letter to its author and approver and to the holder of a delivery task, not to others", async () => {
-    const r = await write("Who sees me");
-    const sees = (who: string) =>
-      asUser(
-        t,
-        who,
-        async () =>
-          (
-            await currentTx().query(
-              `SELECT 1 FROM app.cts_correspondence WHERE id = $1`,
-              [r.id],
-            )
-          ).rowCount,
-      );
+  it('shows a letter to its author and approver and to the holder of a delivery task, not to others', async () => {
+    const r = await write('Who sees me');
+    const sees = (who: string) => asUser(t, who, async () => (await currentTx().query(`SELECT 1 FROM app.cts_correspondence WHERE id = $1`, [r.id])).rowCount);
     const recipients = (who: string) =>
-      asUser(
-        t,
-        who,
-        async () =>
-          (
-            await currentTx().query(
-              `SELECT 1 FROM app.cts_recipient WHERE correspondence_id = $1`,
-              [r.id],
-            )
-          ).rowCount,
-      );
+      asUser(t, who, async () => (await currentTx().query(`SELECT 1 FROM app.cts_recipient WHERE correspondence_id = $1`, [r.id])).rowCount);
     expect(await sees(t.alice)).toBe(1);
     expect(await sees(u.reader!)).toBe(0);
 
-    const delivery = await deliver(r.id, u.reader!, "info");
+    const delivery = await deliver(r.id, u.reader!, 'info');
     expect(await sees(u.reader!)).toBe(1);
     expect(await recipients(u.reader!)).toBe(1);
     expect(await sees(u.outsider!)).toBe(0);
@@ -273,55 +186,37 @@ describe("CTS: correspondence tables and visibility", () => {
     expect(JSON.stringify(todo)).toContain(delivery);
   });
 
-  it("gives the inbox the direction of letters and delivery tasks the caller can see, and nothing else", async () => {
-    const r = await write("Directions");
-    const d = await deliver(r.id, u.reader!, "action");
-    const other = await write("Not for reader");
-    const forReader = await asUser(t, u.reader!, () =>
-      cts.directions([r.id, d, other.id]),
-    );
-    expect(forReader).toEqual({ [r.id]: "internal", [d]: "internal" });
-    expect(
-      await asUser(t, u.outsider!, () => cts.directions([r.id, d])),
-    ).toEqual({});
-    await expect(
-      asUser(t, u.reader!, () => cts.directions(["not-a-uuid"])),
-    ).rejects.toThrow();
+  it('gives the inbox the direction of letters and delivery tasks the caller can see, and nothing else', async () => {
+    const r = await write('Directions');
+    const d = await deliver(r.id, u.reader!, 'action');
+    const other = await write('Not for reader');
+    const forReader = await asUser(t, u.reader!, () => cts.directions([r.id, d, other.id]));
+    expect(forReader).toEqual({ [r.id]: 'internal', [d]: 'internal' });
+    expect(await asUser(t, u.outsider!, () => cts.directions([r.id, d]))).toEqual({});
+    await expect(asUser(t, u.reader!, () => cts.directions(['not-a-uuid']))).rejects.toThrow();
   });
 
-  it("lets everyone pick an external party but only the CTS admin maintain them", async () => {
+  it('lets everyone pick an external party but only the CTS admin maintain them', async () => {
     const add = (who: string, roles: string[]) =>
       asUser(
         t,
         who,
-        () =>
-          currentTx().query(
-            `INSERT INTO app.cts_party (tenant_id, name, kind) VALUES ($1, $2, 'ministry')`,
-            [t.tenantId, `Ministry ${who.slice(0, 6)}`],
-          ),
+        () => currentTx().query(`INSERT INTO app.cts_party (tenant_id, name, kind) VALUES ($1, $2, 'ministry')`, [t.tenantId, `Ministry ${who.slice(0, 6)}`]),
         { roles },
       );
     await expect(add(t.alice, [])).rejects.toThrow(/row-level security/);
-    await add(u.ctsadmin!, ["cts.admin"]);
+    await add(u.ctsadmin!, ['cts.admin']);
     const list = await asUser(t, t.alice, () => cts.parties());
-    expect(list).toEqual([
-      expect.objectContaining({ kind: "ministry", nameAr: null }),
-    ]);
+    expect(list).toEqual([expect.objectContaining({ kind: 'ministry', nameAr: null })]);
   });
-  it("gives the official reference on send: short code / year / counter, once, per department and year", async () => {
-    const ref = (id: string, at = "2026-06-01T08:00:00Z") =>
+  it('gives the official reference on send: short code / year / counter, once, per department and year', async () => {
+    const ref = (id: string, at = '2026-06-01T08:00:00Z') =>
       asUser(
         t,
         t.alice,
-        async () =>
-          (
-            await currentTx().query<{ r: string }>(
-              `SELECT app.cts_assign_reference($1, $2, $3) AS r`,
-              [t.tenantId, id, at],
-            )
-          ).rows[0]!.r,
+        async () => (await currentTx().query<{ r: string }>(`SELECT app.cts_assign_reference($1, $2, $3) AS r`, [t.tenantId, id, at])).rows[0]!.r,
       );
-    const a = await write("No code yet");
+    const a = await write('No code yet');
     await expect(ref(a.id)).rejects.toThrow(/no code/);
 
     // A sub-department without a code borrows its parent's.
@@ -331,52 +226,101 @@ describe("CTS: correspondence tables and visibility", () => {
         [t.tenantId],
       )
     ).rows[0]!.id;
-    await m().query(
-      `UPDATE app.org_unit SET parent_id = $3, parent_source = 'manual' WHERE tenant_id = $1 AND id = $2`,
-      [t.tenantId, unit, parent],
-    );
-    expect(await ref(a.id)).toBe("IT/2026/0001");
-    expect(await ref(a.id)).toBe("IT/2026/0001");
-    const b = await write("Second");
-    expect(await ref(b.id)).toBe("IT/2026/0002");
+    await m().query(`UPDATE app.org_unit SET parent_id = $3, parent_source = 'manual' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, unit, parent]);
+    expect(await ref(a.id)).toBe('IT/2026/0001');
+    expect(await ref(a.id)).toBe('IT/2026/0001');
+    const b = await write('Second');
+    expect(await ref(b.id)).toBe('IT/2026/0002');
     // A new year starts again at 1 (Dubai time: 31 Dec 21:00 UTC is already 1 Jan).
-    const c = await write("New year");
-    expect(await ref(c.id, "2026-12-31T21:00:00Z")).toBe("IT/2027/0001");
+    const c = await write('New year');
+    expect(await ref(c.id, '2026-12-31T21:00:00Z')).toBe('IT/2027/0001');
 
     // Its own code wins once set; the reference never changes after it is given.
-    await m().query(
-      `UPDATE app.org_unit SET code = '3010', short_code = 'FIN' WHERE tenant_id = $1 AND id = $2`,
-      [t.tenantId, unit],
+    await m().query(`UPDATE app.org_unit SET code = '3010', short_code = 'FIN' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, unit]);
+    const d = await write('Finance');
+    expect(await ref(d.id)).toBe('FIN/2026/0001');
+    await expect(m().query(`UPDATE app.cts_correspondence SET reference_no = 'X/1' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, a.id])).rejects.toThrow(
+      /frozen/,
     );
-    const d = await write("Finance");
-    expect(await ref(d.id)).toBe("FIN/2026/0001");
-    await expect(
-      m().query(
-        `UPDATE app.cts_correspondence SET reference_no = 'X/1' WHERE tenant_id = $1 AND id = $2`,
-        [t.tenantId, a.id],
-      ),
-    ).rejects.toThrow(/frozen/);
-    await expect(
-      m().query(
-        `INSERT INTO app.org_unit (tenant_id, name, short_code) VALUES ($1, 'Other', 'FIN')`,
-        [t.tenantId],
-      ),
-    ).rejects.toThrow(/org_unit_short_code_uk/);
-    await expect(
-      m().query(
-        `UPDATE app.org_unit SET short_code = 'it' WHERE tenant_id = $1 AND id = $2`,
-        [t.tenantId, unit],
-      ),
-    ).rejects.toThrow(/org_unit_short_code_ck/);
+    await expect(m().query(`INSERT INTO app.org_unit (tenant_id, name, short_code) VALUES ($1, 'Other', 'FIN')`, [t.tenantId])).rejects.toThrow(
+      /org_unit_short_code_uk/,
+    );
+    await expect(m().query(`UPDATE app.org_unit SET short_code = 'it' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, unit])).rejects.toThrow(
+      /org_unit_short_code_ck/,
+    );
 
     // Someone who cannot read the letter cannot number it.
-    await expect(
-      asUser(t, u.outsider!, () =>
-        currentTx().query(`SELECT app.cts_assign_reference($1, $2)`, [
-          t.tenantId,
-          b.id,
-        ]),
-      ),
-    ).rejects.toThrow(/not found/);
+    await expect(asUser(t, u.outsider!, () => currentTx().query(`SELECT app.cts_assign_reference($1, $2)`, [t.tenantId, b.id]))).rejects.toThrow(/not found/);
+  });
+
+  describe('the Word file', () => {
+    const word = () => new CtsWordService(database(), loadConfig());
+    const token = (url: string) => url.split('/cts/dav/')[1]!.split('/')[0]!;
+    /** A memo still being written (the author edits in Word before sending it for approval). */
+    const draft = async (subject: string) => {
+      const r = await write(subject);
+      await m().query(`UPDATE app.cts_correspondence SET cts_state = 'draft' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, r.id]);
+      return r;
+    };
+    const docx = (text: string) => {
+      const b = Buffer.from(blankMemo());
+      return Buffer.concat([b, Buffer.from(text)]);
+    };
+
+    it('opens in Word through a WebDAV address with a secret, saves each change as a version, and closes', async () => {
+      const r = await draft('Word round trip');
+      const s = await asUser(t, t.alice, () => word().startEdit(r.id));
+      expect(s.wordUrl).toBe(`ms-word:ofe|u|${s.url}`);
+      expect(s.url).toMatch(new RegExp(`/api/v1/cts/dav/[A-Za-z0-9_-]{43}/${r.number}\\.docx$`));
+      const tk = token(s.url);
+
+      // Word reads the first version (from the template), then saves twice; the same bytes add nothing.
+      const first = await word().asSession(tk, (x) => word().file(x.correspondenceId));
+      expect(first!.data.subarray(0, 2).toString()).toBe('PK');
+      await word().asSession(tk, (x) => word().saveFromWord(x, docx('one')));
+      await word().asSession(tk, (x) => word().saveFromWord(x, docx('one')));
+      await word().asSession(tk, (x) => word().saveFromWord(x, docx('two')));
+      const versions = await asUser(t, t.alice, () => word().versions(r.id));
+      expect(versions.map((v) => [v.versionNo, v.source])).toEqual([
+        [3, 'word'],
+        [2, 'word'],
+        [1, 'template'],
+      ]);
+      expect((await asUser(t, t.alice, () => word().lock(r.id)))?.mine).toBe(true);
+
+      // Closing in Word ends the session: the address stops working and the lock is gone.
+      await word().asSession(tk, (x) => word().closeFromWord(x));
+      expect(await word().asSession(tk, async () => 'still open')).toBeNull();
+      expect(await asUser(t, t.alice, () => word().lock(r.id))).toBeNull();
+      expect(await word().asSession('x'.repeat(43), async () => 'guess')).toBeNull();
+    });
+
+    it('lets only the author edit, only while a draft or returned, and keeps the secret hashed', async () => {
+      const r = await draft('Only the author');
+      await expect(asUser(t, u.reader!, () => word().startEdit(r.id))).rejects.toThrow(/not found/);
+      await deliver(r.id, u.reader!, 'info');
+      await expect(asUser(t, u.reader!, () => word().startEdit(r.id))).rejects.toMatchObject({ response: { code: 'cts_not_author' } });
+      await m().query(`UPDATE app.cts_correspondence SET cts_state = 'sent' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, r.id]);
+      await expect(asUser(t, t.alice, () => word().startEdit(r.id))).rejects.toMatchObject({ response: { code: 'cts_not_editable' } });
+
+      const r2 = await draft('Hashed');
+      const s = await asUser(t, t.alice, () => word().startEdit(r2.id));
+      const stored = (await m().query(`SELECT token_hash FROM app.cts_edit_session WHERE tenant_id = $1 AND correspondence_id = $2`, [t.tenantId, r2.id]))
+        .rows[0];
+      expect(stored.token_hash.toString('base64url')).not.toBe(token(s.url));
+      // Someone else sees the lock but cannot read the letter's versions without access.
+      await expect(asUser(t, u.outsider!, () => word().versions(r2.id))).rejects.toThrow(/not found/);
+    });
+
+    it('takes an uploaded Word file as the next version and refuses anything else', async () => {
+      const r = await draft('Upload');
+      await asUser(t, t.alice, () => word().startEdit(r.id));
+      const v = await asUser(t, t.alice, () => word().upload(r.id, docx('uploaded')));
+      expect(v).toMatchObject({ versionNo: 2, source: 'upload' });
+      await expect(asUser(t, t.alice, () => word().upload(r.id, Buffer.from('not a word file')))).rejects.toMatchObject({ response: { code: 'not_docx' } });
+      const back = await asUser(t, t.alice, () => word().restore(r.id, 1));
+      expect(back).toMatchObject({ versionNo: 3, source: 'restore' });
+      expect((await asUser(t, t.alice, () => word().file(r.id))).data.equals((await asUser(t, t.alice, () => word().file(r.id, 1))).data)).toBe(true);
+    });
   });
 });

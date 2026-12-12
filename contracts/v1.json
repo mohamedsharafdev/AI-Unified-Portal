@@ -1,5 +1,6 @@
 {
   "routes": [
+    "DELETE /api/v1/cts/letters/:id/word",
     "DELETE /api/v1/delegations/:id",
     "DELETE /api/v1/studio/changes/:id/items/:kind/:versionId",
     "DELETE /api/v1/studio/documents/templates/:id/draft",
@@ -16,6 +17,11 @@
     "GET /api/v1/catalog/services/:code",
     "GET /api/v1/catalog/services/:code/scan",
     "GET /api/v1/catalog/services/popular",
+    "GET /api/v1/cts/directions",
+    "GET /api/v1/cts/letters/:id/file",
+    "GET /api/v1/cts/letters/:id/versions",
+    "GET /api/v1/cts/letters/:id/word",
+    "GET /api/v1/cts/parties",
     "GET /api/v1/customer-360/:kind/:id",
     "GET /api/v1/delegations",
     "GET /api/v1/directory/groups",
@@ -94,6 +100,8 @@
     "POST /api/v1/case-workflow/fulfilment/:id/complete",
     "POST /api/v1/catalog/services/:code/requests",
     "POST /api/v1/catalog/services/:code/scan",
+    "POST /api/v1/cts/letters/:id/versions/:no/restore",
+    "POST /api/v1/cts/letters/:id/word",
     "POST /api/v1/delegations",
     "POST /api/v1/studio/apps/:app/changes",
     "POST /api/v1/studio/apps/:app/import",
@@ -135,6 +143,7 @@
     "POST /api/v1/workflows/:taskId/resubmit",
     "PUT /api/v1/admin/catalog/services/:code/active",
     "PUT /api/v1/admin/catalog/services/:code/audience",
+    "PUT /api/v1/cts/letters/:id/file",
     "PUT /api/v1/me/preferences",
     "PUT /api/v1/studio/apps/:app/services/:code/active",
     "PUT /api/v1/studio/changes/:id/items/:kind/:versionId",
@@ -196,6 +205,7 @@
       "CtsCorrespondenceHandler",
       "CtsDeliveryHandler",
       "CtsModule",
+      "CtsWordService",
       "CtsWorkerModule"
     ],
     "src/platform/ai": [

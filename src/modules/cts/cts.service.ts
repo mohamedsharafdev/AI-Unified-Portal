@@ -1,11 +1,8 @@
-import { Injectable } from "@nestjs/common";
-import { z } from "zod";
-import {
-  currentDbContext,
-  currentTx,
-} from "../../platform/shared/database/request-context";
-import { invalid } from "../../platform/shared/errors/domain-error";
-import type { CtsDirection } from "./constants";
+import { Injectable } from '@nestjs/common';
+import { z } from 'zod';
+import { currentDbContext, currentTx } from '../../platform/shared/database/request-context';
+import { invalid } from '../../platform/shared/errors/domain-error';
+import type { CtsDirection } from './constants';
 
 const idList = z.array(z.uuid()).max(200);
 
@@ -28,8 +25,7 @@ export class CtsService {
    */
   async directions(ids: string[]): Promise<Record<string, CtsDirection>> {
     const parsed = idList.safeParse(ids);
-    if (!parsed.success)
-      throw invalid("invalid_ids", "ids must be at most 200 task ids");
+    if (!parsed.success) throw invalid('invalid_ids', 'ids must be at most 200 task ids');
     if (parsed.data.length === 0) return {};
     const { rows } = await currentTx().query<{
       id: string;
@@ -53,10 +49,7 @@ export class CtsService {
       name: string;
       name_ar: string | null;
       kind: string;
-    }>(
-      `SELECT id, name, name_ar, kind FROM app.cts_party WHERE tenant_id = $1 AND active ORDER BY name`,
-      [currentDbContext().tenantId],
-    );
+    }>(`SELECT id, name, name_ar, kind FROM app.cts_party WHERE tenant_id = $1 AND active ORDER BY name`, [currentDbContext().tenantId]);
     return rows.map((r) => ({
       id: r.id,
       name: r.name,

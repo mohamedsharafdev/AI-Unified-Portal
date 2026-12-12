@@ -1,8 +1,10 @@
-import { Injectable, Module, type OnModuleInit } from "@nestjs/common";
-import { TaskTypeRegistry } from "../../platform/task/public-api";
-import { CtsController } from "./cts.controller";
-import { CtsCorrespondenceHandler, CtsDeliveryHandler } from "./cts.handler";
-import { CtsService } from "./cts.service";
+import { Injectable, Module, type OnModuleInit } from '@nestjs/common';
+import { TaskTypeRegistry } from '../../platform/task/public-api';
+import { CtsDavController } from './cts-dav.controller';
+import { CtsController } from './cts.controller';
+import { CtsCorrespondenceHandler, CtsDeliveryHandler } from './cts.handler';
+import { CtsService } from './cts.service';
+import { CtsWordService } from './cts-word.service';
 
 @Injectable()
 class CtsRegistrar implements OnModuleInit {
@@ -19,13 +21,8 @@ class CtsRegistrar implements OnModuleInit {
 
 /** CTS (correspondence) in the API process: the two task types and the reads for shared screens. */
 @Module({
-  controllers: [CtsController],
-  providers: [
-    CtsCorrespondenceHandler,
-    CtsDeliveryHandler,
-    CtsRegistrar,
-    CtsService,
-  ],
+  controllers: [CtsController, CtsDavController],
+  providers: [CtsCorrespondenceHandler, CtsDeliveryHandler, CtsRegistrar, CtsService, CtsWordService],
 })
 export class CtsModule {}
 

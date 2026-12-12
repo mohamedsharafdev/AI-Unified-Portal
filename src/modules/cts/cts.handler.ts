@@ -1,11 +1,7 @@
-import { Injectable } from "@nestjs/common";
-import type { PoolClient } from "pg";
-import type {
-  RequestData,
-  TaskKey,
-  TaskTypeHandler,
-} from "../../platform/task/public-api";
-import { CTS_CORRESPONDENCE, CTS_DELIVERY } from "./constants";
+import { Injectable } from '@nestjs/common';
+import type { PoolClient } from 'pg';
+import type { RequestData, TaskKey, TaskTypeHandler } from '../../platform/task/public-api';
+import { CTS_CORRESPONDENCE, CTS_DELIVERY } from './constants';
 
 interface CorrespondenceRow {
   direction: string;
@@ -33,12 +29,7 @@ interface CorrespondenceRow {
 export class CtsCorrespondenceHandler implements TaskTypeHandler {
   readonly sysClassName = CTS_CORRESPONDENCE;
 
-  async saveRequest(
-    tx: PoolClient,
-    key: TaskKey,
-    request: RequestData,
-    isNew: boolean,
-  ): Promise<void> {
+  async saveRequest(tx: PoolClient, key: TaskKey, request: RequestData, isNew: boolean): Promise<void> {
     if (isNew) {
       await tx.query(
         `INSERT INTO app.cts_correspondence (tenant_id, id, direction, service_version_id, form_data, cts_state, from_unit_id)
@@ -86,10 +77,7 @@ export class CtsCorrespondenceHandler implements TaskTypeHandler {
     };
   }
 
-  private async row(
-    tx: PoolClient,
-    key: TaskKey,
-  ): Promise<CorrespondenceRow | undefined> {
+  private async row(tx: PoolClient, key: TaskKey): Promise<CorrespondenceRow | undefined> {
     const { rows } = await tx.query<CorrespondenceRow>(
       `SELECT direction, service_version_id, form_version_id, form_data, cts_state, classification, from_unit_id,
               from_party_id, external_ref, external_date::text AS external_date, document_date::text AS document_date, due_at, tags
@@ -106,9 +94,7 @@ export class CtsDeliveryHandler implements TaskTypeHandler {
   readonly sysClassName = CTS_DELIVERY;
 
   async saveRequest(): Promise<void> {
-    throw new Error(
-      "Delivery tasks are created by CTS when a letter is sent, not from the catalog",
-    );
+    throw new Error('Delivery tasks are created by CTS when a letter is sent, not from the catalog');
   }
 
   async loadRequest(): Promise<RequestData | null> {
@@ -121,10 +107,7 @@ export class CtsDeliveryHandler implements TaskTypeHandler {
       purpose: string;
       read_at: Date | null;
       done_at: Date | null;
-    }>(
-      `SELECT correspondence_id, purpose, read_at, done_at FROM app.cts_delivery WHERE tenant_id = $1 AND id = $2`,
-      [key.tenantId, key.taskId],
-    );
+    }>(`SELECT correspondence_id, purpose, read_at, done_at FROM app.cts_delivery WHERE tenant_id = $1 AND id = $2`, [key.tenantId, key.taskId]);
     const r = rows[0];
     return r
       ? {
