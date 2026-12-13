@@ -1,7 +1,7 @@
 import { DirectionProvider, MantineProvider } from '@mantine/core';
 import { Notifications } from '@mantine/notifications';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { lazy, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { ApiError } from '../api/client';
 import { NewRequestPage } from '../features/home/NewRequestPage';
@@ -35,6 +35,9 @@ const RequestPage = lazy(() =>
   })),
 );
 const MemoPage = lazy(() => import('../features/cts/MemoPage').then((m) => ({ default: m.MemoPage })));
+const VerifyPage = lazy(() => import('../features/cts/VerifyPage').then((m) => ({ default: m.VerifyPage })));
+// The public check behind a memo's QR code: no sign-in.
+const verifyCode = /^\/verify\/([A-Za-z0-9_-]{1,64})\/?$/.exec(window.location.pathname)?.[1];
 const DelegationPage = lazy(() =>
   import('../features/delegation/DelegationPage').then((m) => ({
     default: m.DelegationPage,
@@ -200,9 +203,15 @@ export function App() {
           <EnterToSubmit />
           <QueryClientProvider client={client}>
             <DocumentTitle>
-              <Bootstrap>
-                <Routes />
-              </Bootstrap>
+              {verifyCode ? (
+                <Suspense fallback={null}>
+                  <VerifyPage code={verifyCode} />
+                </Suspense>
+              ) : (
+                <Bootstrap>
+                  <Routes />
+                </Bootstrap>
+              )}
             </DocumentTitle>
           </QueryClientProvider>
         </MantineProvider>

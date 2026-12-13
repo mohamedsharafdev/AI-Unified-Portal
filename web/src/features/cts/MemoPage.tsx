@@ -20,6 +20,7 @@ import {
   IconCloudCheck,
   IconDots,
   IconDownload,
+  IconFileTypePdf,
   IconEye,
   IconFileText,
   IconLock,
@@ -81,7 +82,14 @@ export function MemoPage() {
     staleTime: 0,
     // While the file is open in Word, pick up each save (Ctrl S) for the preview.
     // Right after a send or a decision the memo moves on a moment later (number, state): follow it.
-    refetchInterval: (q) => (q.state.data?.lock ? 5_000 : q.state.data && q.state.data.state !== 'draft' && q.state.data.ctsState === 'draft' ? 1_500 : q.state.data?.ctsState === 'awaiting_approval' ? 10_000 : false),
+    refetchInterval: (q) =>
+      q.state.data?.lock
+        ? 5_000
+        : q.state.data && q.state.data.state !== 'draft' && q.state.data.ctsState === 'draft'
+          ? 1_500
+          : q.state.data?.ctsState === 'awaiting_approval'
+            ? 10_000
+            : false,
   });
   return (
     <QueryState isLoading={memo.isLoading} error={memo.error} retry={() => void memo.refetch()} notFound={t('cts.notFound')}>
@@ -185,6 +193,19 @@ function MemoScreen({ m }: { m: MemoView }) {
     a.download = f.fileName;
     a.click();
     URL.revokeObjectURL(a.href);
+  };
+  // The memo as sent (with its approvals and, once sent, the verification QR code).
+  const downloadPdf = async () => {
+    try {
+      const f = await api.file(`/cts/letters/${m.id}/preview${version ? `?version=${version}` : ''}`);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(f.blob);
+      a.download = `${(m.referenceNo ?? m.subject).replace(/[\\/:*?"<>|]+/g, '-')}.pdf`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e) {
+      notify(errorMessage(e, t), 'red');
+    }
   };
   const uploadFile = async (file: File) => {
     try {
@@ -575,6 +596,9 @@ function MemoScreen({ m }: { m: MemoView }) {
                   </ActionIcon>
                 </Menu.Target>
                 <Menu.Dropdown>
+                  <Menu.Item leftSection={<IconFileTypePdf size={15} />} onClick={() => void downloadPdf()}>
+                    {t('cts.word.downloadPdf')}
+                  </Menu.Item>
                   <Menu.Item leftSection={<IconDownload size={15} />} onClick={() => void download()}>
                     {t('cts.word.download')}
                   </Menu.Item>

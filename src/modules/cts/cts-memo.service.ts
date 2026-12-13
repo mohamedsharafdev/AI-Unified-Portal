@@ -7,6 +7,7 @@ import { APP_CONFIG, type AppConfig } from '../../platform/shared/config/config'
 import { currentDbContext, currentTx } from '../../platform/shared/database/request-context';
 import { conflict, forbidden, invalid, notFound } from '../../platform/shared/errors/domain-error';
 import { CtsWordService } from './cts-word.service';
+import { qrPng, verifyUrl, withVerifyQr } from './cts-qr';
 
 export const CTS_PDF_CONVERTER = Symbol('CTS_PDF_CONVERTER');
 
@@ -104,6 +105,7 @@ export class CtsMemoService {
   private readonly log = new Logger('CtsMemo');
   private readonly toPdf: PdfConverter;
   private readonly previews = new Map<string, Buffer>();
+  private readonly portalUrl: string;
 
   constructor(
     private readonly word: CtsWordService,
@@ -111,6 +113,7 @@ export class CtsMemoService {
     @Inject(APP_CONFIG) config: AppConfig,
     @Optional() @Inject(CTS_PDF_CONVERTER) toPdf?: PdfConverter,
   ) {
+    this.portalUrl = config.PORTAL_BASE_URL;
     this.toPdf = toPdf ?? libreOfficePdf(config.DOCUMENTS_PDF_CONVERTER, (m) => this.log.warn(`Preview not made: ${m}`));
   }
 
@@ -281,14 +284,23 @@ export class CtsMemoService {
     const lang = detectLanguage(file.data);
     const values = this.values(memo, lang);
     const table = await this.signatures(id, lang);
+    // Once sent, the memo carries its verification QR code.
+    const code = memo.referenceNo ? await this.verifyCode(id) : null;
     const key = createHash('sha256')
       .update(file.sha256)
       .update(JSON.stringify(values))
       .update(JSON.stringify(table ?? null))
+      .update(code ?? '')
       .digest('hex');
     const cached = this.previews.get(key);
     if (cached) return cached;
-    const pdf = await this.toPdf(renderDocx(file.data, values, table));
+    let docx = renderDocx(file.data, values, table);
+    if (code) {
+      const url = verifyUrl(this.portalUrl, code);
+      const caption = lang === 'ar' ? `امسح الرمز للتحقق من صحة المذكرة ${memo.referenceNo}` : `Scan to verify memo ${memo.referenceNo}`;
+      docx = withVerifyQr(docx, await qrPng(url), caption, url, lang === 'ar');
+    }
+    const pdf = await this.toPdf(docx);
     if (pdf) {
       this.previews.set(key, pdf);
       if (this.previews.size > CACHE_SIZE) this.previews.delete(this.previews.keys().next().value!);
@@ -318,6 +330,14 @@ export class CtsMemoService {
       classification:
         { normal: ar ? 'عادي' : 'Normal', confidential: ar ? 'سري' : 'Confidential', restricted: ar ? 'محدود' : 'Restricted' }[m.classification] ?? '',
     };
+  }
+
+  private async verifyCode(id: string): Promise<string | null> {
+    const { rows } = await currentTx().query<{ verify_code: string | null }>(
+      `SELECT verify_code FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2`,
+      [currentDbContext().tenantId, id],
+    );
+    return rows[0]?.verify_code ?? null;
   }
 
   /** The approvals table: only those who approved, in order (the preparer stays under the body). */

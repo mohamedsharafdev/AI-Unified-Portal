@@ -5,6 +5,9 @@ import { blankMemo, CtsWordService } from '../../src/modules/cts/cts-word.servic
 import { CtsMemoService } from '../../src/modules/cts/cts-memo.service';
 import { CtsLifecycle } from '../../src/modules/cts/cts.lifecycle';
 import { EventPump } from '../support/pump';
+import { CtsVerifyService } from '../../src/modules/cts/cts-verify';
+import { qrPng, withVerifyQr } from '../../src/modules/cts/cts-qr';
+import { strFromU8, unzipSync } from 'fflate';
 import { writeFileSync } from 'node:fs';
 import { loadConfig } from '../../src/platform/shared/config/config';
 import { ApprovalService } from '../../src/platform/approval/approval.service';
@@ -464,6 +467,30 @@ describe('CTS: correspondence tables and visibility', () => {
         );
       expect((await sig(u.outsider!))?.rows.map((x) => x.name)).toEqual(['manager']);
       expect((await letterRow(r.id)).approvals).toEqual([{ userId: u.manager, decidedAt: expect.any(String) }]);
+      // The QR code printed on the sent memo opens a public check of its outline (no body).
+      const verifier = new CtsVerifyService(database());
+      const sent = await letterRow(r.id);
+      expect(sent.verify_code).toMatch(/^[A-Za-z0-9_-]{22}$/);
+      expect(sent.sent_at).toEqual(expect.any(Date));
+      expect(await verifier.verify(sent.verify_code)).toEqual({
+        referenceNo: row.reference_no,
+        from: { name: 'Finance', nameAr: 'المالية' },
+        documentDate: expect.any(String),
+        sentAt: expect.any(String),
+        subject: 'Contract renewal',
+        approvers: [{ name: 'manager', at: expect.any(String) }],
+        state: 'sent',
+      });
+      await expect(verifier.verify('A'.repeat(22))).rejects.toThrow(/not found/);
+      await expect(verifier.verify("x' OR 1=1 --")).rejects.toThrow(/not found/);
+      await m().query(`UPDATE app.cts_correspondence SET classification = 'confidential' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, r.id]);
+      expect((await verifier.verify(sent.verify_code)).subject).toBeNull();
+      // The QR code goes into the memo's own copy of the Word file.
+      const qr = withVerifyQr(blankMemo(), await qrPng('https://portal.example/verify/x'), 'Verify', 'https://portal.example/verify/x', false);
+      const parts = unzipSync(qr);
+      expect(Object.keys(parts)).toContain('word/media/cts-verify-qr.png');
+      expect(strFromU8(parts['word/document.xml']!)).toContain('r:embed="rIdCtsVerifyQr"');
+      expect(strFromU8(parts['word/_rels/document.xml.rels']!)).toContain('media/cts-verify-qr.png');
       // The CC copy ends when read; the copy for action when its holder marks it done.
       const read = await asUser(t, u.outsider!, () => memo.markRead(r.id));
       expect(read.myDelivery).toMatchObject({ purpose: 'info', readAt: expect.any(String), doneAt: null });

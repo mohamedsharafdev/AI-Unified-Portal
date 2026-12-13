@@ -2252,7 +2252,8 @@
         "word": "Saved from Word · {{name}}, {{when}}",
         "upload": "Uploaded · {{name}}, {{when}}",
         "restore": "Older version restored · {{name}}, {{when}}"
-      }
+      },
+      "downloadPdf": "Download as PDF"
     },
     "resend": "Send again for approval",
     "returnedBy": "Returned by {{name}}",
@@ -2274,6 +2275,18 @@
       "action": "For action",
       "info": "For information",
       "approve": "To approve"
+    },
+    "verify": {
+      "genuine": "Genuine memo",
+      "genuineHint": "This memo was issued and approved in the portal.",
+      "sentAt": "Sent",
+      "status": "Status",
+      "approvedBy": "Approved by",
+      "private": "The subject is not shown because the memo is confidential.",
+      "notFound": "No memo matches this code",
+      "notFoundHint": "The code may be mistyped, or the document is not a memo issued by the portal.",
+      "unavailable": "The check cannot be done right now",
+      "unavailableHint": "Try again in a few minutes."
     }
   }
 }

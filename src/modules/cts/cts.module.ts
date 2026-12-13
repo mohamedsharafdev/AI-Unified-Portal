@@ -7,6 +7,7 @@ import { CtsService } from './cts.service';
 import { CtsWordService } from './cts-word.service';
 import { CtsMemoService } from './cts-memo.service';
 import { CtsLifecycle } from './cts.lifecycle';
+import { CtsVerifyController, CtsVerifyService } from './cts-verify';
 
 @Injectable()
 class CtsRegistrar implements OnModuleInit {
@@ -23,8 +24,8 @@ class CtsRegistrar implements OnModuleInit {
 
 /** CTS (correspondence) in the API process: the two task types and the reads for shared screens. */
 @Module({
-  controllers: [CtsController, CtsDavController],
-  providers: [CtsCorrespondenceHandler, CtsDeliveryHandler, CtsRegistrar, CtsService, CtsWordService, CtsMemoService],
+  controllers: [CtsController, CtsDavController, CtsVerifyController],
+  providers: [CtsCorrespondenceHandler, CtsDeliveryHandler, CtsRegistrar, CtsService, CtsWordService, CtsMemoService, CtsVerifyService],
 })
 export class CtsModule {}
 

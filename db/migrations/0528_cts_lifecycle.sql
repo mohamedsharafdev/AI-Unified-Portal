@@ -1,5 +1,6 @@
 -- Up Migration
--- CTS lifecycle: the worker gives a memo its official reference when the approval completes.
+-- CTS lifecycle: the worker gives a memo its official reference when the approval completes,
+-- freezes the approvals printed on it, and gives it a verification code for its QR code.
 -- cts_assign_reference (0526) required the caller to read the letter; the CTS lifecycle runs as
 -- app_worker with no user, so the worker is now allowed too (still only in its tenant context).
 CREATE OR REPLACE FUNCTION app.cts_assign_reference(p_tenant uuid, p_correspondence uuid, p_at timestamptz DEFAULT now())
@@ -46,5 +47,34 @@ ALTER TABLE app.cts_correspondence
   ADD COLUMN approvals jsonb,
   ADD CONSTRAINT cts_correspondence_approvals_ck CHECK (approvals IS NULL OR jsonb_typeof(approvals) = 'array');
 
+-- Verification: the QR code printed on a sent memo opens /verify/<code>, which anyone can open
+-- (a printed copy travels). It answers only whether the memo is genuine and its outline: the
+-- reference, the sending department, the dates and the approvers; the subject only when the memo
+-- is not confidential or restricted; never the body.
+ALTER TABLE app.cts_correspondence
+  ADD COLUMN sent_at timestamptz,
+  ADD COLUMN verify_code text,
+  ADD CONSTRAINT cts_correspondence_verify_code_ck CHECK (verify_code IS NULL OR verify_code ~ '^[A-Za-z0-9_-]{22}$');
+CREATE UNIQUE INDEX cts_correspondence_verify_code_uk ON app.cts_correspondence (verify_code) WHERE verify_code IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION app.cts_verify(p_code text)
+RETURNS TABLE (reference_no text, from_name text, from_name_ar text, document_date date, sent_at timestamptz,
+               subject text, approvers jsonb, state text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, app AS $$
+  SELECT c.reference_no, o.name, o.name_ar, c.document_date, c.sent_at,
+         CASE WHEN c.classification = 'normal' THEN c.form_data ->> 'subject' END,
+         coalesce((SELECT jsonb_agg(jsonb_build_object('name', u.display_name, 'at', a.value ->> 'decidedAt') ORDER BY a.ordinality)
+                     FROM jsonb_array_elements(c.approvals) WITH ORDINALITY a
+                     LEFT JOIN app.app_user u ON u.tenant_id = c.tenant_id AND u.id = (a.value ->> 'userId')::uuid), '[]'::jsonb),
+         c.cts_state
+    FROM app.cts_correspondence c
+    LEFT JOIN app.org_unit o ON o.tenant_id = c.tenant_id AND o.id = c.from_unit_id
+   WHERE p_code ~ '^[A-Za-z0-9_-]{22}$' AND c.verify_code = p_code AND c.reference_no IS NOT NULL;
+$$;
+REVOKE ALL ON FUNCTION app.cts_verify(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.cts_verify(text) TO app_rw;
+
 -- Down Migration
+DROP FUNCTION IF EXISTS app.cts_verify(text);
+ALTER TABLE app.cts_correspondence DROP COLUMN IF EXISTS verify_code, DROP COLUMN IF EXISTS sent_at;
 ALTER TABLE app.cts_correspondence DROP COLUMN IF EXISTS approvals;

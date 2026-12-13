@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { ApprovalService } from '../../platform/approval/public-api';
@@ -96,7 +97,10 @@ export class CtsLifecycle implements OnModuleInit {
     // The approvals printed on the memo, frozen as sent (recipients cannot read the approval itself).
     const a = await this.approvals.forTask(taskId);
     const approved = (a?.decisions ?? []).filter((d) => d.decision === 'approve').map((d) => ({ userId: d.actor_id, decidedAt: d.decided_at }));
-    await tx.query(`UPDATE app.cts_correspondence SET approvals = $3 WHERE tenant_id = $1 AND id = $2`, [tenantId, taskId, JSON.stringify(approved)]);
+    await tx.query(
+      `UPDATE app.cts_correspondence SET approvals = $3, sent_at = now(), verify_code = coalesce(verify_code, $4) WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, taskId, JSON.stringify(approved), randomBytes(16).toString('base64url')],
+    );
 
     const recipients = await tx.query<{ id: string; kind: string; target: string | null }>(
       `SELECT r.id, r.kind,
