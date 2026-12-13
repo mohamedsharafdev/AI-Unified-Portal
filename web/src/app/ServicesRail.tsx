@@ -2,13 +2,16 @@ import { ActionIcon, Tooltip } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import { IconChevronLeft, IconChevronRight, IconLayoutGrid } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation } from 'react-router';
+import { Link } from 'react-router';
 import type { CatalogItem, PopularService } from '../api/types';
 import { serviceIcon } from '../features/home/serviceIcon';
 import { useSession } from './session';
 import classes from './ServicesRail.module.css';
+
+/** The user's choice of names or icons only for the quick services rail, kept on this device. */
+const FOLD_KEY = 'portal.servicesRail';
 
 /**
  * Quick services: a second floating rail on the reading-end side (right in English, left in
@@ -21,22 +24,19 @@ import classes from './ServicesRail.module.css';
 export function ServicesRail() {
   const { t } = useTranslation();
   const { api, language } = useSession();
-  const location = useLocation();
   const services = useQuery({ queryKey: ['catalog', language], queryFn: () => api.get<CatalogItem[]>('/catalog/services') });
   const popular = useQuery({ queryKey: ['catalog', 'popular', language], queryFn: () => api.get<PopularService[]>('/catalog/services/popular') });
   const roomy = useMediaQuery('(min-width: 90em)');
-  // On very wide screens the rail opens with names on the home page only; every other page starts
-  // folded to icons so the page has room. The arrow opens or folds it until the next page.
-  const path = location.pathname;
-  const isHome = path === '/' || path === '/tasks/inbox';
-  const [folded, setFolded] = useState(!isHome);
-  const [seenPath, setSeenPath] = useState(path);
-  if (seenPath !== path) {
-    setSeenPath(path);
-    setFolded(!isHome);
-  }
+  // On very wide screens the rail can show names or fold to icons. The choice is the user's and
+  // stays the same from page to page (folded at first), so the page never changes width on its own.
+  const [folded, setFoldedState] = useState(() => localStorage.getItem(FOLD_KEY) !== 'open');
+  const setFolded = (f: boolean) => {
+    localStorage.setItem(FOLD_KEY, f ? 'folded' : 'open');
+    setFoldedState(f);
+  };
   const compact = !roomy || folded;
-  useEffect(() => {
+  // Before paint, so the page does not render a frame at the other width.
+  useLayoutEffect(() => {
     const root = document.documentElement;
     if (folded) root.dataset.srail = 'folded';
     else delete root.dataset.srail;

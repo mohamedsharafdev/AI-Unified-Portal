@@ -193,6 +193,12 @@ export class CtsController {
     return this.word.templatesFor(id);
   }
 
+  @Post('letters/:id/sign')
+  @HttpCode(200)
+  sign(@Param('id', ParseUUIDPipe) id: string) {
+    return this.word.sign(id);
+  }
+
   @Put('letters/:id/template')
   setLetterTemplate(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
     return this.word.setLetterTemplate(id, body);

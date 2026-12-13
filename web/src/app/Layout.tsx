@@ -16,7 +16,6 @@ import {
 } from '@mantine/core';
 import { useHotkeys, useMediaQuery } from '@mantine/hooks';
 import {
-  IconFilePlus,
   IconArchive,
   IconChartBar,
   IconFileDescription,
@@ -36,6 +35,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import type { Counters } from '../api/types';
 import { NotificationsMenu } from '../components/NotificationsMenu';
+import { NewMemoButton } from '../features/cts/NewMemoButton';
 import { QuickSearch } from '../features/search/QuickSearch';
 import { logoUrl, useBranding, usePortalName } from './branding';
 import { formatNumber } from './format';
@@ -382,11 +382,7 @@ export function Layout() {
               <Box role="search" className={classes.pageSearch}>
                 <QuickSearch inputRef={searchRef} />
               </Box>
-              {selfPortal && (
-                <Button component={Link} to="/services/internal-memo" leftSection={<IconFilePlus size={17} />} radius="md" className={classes.memoBtn}>
-                  {t('cts.newMemoShort')}
-                </Button>
-              )}
+              {selfPortal && <NewMemoButton className={classes.memoBtn} />}
               <Tooltip label={t('header.languageTitle')}>
                 <UnstyledButton
                   className={classes.langBtn}

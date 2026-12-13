@@ -111,7 +111,7 @@ export function TransferModal({
   opened: boolean;
   onClose: () => void;
   initial: Transfer | null;
-  onSave: (t: Transfer) => void;
+  onSave: (t: Transfer) => void | Promise<void>;
 }) {
   const { t } = useTranslation();
   const [x, setX] = useState<Transfer>(initial ?? { people: [], cc: [], purpose: 'action', comment: '' });
@@ -144,7 +144,7 @@ export function TransferModal({
           <Button variant="default" onClick={onClose}>
             {t('app.cancel')}
           </Button>
-          <Button leftSection={<IconArrowForwardUp size={16} />} disabled={x.people.length === 0} onClick={() => onSave(x)}>
+          <Button leftSection={<IconArrowForwardUp size={16} />} disabled={x.people.length === 0} onClick={() => void onSave(x)}>
             {t('cts.route.save')}
           </Button>
         </Group>

@@ -35,7 +35,8 @@ test('Internal memo: write, approve from the inbox, official number, delivered f
   await layla.getByRole('combobox', { name: 'Workflow' }).click();
   await layla.getByRole('option', { name: 'Memo approval' }).click();
   await layla.getByRole('button', { name: 'Start workflow' }).click();
-  await expect(layla.getByText('Awaiting approval').first()).toBeVisible({ timeout: 15_000 });
+  // Sent: back on her home page.
+  await layla.waitForURL(/\/tasks\/inbox/, { timeout: 15_000 });
 
   // The approver: one click on the row shows only the memo beside the inbox; the decision is on the memo page.
   const omar = await signIn(browser, 'omar', 'en');

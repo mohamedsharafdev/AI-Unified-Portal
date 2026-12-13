@@ -11,9 +11,10 @@ export const CTS_LIFECYCLE_CONSUMER = 'cts.lifecycle';
 /**
  * The life of a memo, driven by versioned events:
  *  approval.started       awaiting approval
+ *  approval.step_closed   approved: the first approval gives the official reference (SHORT/YEAR/COUNTER)
  *  approval.returned      returned to the author (who edits in Word and resubmits)
  *  approval.resubmitted   awaiting approval again
- *  approval.completed     approved: the official reference (SHORT/YEAR/COUNTER), "sent", and one
+ *  approval.completed     approved: the reference if not yet given, "sent", and one
  *                         delivery task per internal recipient; rejected: closed; cancelled: cancelled
  *  task.state_changed     a memo sent without an approval flow is sent at once; when the last
  *                         delivery task ends, the memo closes
@@ -30,7 +31,7 @@ export class CtsLifecycle implements OnModuleInit {
   onModuleInit(): void {
     this.registry.register({
       consumer: CTS_LIFECYCLE_CONSUMER,
-      eventTypes: ['approval.started.v1', 'approval.returned.v1', 'approval.resubmitted.v1', 'approval.completed.v1', 'task.state_changed.v1'],
+      eventTypes: ['approval.started.v1', 'approval.step_closed.v1', 'approval.returned.v1', 'approval.resubmitted.v1', 'approval.completed.v1', 'task.state_changed.v1'],
       concurrency: 1,
       handler: (event, tx) => this.apply(event, tx),
     });
@@ -49,6 +50,10 @@ export class CtsLifecycle implements OnModuleInit {
         return this.setState(tx, tenantId, taskId, 'awaiting_approval');
       case 'approval.returned.v1':
         return this.setState(tx, tenantId, taskId, 'returned');
+      case 'approval.step_closed.v1':
+        // The first approval (signature) gives the memo its official reference; later ones keep it.
+        if (p.outcome === 'approved') await tx.query(`SELECT app.cts_assign_reference($1, $2)`, [tenantId, taskId]);
+        return;
       case 'approval.completed.v1': {
         const outcome = String(p.outcome);
         if (outcome === 'approved') return this.send(tx, tenantId, taskId);

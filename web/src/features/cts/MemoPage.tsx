@@ -306,13 +306,34 @@ function MemoScreen({ m }: { m: MemoView }) {
       notify(errorMessage(e, t), 'red');
     }
   };
+  // Signing gives the memo its official number (the first signature only); the preview shows it.
+  const [signing, setSigning] = useState(false);
+  const signMemo = async (): Promise<boolean> => {
+    setSigning(true);
+    try {
+      await save.flush?.();
+      await api.post(`/cts/letters/${m.id}/sign`, {});
+      await qc.invalidateQueries({ queryKey: ['cts', 'memo', m.id] });
+      return true;
+    } catch (e) {
+      notify(errorMessage(e, t), 'red');
+      return false;
+    } finally {
+      setSigning(false);
+    }
+  };
+  // Once the memo moves on from you (sent, transferred, decided), you are back on your home page.
+  const handedOn = async () => {
+    await refresh();
+    navigate('/tasks/inbox');
+  };
   const send = async () => {
     setSending(true);
     try {
       await save.flush?.();
       await api.post(`/tasks/${m.id}/submit`, { formData: { subject: d.subject } });
       notify(t('cts.sent'), 'green');
-      await refresh();
+      await handedOn();
     } catch (e) {
       setError(errorMessage(e, t));
     } finally {
@@ -328,7 +349,7 @@ function MemoScreen({ m }: { m: MemoView }) {
       await save.flush?.();
       await api.post(`/workflows/${m.id}/resubmit`, {});
       notify(t('cts.sent'), 'green');
-      await refresh();
+      await handedOn();
     } catch (e) {
       setError(errorMessage(e, t));
     } finally {
@@ -879,7 +900,7 @@ function MemoScreen({ m }: { m: MemoView }) {
                 stageName={stageName(pendingStep.stageKey)}
                 onBehalfOfName={pendingStep.onBehalfOf ? nameOf(pendingStep.onBehalfOf) : null}
                 exclude={[me.id, m.author.userId]}
-                onDone={refresh}
+                onDone={handedOn}
                 extra={
                   <>
                     {completeButton}
@@ -902,10 +923,14 @@ function MemoScreen({ m }: { m: MemoView }) {
                             variant="light"
                             leftSection={<IconSignature size={16} />}
                             disabled={!canSend}
-                            onClick={() => {
-                              setActed((x) => [...x, { kind: 'sign', people: [me.id], at: new Date().toISOString() }]);
-                              notify(t('cts.workflow.done.sign'), 'green');
-                            }}
+                            loading={signing}
+                            onClick={() =>
+                              void signMemo().then((ok) => {
+                                if (!ok) return;
+                                setActed((x) => [...x, { kind: 'sign', people: [me.id], at: new Date().toISOString() }]);
+                                notify(t('cts.workflow.done.sign'), 'green');
+                              })
+                            }
                           >
                             {t('cts.workflow.action.sign')}
                           </Button>
@@ -978,7 +1003,8 @@ function MemoScreen({ m }: { m: MemoView }) {
           opened
           onClose={() => setDirect(null)}
           initial={transfer ?? { people: [], cc: [], purpose: 'action', comment: '' }}
-          onSave={(x) => {
+          onSave={async (x) => {
+            if (direct === 'signTransfer' && !(await signMemo())) return;
             setTransfer(x);
             setActed((a) => [
               ...a,
@@ -987,6 +1013,7 @@ function MemoScreen({ m }: { m: MemoView }) {
             ]);
             notify(t(`cts.workflow.done.${direct}`), 'green');
             setDirect(null);
+            navigate('/tasks/inbox');
           }}
         />
       )}

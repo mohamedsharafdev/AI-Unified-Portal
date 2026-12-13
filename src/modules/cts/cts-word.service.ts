@@ -300,6 +300,16 @@ export class CtsWordService {
    * Picks a memo's template while it is a draft nobody has written in yet (only template pages so
    * far): the page starts again on the new letterhead, as a new version.
    */
+  /**
+   * The author signs the memo directly (no approval workflow): the first signature gives it its
+   * official reference (SHORT/YEAR/COUNTER). Signing again keeps the same reference.
+   */
+  async sign(id: string): Promise<{ referenceNo: string }> {
+    await this.editable(id);
+    const { rows } = await currentTx().query<{ ref: string }>(`SELECT app.cts_assign_reference($1, $2) AS ref`, [currentDbContext().tenantId, id]);
+    return { referenceNo: rows[0]!.ref };
+  }
+
   async setLetterTemplate(id: string, input: unknown): Promise<{ current: string | null; templates: MemoTemplateView[] }> {
     const { templateId } = parseBody(z.object({ templateId: z.string().uuid() }).strict(), input ?? {});
     const { number } = await this.editable(id);

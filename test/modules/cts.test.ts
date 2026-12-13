@@ -320,6 +320,14 @@ describe('CTS: correspondence tables and visibility', () => {
       await expect(asUser(t, u.outsider!, () => word().versions(r2.id))).rejects.toThrow(/not found/);
     });
 
+    it('gives the memo its official reference at the first signature, and keeps it on the next', async () => {
+      const r = await draft('Signed directly');
+      await expect(asUser(t, t.bob, () => word().sign(r.id))).rejects.toThrow();
+      const first = await asUser(t, t.alice, () => word().sign(r.id));
+      expect(first.referenceNo).toMatch(/^[A-Z]{2,5}(-[A-Z]{2,5})?\/\d{4}\/\d{4}$/);
+      expect(await asUser(t, t.alice, () => word().sign(r.id))).toEqual(first);
+    });
+
     it('takes an uploaded Word file as the next version and refuses anything else', async () => {
       const r = await draft('Upload');
       await asUser(t, t.alice, () => word().startEdit(r.id));
