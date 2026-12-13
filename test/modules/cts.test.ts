@@ -10,6 +10,7 @@ import { qrPng, withVerifyQr } from '../../src/modules/cts/cts-qr';
 import { strFromU8, unzipSync } from 'fflate';
 import { writeFileSync } from 'node:fs';
 import { loadConfig } from '../../src/platform/shared/config/config';
+import { pdfAvailable } from '../../src/platform/documents/pdf';
 import { ApprovalService } from '../../src/platform/approval/approval.service';
 import { CatalogService } from '../../src/platform/catalog/catalog.service';
 import { FieldTypeRegistry } from '../../src/platform/renderer/field-types';
@@ -372,6 +373,8 @@ describe('CTS: correspondence tables and visibility', () => {
 
       await asUser(t, t.alice, () => word().startEdit(r.id));
       const pdf = await asUser(t, t.alice, () => memos().preview(r.id));
+      // The preview needs LibreOffice (the worker image, the local stack); without it there is none.
+      if (!(await pdfAvailable(loadConfig().DOCUMENTS_PDF_CONVERTER))) return expect(pdf).toBeNull();
       expect(pdf?.subarray(0, 5).toString()).toBe('%PDF-');
       if (process.env.CTS_PREVIEW_OUT) writeFileSync(process.env.CTS_PREVIEW_OUT, pdf!);
     }, 60_000);
