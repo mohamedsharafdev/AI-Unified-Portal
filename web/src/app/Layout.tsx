@@ -16,6 +16,7 @@ import {
 } from '@mantine/core';
 import { useHotkeys, useMediaQuery } from '@mantine/hooks';
 import {
+  IconFilePlus,
   IconArchive,
   IconChartBar,
   IconFileDescription,
@@ -93,6 +94,8 @@ export function Layout() {
 
   // Waiting for you: decisions in your approval inbox plus work assigned to you.
   const waiting = (c?.inbox ?? 0) + (c?.todo ?? 0);
+  // The Self portal (the inbox) has a fixed shortcut to write a memo, next to the search.
+  const selfPortal = location.pathname === '/tasks/inbox';
   const inStudio = location.pathname === '/studio' || (location.pathname.startsWith('/studio/') && !/^\/studio\/(dashboard|settings)/.test(location.pathname));
   const rail: RailLink[] = [
     { to: '/tasks/inbox', label: t('nav.inbox'), icon: IconInbox, count: waiting, match: ['/requests/'] },
@@ -379,6 +382,11 @@ export function Layout() {
               <Box role="search" className={classes.pageSearch}>
                 <QuickSearch inputRef={searchRef} />
               </Box>
+              {selfPortal && (
+                <Button component={Link} to="/services/internal-memo" leftSection={<IconFilePlus size={17} />} radius="md" className={classes.memoBtn}>
+                  {t('cts.newMemoShort')}
+                </Button>
+              )}
               <Tooltip label={t('header.languageTitle')}>
                 <UnstyledButton
                   className={classes.langBtn}

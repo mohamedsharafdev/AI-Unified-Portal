@@ -1,6 +1,5 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import ar from './locales/ar.json';
 import en from './locales/en.json';
 
 export type Language = 'en' | 'ar';
@@ -26,12 +25,30 @@ export function applyDocumentLanguage(lng: Language): void {
   document.documentElement.dir = dirOf(lng);
 }
 
-void i18n.use(initReactI18next).init({
-  resources: { en: { translation: en }, ar: { translation: ar } },
-  lng: initialLanguage(),
-  fallbackLng: 'en',
-  interpolation: { escapeValue: false },
-  returnNull: false,
-});
+// English is bundled (it is also the fallback); Arabic loads on first use, so the first visit
+// downloads one language only. changeLanguage('ar') waits for it.
+const lazyLanguages = {
+  type: 'backend' as const,
+  init: () => undefined,
+  read: (lng: string, _ns: string, done: (err: unknown, data?: Record<string, unknown>) => void) => {
+    if (lng !== 'ar') return done(null, {});
+    import('./locales/ar.json').then(
+      (m) => done(null, m.default),
+      (e: unknown) => done(e),
+    );
+  },
+};
+
+void i18n
+  .use(lazyLanguages)
+  .use(initReactI18next)
+  .init({
+    resources: { en: { translation: en } },
+    partialBundledLanguages: true,
+    lng: initialLanguage(),
+    fallbackLng: 'en',
+    interpolation: { escapeValue: false },
+    returnNull: false,
+  });
 
 export default i18n;

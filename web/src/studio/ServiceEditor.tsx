@@ -376,18 +376,19 @@ function AudienceEditor({ value, onChange }: { value: Audience[]; onChange: (v: 
   );
 }
 
-/** Reference prefix as XX-XX (department, then service): capitals only, the dash added after the second letter. */
+/** Reference prefix: department, a dash, then service (HR-LV, FIN-PROC), 2 to 5 capitals on each side. */
 export function maskPrefix(raw: string): string {
-  const letters = raw
+  const [dept = '', ...rest] = raw
     .toUpperCase()
-    .replace(/[^A-Z]/g, '')
-    .slice(0, 4);
-  return letters.length > 2 ? `${letters.slice(0, 2)}-${letters.slice(2)}` : letters;
+    .replace(/[^A-Z-]/g, '')
+    .split('-');
+  const svc = rest.join('');
+  return raw.includes('-') ? `${dept.slice(0, 5)}-${svc.slice(0, 5)}` : dept.slice(0, 5);
 }
 
-/** XX-XX as asked for; a plain 2-letter prefix (LV) set before still counts as complete. */
+/** Two parts of 2 to 5 letters (FIN-PROC); a plain prefix of 2 to 5 letters (LV, REQ) set before still counts. */
 export function validPrefix(p: string): boolean {
-  return /^[A-Z]{2}(-[A-Z]{2})?$/.test(p) || /^[A-Z]{3,5}$/.test(p);
+  return /^[A-Z]{2,5}(-[A-Z]{2,5})?$/.test(p);
 }
 
 /** The first number a prefix gives: HR-LV-2026-00001 (counted per year), or LV0000001 for a plain prefix. */

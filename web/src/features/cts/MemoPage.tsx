@@ -1,10 +1,36 @@
-import { ActionIcon, Alert, Badge, Button, Card, Group, Menu, SegmentedControl, Select, Stack, TagsInput, Text, TextInput, Tooltip } from '@mantine/core';
+import {
+  ActionIcon,
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Group,
+  Menu,
+  SegmentedControl,
+  Stack,
+  TagsInput,
+  Text,
+  TextInput,
+  Tooltip,
+  UnstyledButton,
+} from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import {
   IconCloudCheck,
-  IconDots,
-  IconDownload,
   IconFileTypePdf,
+  IconArrowsMaximize,
+  IconDeviceFloppy,
+  IconArrowsMinimize,
+  IconHistory,
+  IconMinus,
+  IconPlus,
+  IconArrowForwardUp,
+  IconSignature,
+  IconPrinter,
+  IconMail,
+  IconPlayerPlay,
+  IconChevronLeft,
+  IconChevronRight,
   IconEye,
   IconFileText,
   IconLock,
@@ -13,11 +39,11 @@ import {
   IconCornerUpLeft,
   IconCheck,
   IconTimeline,
-  IconUpload,
+  IconPaperclip,
   IconX,
 } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
@@ -28,13 +54,21 @@ import { useSession } from '../../app/session';
 import { errorMessage, QueryState } from '../../components/QueryState';
 import { useUserNames } from '../../components/useUserNames';
 import { UserPicker } from '../service/UserPicker';
+import { MemoAttachments } from './MemoAttachments';
 import { MemoDecisionBar } from './MemoDecisionBar';
+import { MemoEmail } from './MemoEmail';
+import { CompleteAction, MoreActions } from './MemoMoreActions';
 import { MemoTracking } from './MemoTracking';
 import classes from './MemoPage.module.css';
+import { AttachmentView } from './AttachmentView';
 import { MemoPreview } from './MemoPreview';
+import { MemoTemplatePick } from './MemoTemplatePick';
+import { type DirectAction, MemoWorkflow, type StudioWorkflow, type Transfer, TransferModal, type WorkflowChoice } from './MemoRoute';
 import { RecipientPicker } from './RecipientPicker';
 import { type FileVersion, type MemoView, previewStamp, type Target } from './types';
 import { useRecipientCopy } from './useRecipientCopy';
+
+type LogKind = 'copy' | 'remind' | 'consult' | 'complete';
 
 type Patch = Partial<{
   subject: string;
@@ -47,6 +81,42 @@ type Patch = Partial<{
   dueAt: string | null;
   tags: string[];
 }>;
+
+// Example Studio workflows for the mock-up (the memo's own flow is real; tags are departments).
+const STUDIO_WORKFLOWS: StudioWorkflow[] = [
+  { id: 'memo', name: 'Memo approval', nameAr: 'اعتماد مذكرة', tags: [], own: true },
+  {
+    id: 'purchase',
+    name: 'Purchase memo',
+    nameAr: 'مذكرة شراء',
+    tags: [
+      { en: 'Sales', ar: 'المبيعات' },
+      { en: 'Procurement', ar: 'المشتريات' },
+    ],
+    stages: [
+      { name: 'Line manager', who: 'Omar Haddad' },
+      { name: 'Head of department', who: 'Faisal Al Harbi' },
+      { name: 'Finance review', who: 'Sara Khalil' },
+    ],
+  },
+  {
+    id: 'client',
+    name: 'Client offer memo',
+    nameAr: 'مذكرة عرض لعميل',
+    tags: [{ en: 'Sales', ar: 'المبيعات' }],
+    stages: [
+      { name: 'Head of department', who: 'Faisal Al Harbi' },
+      { name: 'Legal review', who: 'Shared services' },
+    ],
+  },
+  {
+    id: 'hr',
+    name: 'HR circular',
+    nameAr: 'تعميم موارد بشرية',
+    tags: [{ en: 'Human resources', ar: 'الموارد البشرية' }],
+    stages: [{ name: 'HR head', who: 'Mariam Al Qahtani' }],
+  },
+];
 
 const targets = (m: MemoView, kind: 'to' | 'cc'): Target[] =>
   m.recipients.filter((r) => r.kind === kind).map((r) => (r.unitId ? { unitId: r.unitId } : { userId: r.userId! }));
@@ -90,12 +160,30 @@ function MemoScreen({ m }: { m: MemoView }) {
   const navigate = useNavigate();
   const [saving, setSaving] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [error, setError] = useState<string | null>(null);
-  const [fit, setFit] = useState<'width' | 'page'>('width');
+  // The whole page shows by default, letterhead to foot; the tool switches to the page's width.
+  const [fit, setFit] = useState<'width' | 'page'>('page');
+  const [zoom, setZoom] = useState(1);
+  const [showVersions, setShowVersions] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
   const [tracking, setTracking] = useState(false);
+  // The preview shows the memo (-1) or one of its attachments; arrows on it step between them.
+  const [files, setFiles] = useState<File[]>([]);
+  const [view, setView] = useState(-1);
+  const [emailing, setEmailing] = useState(false);
+  const [workflow, setWorkflow] = useState<WorkflowChoice>('none');
+  const [transfer, setTransfer] = useState<Transfer | null>(null);
+  // Direct actions taken without a Studio workflow, and copies sent by approvers: on the path and in tracking.
+  const [acted, setActed] = useState<{ kind: DirectAction; people: string[]; purpose?: string; at: string }[]>([]);
+  // What was done from the action bar beside a decision (copies, reminders, opinions asked, completing): on the path and in tracking.
+  const [logged, setLogged] = useState<{ kind: LogKind; by: string; to: string[]; at: string; stage?: string; note?: string }[]>([]);
+  const log = (kind: LogKind, to: string[], note?: string) =>
+    setLogged((l) => [...l, { kind, by: me.id, to, at: new Date().toISOString(), stage: approval.data?.myPendingStep?.stageKey, note }]);
+  const [direct, setDirect] = useState<DirectAction | null>(null);
+  const shown = view >= 0 && view < files.length ? view : -1;
   const [sending, setSending] = useState(false);
   const [wordBusy, setWordBusy] = useState(false);
   const upload = useRef<HTMLInputElement>(null);
+  const splitRef = useSplitTop();
   // Local copy of the details: typing never waits for the server; changes are saved shortly after.
   const [d, setD] = useState(() => ({
     subject: m.subject,
@@ -150,7 +238,18 @@ function MemoScreen({ m }: { m: MemoView }) {
     queryKey: ['cts', 'versions', m.id, m.currentVersion?.versionNo],
     queryFn: () => api.get<FileVersion[]>(`/cts/letters/${m.id}/versions`),
   });
-  const nameOf = useUserNames([m.author.userId, ...(approval.data?.steps.flatMap((s) => s.approvers.map((a) => a.user_id)) ?? [])]);
+  // The approval route the Studio defines, resolved for this author (shown on the path before sending).
+  const route = useQuery({
+    queryKey: ['cts', 'route', m.id],
+    queryFn: () => api.get<{ key: string; name: string; nameAr: string | null; approvers: string[] }[]>(`/cts/letters/${m.id}/route`),
+    enabled: m.state === 'draft',
+  });
+  const nameOf = useUserNames([
+    m.author.userId,
+    ...(approval.data?.steps.flatMap((s) => s.approvers.map((a) => a.user_id)) ?? []),
+    ...(route.data?.flatMap((s) => s.approvers) ?? []),
+    ...(transfer?.people ?? []),
+  ]);
 
   const editable = m.editable;
   const draft = m.state === 'draft';
@@ -174,14 +273,6 @@ function MemoScreen({ m }: { m: MemoView }) {
     await api.delete(`/cts/letters/${m.id}/word`);
     await qc.invalidateQueries({ queryKey: ['cts', 'memo', m.id] });
   };
-  const download = async () => {
-    const f = await api.file(`/cts/letters/${m.id}/file${version ? `?version=${version}` : ''}`);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(f.blob);
-    a.download = f.fileName;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
   // The memo as sent (with its approvals and, once sent, the verification QR code).
   const downloadPdf = async () => {
     try {
@@ -191,6 +282,16 @@ function MemoScreen({ m }: { m: MemoView }) {
       a.download = `${(m.referenceNo ?? m.subject).replace(/[\\/:*?"<>|]+/g, '-')}.pdf`;
       a.click();
       URL.revokeObjectURL(a.href);
+    } catch (e) {
+      notify(errorMessage(e, t), 'red');
+    }
+  };
+  const printPdf = async () => {
+    try {
+      const f = await api.file(`/cts/letters/${m.id}/preview`);
+      const url = URL.createObjectURL(f.blob);
+      const w = window.open(url);
+      w?.addEventListener('load', () => w.print());
     } catch (e) {
       notify(errorMessage(e, t), 'red');
     }
@@ -247,11 +348,31 @@ function MemoScreen({ m }: { m: MemoView }) {
   };
   // The whole approval path, first to last, with the step it is on now; then the delivery.
   type Tone = 'done' | 'now' | 'next' | 'bad';
-  const toNames = m.recipients
-    .filter((r) => r.kind === 'to')
-    .map((r) => (lng === 'ar' && r.nameAr) || r.name || '')
-    .join(lng === 'ar' ? '، ' : ', ');
+  const namesOf = (kind: 'to' | 'cc') =>
+    m.recipients
+      .filter((r) => r.kind === kind)
+      .map((r) => (lng === 'ar' && r.nameAr) || r.name || '')
+      .join(lng === 'ar' ? '، ' : ', ');
+  const ccNames = namesOf('cc');
+  // Who it goes to, and who gets a copy.
+  const toNames = [namesOf('to'), ccNames && `${t('cts.kind.cc')}: ${ccNames}`].filter(Boolean).join(' · ');
   const sent = ['sent', 'closed'].includes(m.ctsState);
+  const chosenFlow = workflow.startsWith('flow:') ? STUDIO_WORKFLOWS.find((w) => `flow:${w.id}` === workflow) : undefined;
+  const planned: { key: string; label: string; who?: string; tone: Tone }[] = chosenFlow
+    ? chosenFlow.own
+      ? (route.data ?? []).map((st) => ({
+          key: `plan-${st.key}`,
+          label: (lng === 'ar' && st.nameAr) || st.name,
+          who: st.approvers.map((u) => nameOf(u)).join(' · '),
+          tone: 'next' as Tone,
+        }))
+      : (chosenFlow.stages ?? []).map((st, i) => ({ key: `plan-${i}`, label: st.name, who: st.who, tone: 'next' as Tone }))
+    : acted.map((x, i) => ({
+        key: `act-${i}`,
+        label: t(`cts.workflow.action.${x.kind}`),
+        who: x.people.map((u) => nameOf(u)).join(' · '),
+        tone: (x.kind === 'sign' ? 'done' : 'now') as Tone,
+      }));
   const path: { key: string; label: string; who?: string; tone: Tone }[] = [
     { key: 'author', label: draft ? t('cts.track.draftYou') : t('cts.track.written', { name: nameOf(m.author.userId) }), tone: draft ? 'now' : 'done' },
     ...(approval.data?.instance.stages ?? []).map((st) => {
@@ -265,7 +386,14 @@ function MemoScreen({ m }: { m: MemoView }) {
         .join(' · ');
       return { key: `stage-${st.key}`, label: (lng === 'ar' && st.nameAr) || st.name, who, tone };
     }),
-    ...(approval.data || sent ? [{ key: 'delivery', label: t('cts.track.delivery'), who: toNames || undefined, tone: (sent ? 'done' : 'next') as Tone }] : []),
+    // Before sending: the chosen workflow's stages, as they will run.
+    ...(draft ? planned : []),
+    ...logged
+      .filter((c) => c.kind !== 'remind')
+      .map((c, i) => ({ key: `log-${i}`, label: t(`cts.more.log.${c.kind}`), who: c.to.join(' · '), tone: 'done' as Tone })),
+    ...(approval.data || sent || (draft && workflow !== 'none')
+      ? [{ key: 'delivery', label: t('cts.track.delivery'), who: toNames || undefined, tone: (sent ? 'done' : 'next') as Tone }]
+      : []),
   ];
   // A recipient opening the memo has read it (a CC copy ends there); one for action is marked done.
   const { mine, markDone: markCopyDone, finishing } = useRecipientCopy(m, setError);
@@ -273,6 +401,60 @@ function MemoScreen({ m }: { m: MemoView }) {
     await markCopyDone();
     await refresh();
   };
+
+  // Who holds the memo now, when it is someone else: a reminder goes to them.
+  const holders = (approval.data?.steps ?? [])
+    .filter((x) => x.state === 'open' && x.id !== pendingStep?.stepId)
+    .flatMap((x) => x.approvers.map((a) => a.user_id))
+    .filter((u) => u !== me.id);
+  const holderName = holders.length ? holders.map((u) => nameOf(u)).join(lng === 'ar' ? '، ' : ', ') : null;
+  const completed = m.ctsState === 'closed' || logged.some((x) => x.kind === 'complete');
+  // Complete and More actions close every action row, in every stage.
+  const completeButton = !completed && (
+    <CompleteAction
+      loading={finishing}
+      onComplete={async (note) => {
+        if (mine?.purpose === 'action' && !mine.doneAt) await markDone();
+        log('complete', [nameOf(me.id)], note || undefined);
+        notify(t('cts.more.completedToast'), 'green');
+      }}
+    />
+  );
+  const moreButton = (
+    <MoreActions
+      exclude={[me.id]}
+      onCopy={
+        draft
+          ? undefined
+          : (to, note) => {
+              log('copy', to, note || undefined);
+              notify(t('cts.decide.copySent'), 'green');
+            }
+      }
+      remind={{
+        holderName,
+        onRemind: (x) => {
+          if (holderName) {
+            log(
+              'remind',
+              holders.map((u) => nameOf(u)),
+              x || undefined,
+            );
+            notify(t('cts.more.remindSent', { name: holderName }), 'green');
+          } else {
+            log('remind', [nameOf(me.id)], formatDate(`${x}T12:00:00Z`, lng));
+            notify(t('cts.more.remindSaved', { date: formatDate(`${x}T12:00:00Z`, lng) }), 'green');
+          }
+        },
+      }}
+      onConsult={(who, q) => {
+        log('consult', [who], q);
+        notify(t('cts.more.consultSent', { name: who }), 'green');
+      }}
+      onPdf={draft || !pendingStep ? undefined : () => void downloadPdf()}
+      onPrint={draft || !pendingStep ? undefined : () => void printPdf()}
+    />
+  );
 
   return (
     <div className={classes.shell}>
@@ -300,18 +482,6 @@ function MemoScreen({ m }: { m: MemoView }) {
             </div>
           </Group>
           <Group gap="sm" wrap="nowrap" className={classes.barActions}>
-            {draft && editable && (
-              <>
-                <Button variant="default" onClick={() => navigate('/tasks/draft')}>
-                  {t('cts.saveClose')}
-                </Button>
-                <Tooltip label={t('cts.sendNeeds')} disabled={!!canSend}>
-                  <Button leftSection={<IconSend size={16} />} onClick={() => void send()} loading={sending} disabled={!canSend}>
-                    {t('cts.send')}
-                  </Button>
-                </Tooltip>
-              </>
-            )}
             {returned && editable && (
               <Button leftSection={<IconSend size={16} />} onClick={() => void resend()} loading={sending}>
                 {t('cts.resend')}
@@ -342,7 +512,7 @@ function MemoScreen({ m }: { m: MemoView }) {
                 </li>
               ))}
             </ol>
-            {draft && !approval.data && <span className={classes.stageHint}>{t('cts.track.afterSend')}</span>}
+            {draft && workflow === 'none' && <span className={classes.stageHint}>{t('cts.actions.pathHint')}</span>}
           </Group>
           <Button className={classes.trackButton} variant="default" size="xs" leftSection={<IconTimeline size={15} />} onClick={() => setTracking(true)}>
             {t('cts.track.visual')}
@@ -382,7 +552,7 @@ function MemoScreen({ m }: { m: MemoView }) {
         </Card>
       )}
 
-      <div className={classes.split}>
+      <div className={classes.split} ref={splitRef}>
         {/* Details */}
         <Card className={classes.details} padding={0} data-readonly={!editable || undefined}>
           <div className={classes.cardHead}>
@@ -394,12 +564,13 @@ function MemoScreen({ m }: { m: MemoView }) {
               </Text>
             )}
           </div>
-          <Stack gap="md" p="md">
+          <Stack gap="md" p="md" className={classes.detailsBody}>
+            {draft && <MemoTemplatePick memoId={m.id} editable={editable} />}
             <TextInput
               label={t('cts.details.from')}
               description={
-                <Group gap={4} component="span">
-                  <IconLock size={12} aria-hidden />
+                <Group gap={4} component="span" wrap="nowrap" align="flex-start">
+                  <IconLock size={12} aria-hidden style={{ flex: 'none', marginTop: 2 }} />
                   {t('cts.details.fromHint')}
                 </Group>
               }
@@ -408,23 +579,19 @@ function MemoScreen({ m }: { m: MemoView }) {
               required
               classNames={{ input: classes.locked }}
             />
-            <div className={classes.two}>
-              <RecipientPicker
-                label={t('cts.details.to')}
-                required
-                value={d.to}
-                exclude={d.cc}
-                onChange={(to) => change({ to })}
-                disabled={!editable}
-                placeholder={t('cts.pick.placeholder')}
-              />
-              <UserPicker
-                label={t('cts.details.designated')}
-                value={d.designatedUserId}
-                onChange={(v) => change({ designatedUserId: v })}
-                disabled={!editable}
-              />
-            </div>
+            <RecipientPicker
+              single
+              label={t('cts.details.to')}
+              required
+              value={d.to}
+              exclude={d.cc}
+              onChange={(to) => change({ to })}
+              // The department's manager is the one who acts on it, unless someone else is chosen.
+              onPick={(u) => u?.headUserId && change({ designatedUserId: u.headUserId })}
+              disabled={!editable}
+              placeholder={t('cts.pick.placeholder')}
+            />
+            <UserPicker label={t('cts.details.designated')} value={d.designatedUserId} onChange={(v) => change({ designatedUserId: v })} disabled={!editable} />
             <RecipientPicker
               label={
                 <Group gap={8} component="span">
@@ -440,7 +607,7 @@ function MemoScreen({ m }: { m: MemoView }) {
               disabled={!editable}
               placeholder={t('cts.pick.placeholder')}
             />
-            <div className={classes.two}>
+            <div className={`${classes.two} ${classes.choices}`}>
               <div>
                 <Text size="sm" fw={500} mb={4}>
                   {t('cts.details.priority')} <span className={classes.req}>*</span>
@@ -470,15 +637,15 @@ function MemoScreen({ m }: { m: MemoView }) {
                 />
               </div>
             </div>
-            <div className={classes.three}>
-              <TextInput
-                type="date"
-                label={t('cts.details.date')}
-                required
-                value={d.documentDate}
-                onChange={(e) => e.currentTarget.value && change({ documentDate: e.currentTarget.value })}
-                disabled={!editable}
-              />
+            <TextInput
+              label={t('cts.details.subject')}
+              required
+              value={d.subject}
+              maxLength={160}
+              onChange={(e) => change({ subject: e.currentTarget.value })}
+              disabled={!editable}
+            />
+            <div className={classes.two}>
               <TextInput
                 type="date"
                 label={
@@ -496,130 +663,34 @@ function MemoScreen({ m }: { m: MemoView }) {
                 }}
                 disabled={!editable}
               />
-              <TextInput
-                label={t('cts.details.reference')}
-                value={m.referenceNo ?? ''}
-                placeholder={t('cts.details.referenceHint')}
-                readOnly
-                // A number reads left to right, whole, in either language.
-                dir={m.referenceNo ? 'ltr' : undefined}
-                classNames={{ input: `${classes.locked} ${m.referenceNo ? classes.referenceNo : ''}` }}
+              <TagsInput
+                label={
+                  <Group gap={6} component="span" wrap="nowrap">
+                    {t('cts.details.tags')}
+                    <Text span size="xs" c="dimmed" fw={400} truncate="end">
+                      {t('cts.details.tagsHint')}
+                    </Text>
+                  </Group>
+                }
+                value={d.tags.map((x) => `#${x}`)}
+                onChange={(v) =>
+                  change(
+                    { tags: v.map((x) => x.replace(/^#/, '').trim().toLowerCase()).filter(Boolean) },
+                    { tags: v.map((x) => x.replace(/^#/, '').trim().toLowerCase()).filter(Boolean) },
+                  )
+                }
+                maxTags={20}
+                disabled={!editable}
+                placeholder={t('cts.details.tagsPlaceholder')}
               />
             </div>
-            <TextInput
-              label={t('cts.details.subject')}
-              required
-              value={d.subject}
-              maxLength={160}
-              onChange={(e) => change({ subject: e.currentTarget.value })}
-              disabled={!editable}
-            />
-            <TagsInput
-              label={t('cts.details.tags')}
-              description={t('cts.details.tagsHint')}
-              value={d.tags.map((x) => `#${x}`)}
-              onChange={(v) =>
-                change(
-                  { tags: v.map((x) => x.replace(/^#/, '').trim().toLowerCase()).filter(Boolean) },
-                  { tags: v.map((x) => x.replace(/^#/, '').trim().toLowerCase()).filter(Boolean) },
-                )
-              }
-              maxTags={20}
-              disabled={!editable}
-              placeholder={t('cts.details.tagsPlaceholder')}
-            />
+            <MemoWorkflow department={m.from.name ?? ''} value={workflow} onChange={setWorkflow} workflows={STUDIO_WORKFLOWS} editable={editable && draft} />
+            <MemoAttachments editable={editable} files={files} onFiles={setFiles} viewing={view} onOpen={setView} />
           </Stack>
         </Card>
 
         {/* The memo as it will be sent */}
         <Card className={classes.preview} padding={0}>
-          <div className={classes.previewBar}>
-            <Group gap="xs" wrap="nowrap">
-              {m.currentVersion && (
-                <Select
-                  size="xs"
-                  w={96}
-                  aria-label={t('cts.preview.version')}
-                  value={version ?? String(m.currentVersion?.versionNo ?? '')}
-                  onChange={(v) => setVersion(v && Number(v) !== m.currentVersion?.versionNo ? v : null)}
-                  data={(versions.data ?? []).map((v) => ({ value: String(v.versionNo), label: `v${v.versionNo}` }))}
-                  allowDeselect={false}
-                />
-              )}
-              <SegmentedControl
-                size="xs"
-                value={fit}
-                onChange={(v) => setFit(v as 'width' | 'page')}
-                data={[
-                  { value: 'width', label: t('cts.preview.fitWidth') },
-                  { value: 'page', label: t('cts.preview.wholePage') },
-                ]}
-                visibleFrom="sm"
-              />
-              {m.currentVersion && (
-                <Text size="xs" c="dimmed" className={classes.fromWord}>
-                  {t(`cts.word.source.${m.currentVersion.source}`, {
-                    name: m.currentVersion.createdByName,
-                    when: formatRelative(m.currentVersion.createdAt, lng),
-                  })}
-                </Text>
-              )}
-            </Group>
-            <Group gap={6} wrap="nowrap">
-              {m.lock && !m.lock.mine && (
-                <Badge variant="light" color="yellow" leftSection={<IconLock size={12} />}>
-                  {t('cts.word.lockedBy', { name: m.lock.name })}
-                </Badge>
-              )}
-              {editable && !(m.lock && !m.lock.mine) && (
-                <Button
-                  className={classes.wordButton}
-                  variant="default"
-                  leftSection={<span className={classes.wordMark}>W</span>}
-                  loading={wordBusy}
-                  onClick={() => void editInWord()}
-                >
-                  {t('cts.word.edit')}
-                </Button>
-              )}
-              <Menu position="bottom-end" withinPortal>
-                <Menu.Target>
-                  <ActionIcon variant="default" size="lg" aria-label={t('cts.word.more')}>
-                    <IconDots size={16} />
-                  </ActionIcon>
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Item leftSection={<IconFileTypePdf size={15} />} onClick={() => void downloadPdf()}>
-                    {t('cts.word.downloadPdf')}
-                  </Menu.Item>
-                  <Menu.Item leftSection={<IconDownload size={15} />} onClick={() => void download()}>
-                    {t('cts.word.download')}
-                  </Menu.Item>
-                  {editable && (
-                    <Menu.Item leftSection={<IconUpload size={15} />} onClick={() => upload.current?.click()}>
-                      {t('cts.word.upload')}
-                    </Menu.Item>
-                  )}
-                  {m.lock?.mine && (
-                    <Menu.Item leftSection={<IconLock size={15} />} onClick={() => void doneInWord()}>
-                      {t('cts.word.done')}
-                    </Menu.Item>
-                  )}
-                </Menu.Dropdown>
-              </Menu>
-              <input
-                ref={upload}
-                type="file"
-                hidden
-                accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                onChange={(e) => {
-                  const f = e.currentTarget.files?.[0];
-                  e.currentTarget.value = '';
-                  if (f) void uploadFile(f);
-                }}
-              />
-            </Group>
-          </div>
           {m.lock?.mine && (
             <div className={classes.wordNote}>
               <span className={classes.wordMark}>W</span>
@@ -631,32 +702,350 @@ function MemoScreen({ m }: { m: MemoView }) {
               </Button>
             </div>
           )}
-          {!m.currentVersion && editable && (
-            <div className={classes.wordHint}>
-              <span className={classes.wordMark}>W</span>
-              <Text size="sm" className={classes.wordHintText}>
-                {t('cts.word.emptyHint')}
-              </Text>
+          <div className={classes.previewArea}>
+            {shown < 0 ? (
+              <MemoPreview id={m.id} stamp={stamp} version={version ? Number(version) : undefined} fit={fit} zoom={zoom} />
+            ) : (
+              <AttachmentView key={shown} file={files[shown]!} fit={fit} zoom={zoom} />
+            )}
+            {/* Arrows on the page's two edges: from the memo through its attachments and back. */}
+            {files.length > 0 && shown >= 0 && (
+              <Tooltip label={shown === 0 ? t('cts.attach.memo') : files[shown - 1]!.name} position="right">
+                <ActionIcon className={classes.edgePrev} radius="xl" size={44} aria-label={t('cts.attach.prev')} onClick={() => setView(shown - 1)}>
+                  <IconChevronLeft size={22} className={classes.flip} />
+                </ActionIcon>
+              </Tooltip>
+            )}
+            {files.length > 0 && shown < files.length - 1 && (
+              <Tooltip label={files[shown + 1]!.name} position="left">
+                <ActionIcon className={classes.edgeNext} radius="xl" size={44} aria-label={t('cts.attach.next')} onClick={() => setView(shown + 1)}>
+                  <IconChevronRight size={22} className={classes.flip} />
+                </ActionIcon>
+              </Tooltip>
+            )}
+            {/* The floating toolbar: each control in its own small box, shaped like the action buttons. */}
+            <div className={classes.floatTools}>
+              <Group gap={6} wrap="nowrap">
+                {m.currentVersion && (
+                  <div className={classes.pill}>
+                    <UnstyledButton
+                      className={classes.pillBtn}
+                      aria-label={`v${version ?? m.currentVersion.versionNo} · ${t('cts.preview.versions')}`}
+                      title={t('cts.preview.versions')}
+                      aria-expanded={showVersions}
+                      data-active={showVersions || undefined}
+                      onClick={() => setShowVersions((o) => !o)}
+                    >
+                      <IconHistory size={16} />
+                      <span>v{version ?? m.currentVersion.versionNo}</span>
+                    </UnstyledButton>
+                  </div>
+                )}
+                <div className={classes.pill}>
+                  <Tooltip label={t(fit === 'width' ? 'cts.preview.wholePage' : 'cts.preview.fitWidth')}>
+                    <UnstyledButton
+                      className={classes.pillBtn}
+                      aria-label={t(fit === 'width' ? 'cts.preview.wholePage' : 'cts.preview.fitWidth')}
+                      onClick={() => setFit(fit === 'width' ? 'page' : 'width')}
+                    >
+                      {fit === 'width' ? <IconArrowsMinimize size={16} /> : <IconArrowsMaximize size={16} />}
+                    </UnstyledButton>
+                  </Tooltip>
+                </div>
+                <div className={classes.pill}>
+                  <UnstyledButton className={classes.pillBtn} aria-label={t('cts.preview.zoomOut')} onClick={() => setZoom((z) => Math.max(0.5, z - 0.1))}>
+                    <IconMinus size={15} />
+                  </UnstyledButton>
+                  <span className={classes.zoom}>{Math.round(zoom * 100)}%</span>
+                  <UnstyledButton className={classes.pillBtn} aria-label={t('cts.preview.zoomIn')} onClick={() => setZoom((z) => Math.min(2, z + 0.1))}>
+                    <IconPlus size={15} />
+                  </UnstyledButton>
+                </div>
+                {/* The attachments: how many, and a short list to open one on the page. */}
+                <div className={classes.pill}>
+                  <Menu position="bottom-start" withinPortal shadow="md" width={260}>
+                    <Menu.Target>
+                      <UnstyledButton
+                        className={classes.pillBtn}
+                        aria-label={t('cts.preview.attachments', { count: files.length })}
+                        title={t('cts.preview.attachments', { count: files.length })}
+                        data-active={shown >= 0 || undefined}
+                      >
+                        <IconPaperclip size={16} />
+                        {files.length > 0 && <span className={classes.count}>{files.length}</span>}
+                      </UnstyledButton>
+                    </Menu.Target>
+                    <Menu.Dropdown>
+                      <Menu.Item leftSection={<span className={classes.wordMark}>W</span>} onClick={() => setView(-1)} data-current={shown < 0 || undefined}>
+                        {t('cts.attach.memo')}
+                      </Menu.Item>
+                      {files.length === 0 ? (
+                        <Menu.Label>{t('cts.attach.none')}</Menu.Label>
+                      ) : (
+                        files.map((f, i) => (
+                          <Menu.Item
+                            key={`${f.name}-${i}`}
+                            leftSection={<IconPaperclip size={15} />}
+                            onClick={() => setView(i)}
+                            data-current={shown === i || undefined}
+                          >
+                            <Text size="sm" truncate="end">
+                              {f.name}
+                            </Text>
+                          </Menu.Item>
+                        ))
+                      )}
+                    </Menu.Dropdown>
+                  </Menu>
+                </div>
+              </Group>
+              {/* Edit in Word: opens the memo in Word on this computer; each save there is a new version here. */}
+              {draft && editable && !(m.lock && !m.lock.mine) && (
+                <div className={classes.pill}>
+                  <UnstyledButton className={classes.pillBtn} onClick={() => void editInWord()} disabled={wordBusy}>
+                    <span className={classes.wordMark}>W</span>
+                    <span>{t('cts.word.edit')}</span>
+                  </UnstyledButton>
+                </div>
+              )}
+              {m.lock && !m.lock.mine && (
+                <Badge variant="light" color="yellow" leftSection={<IconLock size={12} />}>
+                  {t('cts.word.lockedBy', { name: m.lock.name })}
+                </Badge>
+              )}
+              <input
+                ref={upload}
+                type="file"
+                hidden
+                accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                onChange={(e) => {
+                  const f = e.currentTarget.files?.[0];
+                  e.currentTarget.value = '';
+                  if (f) void uploadFile(f);
+                }}
+              />
             </div>
-          )}
-          <MemoPreview id={m.id} stamp={stamp} version={version ? Number(version) : undefined} fit={fit} />
+            {/* The versions, in a small list on the page's side: who saved each and when; a click shows it. */}
+            {showVersions && m.currentVersion && (
+              <div className={classes.versions} role="dialog" aria-label={t('cts.preview.versions')}>
+                <Group justify="space-between" gap={4} className={classes.versionsHead}>
+                  <Text size="sm" fw={600}>
+                    {t('cts.preview.versions')}
+                  </Text>
+                  <ActionIcon variant="subtle" color="gray" size="sm" aria-label={t('app.close')} onClick={() => setShowVersions(false)}>
+                    <IconX size={14} />
+                  </ActionIcon>
+                </Group>
+                {[...(versions.data ?? [])]
+                  .sort((a, b) => b.versionNo - a.versionNo)
+                  .map((v) => {
+                    const current = Number(version ?? m.currentVersion?.versionNo) === v.versionNo;
+                    const latest = v.versionNo === m.currentVersion?.versionNo;
+                    return (
+                      <UnstyledButton
+                        key={v.id}
+                        className={classes.version}
+                        data-current={current || undefined}
+                        onClick={() => setVersion(latest ? null : String(v.versionNo))}
+                      >
+                        <span className={classes.versionNo}>v{v.versionNo}</span>
+                        <span className={classes.versionText}>
+                          <Text size="sm" fw={500} truncate="end">
+                            {nameOf(v.createdBy)}
+                          </Text>
+                          <Text size="xs" c="dimmed">
+                            {formatRelative(v.createdAt, lng)}
+                          </Text>
+                        </span>
+                        {latest && (
+                          <Badge size="xs" variant="light">
+                            {t('cts.preview.latest')}
+                          </Badge>
+                        )}
+                      </UnstyledButton>
+                    );
+                  })}
+              </div>
+            )}
+          </div>
+          {/* Actions on the memo, side by side under it: what can be done with it now. */}
+          <div className={classes.actions} data-decide={(pendingStep && approval.data) || undefined}>
+            {pendingStep && approval.data ? (
+              <MemoDecisionBar
+                key={pendingStep.stepId}
+                taskId={m.id}
+                stepId={pendingStep.stepId}
+                stage={approval.data.instance.stages.find((s) => s.key === pendingStep.stageKey)}
+                stageName={stageName(pendingStep.stageKey)}
+                onBehalfOfName={pendingStep.onBehalfOf ? nameOf(pendingStep.onBehalfOf) : null}
+                exclude={[me.id, m.author.userId]}
+                onDone={refresh}
+                extra={
+                  <>
+                    {completeButton}
+                    {moreButton}
+                  </>
+                }
+              />
+            ) : (
+              <>
+                <Group gap={8} wrap="nowrap" className={classes.actionsButtons}>
+                  {draft && editable && (
+                    <>
+                      {workflow === 'none' ? (
+                        <>
+                          <Button size="sm" leftSection={<IconArrowForwardUp size={16} />} disabled={!canSend} onClick={() => setDirect('transfer')}>
+                            {t('cts.workflow.action.transfer')}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="light"
+                            leftSection={<IconSignature size={16} />}
+                            disabled={!canSend}
+                            onClick={() => {
+                              setActed((x) => [...x, { kind: 'sign', people: [me.id], at: new Date().toISOString() }]);
+                              notify(t('cts.workflow.done.sign'), 'green');
+                            }}
+                          >
+                            {t('cts.workflow.action.sign')}
+                          </Button>
+                          <Button size="sm" variant="light" leftSection={<IconSend size={16} />} disabled={!canSend} onClick={() => setDirect('signTransfer')}>
+                            {t('cts.workflow.action.signTransfer')}
+                          </Button>
+                        </>
+                      ) : (
+                        <Tooltip label={t('cts.sendNeeds')} disabled={!!canSend}>
+                          <Button size="sm" leftSection={<IconPlayerPlay size={16} />} loading={sending} disabled={!canSend} onClick={() => void send()}>
+                            {t('cts.workflow.start')}
+                          </Button>
+                        </Tooltip>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="default"
+                        leftSection={<IconDeviceFloppy size={16} />}
+                        onClick={async () => {
+                          await save.flush?.();
+                          notify(t('cts.actions.saved'), 'green');
+                        }}
+                      >
+                        {t('cts.actions.save')}
+                      </Button>
+                    </>
+                  )}
+                  {!draft && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="default"
+                        leftSection={<IconFileTypePdf size={16} />}
+                        aria-label={t('cts.word.downloadPdf')}
+                        onClick={() => void downloadPdf()}
+                      >
+                        PDF
+                      </Button>
+                      <Button size="sm" variant="default" leftSection={<IconPrinter size={16} />} onClick={() => void printPdf()}>
+                        {t('cts.actions.print')}
+                      </Button>
+                    </>
+                  )}
+                  {m.referenceNo && sent && (
+                    <Button
+                      size="sm"
+                      variant="default"
+                      leftSection={<IconMail size={16} />}
+                      aria-label={t('cts.email.button')}
+                      onClick={() => setEmailing(true)}
+                    >
+                      {t('cts.actions.email')}
+                    </Button>
+                  )}
+                  {completeButton}
+                  {moreButton}
+                </Group>
+              </>
+            )}
+          </div>
         </Card>
       </div>
 
-      {pendingStep && approval.data && (
-        <MemoDecisionBar
-          key={pendingStep.stepId}
-          taskId={m.id}
-          stepId={pendingStep.stepId}
-          stage={approval.data.instance.stages.find((s) => s.key === pendingStep.stageKey)}
-          stageName={stageName(pendingStep.stageKey)}
-          onBehalfOfName={pendingStep.onBehalfOf ? nameOf(pendingStep.onBehalfOf) : null}
-          exclude={[me.id, m.author.userId]}
-          onDone={refresh}
+      {m.referenceNo && (
+        <MemoEmail opened={emailing} onClose={() => setEmailing(false)} referenceNo={m.referenceNo} subject={d.subject} sender={m.author.name} files={files} />
+      )}
+
+      {direct && (
+        <TransferModal
+          opened
+          onClose={() => setDirect(null)}
+          initial={transfer ?? { people: [], cc: [], purpose: 'action', comment: '' }}
+          onSave={(x) => {
+            setTransfer(x);
+            setActed((a) => [
+              ...a,
+              ...(direct === 'signTransfer' ? [{ kind: 'sign' as const, people: [me.id], at: new Date().toISOString() }] : []),
+              { kind: 'transfer' as const, people: x.people, purpose: x.purpose, at: new Date().toISOString() },
+            ]);
+            notify(t(`cts.workflow.done.${direct}`), 'green');
+            setDirect(null);
+          }}
         />
       )}
 
-      <MemoTracking opened={tracking} onClose={() => setTracking(false)} memo={m} approval={approval.data} nameOf={nameOf} />
+      <MemoTracking
+        opened={tracking}
+        onClose={() => setTracking(false)}
+        memo={m}
+        approval={approval.data}
+        nameOf={nameOf}
+        extra={[
+          ...acted.map((x, i) => ({
+            key: `act-${i}`,
+            label: t(`cts.workflow.action.${x.kind}`),
+            people: x.people.map((u) => ({
+              userId: u,
+              name: nameOf(u),
+              role: x.purpose ? t(`cts.route.purpose.${x.purpose}`) : t(`cts.workflow.action.${x.kind}`),
+              status: x.kind === 'sign' ? t('cts.workflow.signed') : t('cts.tracking.unread'),
+              done: x.kind === 'sign',
+              when: x.at,
+            })),
+          })),
+          ...logged.map((c, i) => ({
+            key: `log-${i}`,
+            afterStage: c.stage,
+            label: t(`cts.more.log.${c.kind}`),
+            people: c.to.map((n) => ({
+              name: n,
+              role: t(`cts.more.by.${c.kind}`, { name: nameOf(c.by) }),
+              status: c.note || t(c.kind === 'complete' ? 'cts.more.completed' : 'cts.tracking.unread'),
+              done: c.kind === 'complete',
+              when: c.at,
+            })),
+          })),
+        ]}
+      />
     </div>
   );
+}
+
+/**
+ * Where the details and the preview start on the page, as --split-top, so on a large screen both
+ * cards fill the rest of the window with the same top and bottom edges.
+ */
+function useSplitTop() {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => el.style.setProperty('--split-top', `${Math.round(el.getBoundingClientRect().top + window.scrollY)}px`);
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (el.parentElement) ro.observe(el.parentElement);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
+  return ref;
 }

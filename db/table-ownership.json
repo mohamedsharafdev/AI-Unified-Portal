@@ -72,6 +72,7 @@
     "modules/cts": [
       "cts_party",
       "cts_correspondence",
+      "cts_memo_template",
       "cts_delivery",
       "cts_recipient",
       "cts_referral",

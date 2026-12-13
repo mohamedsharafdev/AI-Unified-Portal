@@ -71,6 +71,11 @@ export class CtsController {
   }
 
   /** The memo as it will be sent (details filled in, approvals so far), as a PDF. ?version=n */
+  @Get('letters/:id/route')
+  route(@Param('id', ParseUUIDPipe) id: string) {
+    return this.memos.route(id);
+  }
+
   @Get('letters/:id/preview')
   async preview(@Param('id', ParseUUIDPipe) id: string, @Query('version') version?: string) {
     const pdf = await this.memos.preview(id, versionNo(version));
@@ -147,6 +152,50 @@ export class CtsController {
   @Put('letters/:id/file')
   async upload(@Param('id', ParseUUIDPipe) id: string, @Req() req: Request) {
     return this.word.upload(id, await readBody(req));
+  }
+
+  /** Memo templates (Studio > Memo templates): the list, a file, add one (the .docx as the body; ?name=&nameAr=&fileName=), change, replace the file, remove. */
+  @Get('memo-templates')
+  templates() {
+    return this.word.templates();
+  }
+
+  @Get('memo-templates/:tid/file')
+  async templateFile(@Param('tid', ParseUUIDPipe) tid: string) {
+    const f = await this.word.templateFile(tid);
+    return new StreamableFile(f.data, { type: DOCX_TYPE, disposition: `attachment; filename*=UTF-8''${encodeURIComponent(f.fileName)}` });
+  }
+
+  @Post('memo-templates')
+  async createTemplate(@Req() req: Request, @Query('name') name?: string, @Query('nameAr') nameAr?: string, @Query('fileName') fileName?: string) {
+    return this.word.createTemplate({ name, nameAr, fileName }, await readBody(req));
+  }
+
+  @Put('memo-templates/:tid')
+  updateTemplate(@Param('tid', ParseUUIDPipe) tid: string, @Body() body: unknown) {
+    return this.word.updateTemplate(tid, body);
+  }
+
+  @Put('memo-templates/:tid/file')
+  async replaceTemplateFile(@Param('tid', ParseUUIDPipe) tid: string, @Req() req: Request, @Query('fileName') fileName?: string) {
+    return this.word.replaceTemplateFile(tid, fileName, await readBody(req));
+  }
+
+  @Delete('memo-templates/:tid')
+  @HttpCode(204)
+  async deleteTemplate(@Param('tid', ParseUUIDPipe) tid: string) {
+    await this.word.deleteTemplate(tid);
+  }
+
+  /** The templates a memo may use and the one it uses; picking one while nothing is written yet. */
+  @Get('letters/:id/templates')
+  letterTemplates(@Param('id', ParseUUIDPipe) id: string) {
+    return this.word.templatesFor(id);
+  }
+
+  @Put('letters/:id/template')
+  setLetterTemplate(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.word.setLetterTemplate(id, body);
   }
 
   @Post('letters/:id/versions/:no/restore')

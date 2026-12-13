@@ -542,10 +542,50 @@
   }
 }
 
+/* Form designer, desktop first: add a field | the form on a desktop page. */
+.designerWide {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+
+  @media (min-width: 62em) {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+}
+
+.canvasRow {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+
+  /* Design beside the live preview on wide screens; under it on narrower ones. */
+  @media (min-width: 75em) {
+    &[data-view='split'] {
+      grid-template-columns: minmax(0, 1fr) minmax(340px, 0.62fr);
+    }
+  }
+}
+
+.canvasPreview {
+  min-width: 0;
+
+  @media (min-width: 75em) {
+    position: sticky;
+    top: calc(var(--app-header-height) + var(--mantine-spacing-md));
+  }
+}
+
+.canvasCount {
+  flex: none;
+  padding-bottom: 2px;
+}
+
 .palette {
   display: none;
 
-  @media (min-width: 88em) {
+  @media (min-width: 62em) {
     display: block;
     position: sticky;
     top: calc(var(--app-header-height) + var(--mantine-spacing-md));
@@ -553,7 +593,7 @@
 }
 
 .addMenu {
-  @media (min-width: 88em) {
+  @media (min-width: 62em) {
     display: none;
   }
 }
@@ -763,4 +803,29 @@
 
 .pickWrap {
   max-width: 35rem;
+}
+
+/* The memo letterhead's Word tile in Settings. */
+.wordTile {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  background: #2b579a;
+  color: #fff;
+  font:
+    700 18px/1 Arial,
+    sans-serif;
+}
+
+/* Memo templates: one card per letterhead. */
+.templateGrid {
+  display: grid;
+  gap: var(--mantine-spacing-md);
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+
+  & [data-inactive] {
+    opacity: 0.7;
+  }
 }

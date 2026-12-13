@@ -75,6 +75,7 @@ const NotificationEditorPage = studio(() => import('../studio/admin/Notification
 const DashboardPage = studio(() => import('../studio/admin/InsightsPages'), 'DashboardPage');
 const ReportPage = studio(() => import('../studio/admin/InsightsPages'), 'ReportPage');
 const SettingsPage = studio(() => import('../studio/admin/SettingsPage'), 'SettingsPage');
+const MemoTemplatesPage = studio(() => import('../studio/admin/MemoTemplatesPage'), 'MemoTemplatesPage');
 
 // One loading boundary for every screen sits around the page in the Layout: navigations run as
 // transitions, so the screen you are on stays until the next one is ready (no blank flash).
@@ -162,6 +163,7 @@ const routes = () =>
             { path: '/studio/dashboard', element: page(<DashboardPage />) },
             { path: '/studio/reports/:app', element: page(<ReportPage />) },
             { path: '/studio/settings', element: page(<SettingsPage />) },
+            { path: '/studio/memo-templates', element: page(<MemoTemplatesPage />) },
             { path: '*', element: <NotFound /> },
           ],
         },

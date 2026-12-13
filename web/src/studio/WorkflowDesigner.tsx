@@ -4,7 +4,6 @@ import {
   Badge,
   Button,
   Card,
-  Checkbox,
   Group,
   NumberInput,
   SegmentedControl,
@@ -34,8 +33,13 @@ import { useQuery } from '@tanstack/react-query';
 import { Background, Controls, type Edge, Handle, MarkerType, type Node, type NodeProps, Position, ReactFlow } from '@xyflow/react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { CommentAction, CommentMode } from '../api/types';
 import { useSession } from '../app/session';
 import { useUserNames } from '../components/useUserNames';
+
+const COMMENT_ACTIONS: CommentAction[] = ['approve', 'reject', 'return', 'assign', 'copy'];
+/** What each action asks for when the stage says nothing: a reason to reject or return. */
+const DEFAULT_COMMENT: Record<CommentAction, CommentMode> = { approve: 'off', reject: 'required', return: 'required', assign: 'shown', copy: 'shown' };
 import type { ApproverRule, FormVersion, StageSpec, WorkflowSpec } from './api';
 import { ApproverRulesEditor, ExpressionInput, useRuleText } from './components';
 import { EditorShell, type EditorContext, SaveBar, useGuidedEditor, useSaveDraft } from './EditorShell';
@@ -313,20 +317,33 @@ function StageEditor({
           checked={stage.pauseSlaOnReturn ?? true}
           onChange={(e) => onChange({ pauseSlaOnReturn: e.currentTarget.checked })}
         />
-        <Stack gap={6} component="fieldset" className={classes.fieldset}>
+        <Stack gap={6} component="fieldset" className={classes.fieldset} data-comment-rules>
           <Text component="legend" size="sm" fw={500}>
-            {t('studio.flow.commentRequired')}
+            {t('studio.flow.comments')}
           </Text>
-          <Group gap="lg">
-            {(['approve', 'reject', 'return'] as const).map((k) => (
-              <Checkbox
-                key={k}
-                label={t(`approval.${k}`)}
-                checked={!!comments[k]}
-                onChange={(e) => onChange({ commentRequired: { ...comments, [k]: e.currentTarget.checked } })}
-              />
-            ))}
-          </Group>
+          <Text size="xs" c="dimmed">
+            {t('studio.flow.commentsHint')}
+          </Text>
+          {COMMENT_ACTIONS.map((k) => {
+            const value: CommentMode = k !== 'assign' && k !== 'copy' && comments[k] ? 'required' : (stage.commentMode?.[k] ?? DEFAULT_COMMENT[k]);
+            return (
+              <Group key={k} justify="space-between" gap="sm" wrap="nowrap">
+                <Text size="sm">{t(`studio.flow.commentAction.${k}`)}</Text>
+                <SegmentedControl
+                  size="xs"
+                  value={value}
+                  aria-label={t(`studio.flow.commentAction.${k}`)}
+                  data={(['off', 'shown', 'required'] as const).map((v) => ({ value: v, label: t(`studio.flow.commentMode.${v}`) }))}
+                  onChange={(v) =>
+                    onChange({
+                      commentMode: { ...stage.commentMode, [k]: v as CommentMode },
+                      ...(k !== 'assign' && k !== 'copy' ? { commentRequired: { ...comments, [k]: v === 'required' } } : {}),
+                    })
+                  }
+                />
+              </Group>
+            );
+          })}
         </Stack>
         {!stage.slaPolicyId && (
           <Switch

@@ -37,7 +37,7 @@ describe('task numbering', () => {
     expect(b.number).toBe('TSO0000001');
   });
 
-  it('numbers a department-service prefix (HR-LV) by year: HR-LV-2026-00001', async () => {
+  it('numbers a department-service prefix (HR-LV, FIN-PROC) by year: HR-LV-2026-00001', async () => {
     const rw = pool('app_rw');
     const ctx = userCtx(t2, t2.alice);
     const next = (prefix: string) =>
@@ -46,7 +46,10 @@ describe('task numbering', () => {
     expect(await next('HR-LV')).toBe(`HR-LV-${year}-00001`);
     expect(await next('HR-LV')).toBe(`HR-LV-${year}-00002`);
     expect(await next('HR-IT')).toBe(`HR-IT-${year}-00001`);
+    expect(await next('FIN-PROC')).toBe(`FIN-PROC-${year}-00001`);
+    expect(await next('SAL-IT')).toBe(`SAL-IT-${year}-00001`);
     expect(await next('LV')).toBe('LV0000001');
+    await expect(next('HRADMN-LV')).rejects.toSatisfy((e) => pgConstraint(e) === 'number_sequence_prefix_ck');
     await expect(next('HR-L')).rejects.toSatisfy((e) => pgConstraint(e) === 'number_sequence_prefix_ck');
   });
 

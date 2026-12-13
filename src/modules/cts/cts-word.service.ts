@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { strToU8, zipSync } from 'fflate';
+import { z } from 'zod';
+import { parseBody } from '../../platform/shared/http/validation';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { APP_CONFIG, type AppConfig } from '../../platform/shared/config/config';
 import { DatabaseService } from '../../platform/shared/database/database.service';
 import { currentDbContext, currentTx, type DbContext } from '../../platform/shared/database/request-context';
@@ -49,6 +51,57 @@ export interface DavSession {
 const sha256 = (b: Uint8Array | string) => createHash('sha256').update(b).digest();
 const isDocx = (b: Buffer) => b.length > 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
 const NIL = '00000000-0000-0000-0000-000000000000';
+
+export interface MemoTemplateView {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  fileName: string;
+  isDefault: boolean;
+  /** Departments that may use it (and their sub-departments); empty: everyone. */
+  unitIds: string[];
+  active: boolean;
+  updatedAt: string;
+  updatedBy: string;
+  sizeBytes: number;
+}
+
+interface TemplateRow {
+  id: string;
+  name: string;
+  name_ar: string | null;
+  file_name: string;
+  is_default: boolean;
+  unit_ids: string[];
+  active: boolean;
+  updated_at: Date;
+  updated_by: string;
+  size: number;
+}
+
+const TEMPLATE_COLS = 'id, name, name_ar, file_name, is_default, unit_ids, active, updated_at, updated_by, octet_length(data) AS size';
+
+/** A template is open to a memo (c) when it names no department, or the memo's department or one above it. */
+const OPEN_TO_UNIT = `(t.unit_ids = '{}' OR t.unit_ids && ARRAY(
+  WITH RECURSIVE up AS (
+    SELECT o.id, o.parent_id FROM app.org_unit o WHERE o.tenant_id = c.tenant_id AND o.id = c.from_unit_id
+    UNION ALL SELECT p.id, p.parent_id FROM app.org_unit p JOIN up ON p.tenant_id = c.tenant_id AND p.id = up.parent_id)
+  SELECT id FROM up))`;
+
+function templateView(r: TemplateRow): MemoTemplateView {
+  return {
+    id: r.id, name: r.name, nameAr: r.name_ar, fileName: r.file_name, isDefault: r.is_default, unitIds: r.unit_ids, active: r.active,
+    updatedAt: r.updated_at.toISOString(), updatedBy: r.updated_by, sizeBytes: r.size,
+  };
+}
+
+function cleanFileName(name: string | undefined): string {
+  return (name?.replace(/[\\/]/g, '').trim() || 'letterhead.docx').slice(0, 200);
+}
+
+function checkTemplateFile(data: Buffer): void {
+  if (!isDocx(data) || !hasWordDocument(data)) throw invalid('cts_template_not_docx', 'The template must be a Word file (.docx)');
+}
 
 /**
  * The memo's Word file: versions, the lock, and the "Edit in Word" session. Word opens the file
@@ -184,7 +237,7 @@ export class CtsWordService {
     const r = rows[0];
     // Before the first save in Word: the memo's template, so the preview shows it from the start.
     if (!r && versionNo === undefined) {
-      const data = Buffer.from(blankMemo());
+      const { data } = await this.starter(id);
       return { fileName: 'memo.docx', data, sha256: createHash('sha256').update(data).digest('hex'), createdAt: new Date() };
     }
     if (!r) throw notFound('Word file');
@@ -194,6 +247,155 @@ export class CtsWordService {
       sha256: r.sha256,
       createdAt: r.created_at,
     };
+  }
+
+  /**
+   * A memo's first file: on its template's letterhead (the one picked, else the default open to
+   * its department), else the plain starter page.
+   */
+  private async starter(id: string): Promise<{ data: Buffer; templateId: string | null }> {
+    const { rows } = await currentTx().query<{ id: string; data: Buffer }>(
+      `SELECT t.id, t.data FROM app.cts_correspondence c
+         JOIN app.cts_memo_template t ON t.tenant_id = c.tenant_id AND t.active
+          AND (t.id = c.memo_template_id OR (c.memo_template_id IS NULL AND t.is_default AND ${OPEN_TO_UNIT}))
+        WHERE c.tenant_id = $1 AND c.id = $2
+        ORDER BY (t.id = c.memo_template_id) DESC LIMIT 1`,
+      [currentDbContext().tenantId, id],
+    );
+    return rows[0] ? { data: Buffer.from(letterheadMemo(rows[0].data)), templateId: rows[0].id } : { data: Buffer.from(blankMemo()), templateId: null };
+  }
+
+  /** Memo templates: all of them for Studio admins, the active ones for everyone else (never the files). */
+  async templates(): Promise<MemoTemplateView[]> {
+    const { rows } = await currentTx().query<TemplateRow>(
+      `SELECT ${TEMPLATE_COLS} FROM app.cts_memo_template
+        WHERE tenant_id = $1 AND (active OR (SELECT app.ctx_is_people_admin()))
+        ORDER BY is_default DESC, name`,
+      [currentDbContext().tenantId],
+    );
+    return rows.map(templateView);
+  }
+
+  /** The templates a memo may use (open to its department), and the one it uses. */
+  async templatesFor(id: string): Promise<{ current: string | null; templates: MemoTemplateView[] }> {
+    await this.readable(id);
+    const { tenantId } = currentDbContext();
+    const { rows } = await currentTx().query<TemplateRow>(
+      `SELECT t.id, t.name, t.name_ar, t.file_name, t.is_default, t.unit_ids, t.active, t.updated_at, t.updated_by, octet_length(t.data) AS size
+         FROM app.cts_correspondence c
+         JOIN app.cts_memo_template t ON t.tenant_id = c.tenant_id AND t.active AND ${OPEN_TO_UNIT}
+        WHERE c.tenant_id = $1 AND c.id = $2
+        ORDER BY t.is_default DESC, t.name`,
+      [tenantId, id],
+    );
+    const cur = await currentTx().query<{ memo_template_id: string | null }>(`SELECT memo_template_id FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2`, [
+      tenantId,
+      id,
+    ]);
+    const templates = rows.map(templateView);
+    return { current: cur.rows[0]?.memo_template_id ?? templates.find((x) => x.isDefault)?.id ?? null, templates };
+  }
+
+  /**
+   * Picks a memo's template while it is a draft nobody has written in yet (only template pages so
+   * far): the page starts again on the new letterhead, as a new version.
+   */
+  async setLetterTemplate(id: string, input: unknown): Promise<{ current: string | null; templates: MemoTemplateView[] }> {
+    const { templateId } = parseBody(z.object({ templateId: z.string().uuid() }).strict(), input ?? {});
+    const { number } = await this.editable(id);
+    const { tenantId } = currentDbContext();
+    const written = await currentTx().query(
+      `SELECT 1 FROM app.cts_file_version WHERE tenant_id = $1 AND correspondence_id = $2 AND source <> 'template' LIMIT 1`,
+      [tenantId, id],
+    );
+    if (written.rows[0]) throw conflict('cts_template_written', 'The memo already has its own text; the template can only change before it is written in Word');
+    const ok = await currentTx().query(
+      `SELECT 1 FROM app.cts_correspondence c JOIN app.cts_memo_template t ON t.tenant_id = c.tenant_id AND t.id = $3 AND t.active AND ${OPEN_TO_UNIT}
+        WHERE c.tenant_id = $1 AND c.id = $2`,
+      [tenantId, id, templateId],
+    );
+    if (!ok.rows[0]) throw invalid('cts_template_unavailable', 'This template is not open to the memo\'s department');
+    await currentTx().query(`UPDATE app.cts_correspondence SET memo_template_id = $3 WHERE tenant_id = $1 AND id = $2`, [tenantId, id, templateId]);
+    const has = await currentTx().query(`SELECT 1 FROM app.cts_file_version WHERE tenant_id = $1 AND correspondence_id = $2 LIMIT 1`, [tenantId, id]);
+    if (has.rows[0]) await this.addVersion(id, number, (await this.starter(id)).data, 'template');
+    return this.templatesFor(id);
+  }
+
+  /** A template's Word file (Studio admins download what they set). */
+  async templateFile(templateId: string): Promise<{ fileName: string; data: Buffer }> {
+    const { rows } = await currentTx().query<{ file_name: string; data: Buffer }>(`SELECT file_name, data FROM app.cts_memo_template WHERE tenant_id = $1 AND id = $2`, [
+      currentDbContext().tenantId,
+      templateId,
+    ]);
+    if (!rows[0]) throw notFound('Memo template');
+    return { fileName: rows[0].file_name, data: rows[0].data };
+  }
+
+  /** Adds a template (tenant-wide Studio admins). The first one becomes the default. */
+  async createTemplate(q: { name?: string; nameAr?: string; fileName?: string }, data: Buffer): Promise<MemoTemplateView> {
+    await this.requireSettingsAdmin();
+    checkTemplateFile(data);
+    const { tenantId, userId } = currentDbContext();
+    const fileName = cleanFileName(q.fileName);
+    const name = (q.name?.trim() || fileName.replace(/\.docx$/i, '')).slice(0, 120);
+    const { rows } = await currentTx().query<TemplateRow>(
+      `INSERT INTO app.cts_memo_template (tenant_id, name, name_ar, file_name, data, updated_by, is_default)
+       VALUES ($1, $2, $3, $4, $5, $6, NOT EXISTS (SELECT 1 FROM app.cts_memo_template WHERE tenant_id = $1 AND is_default))
+       RETURNING ${TEMPLATE_COLS}`,
+      [tenantId, name, q.nameAr?.trim() || null, fileName, data, userId],
+    );
+    return templateView(rows[0]!);
+  }
+
+  /** Names, departments, default and on/off (tenant-wide Studio admins). */
+  async updateTemplate(templateId: string, input: unknown): Promise<MemoTemplateView> {
+    await this.requireSettingsAdmin();
+    const shape = z
+      .object({
+        name: z.string().trim().min(1).max(120).optional(),
+        nameAr: z.string().trim().max(120).nullable().optional(),
+        unitIds: z.array(z.string().uuid()).max(200).optional(),
+        isDefault: z.literal(true).optional(),
+        active: z.boolean().optional(),
+      })
+      .strict();
+    const a = parseBody(shape, input ?? {});
+    const { tenantId, userId } = currentDbContext();
+    if (a.isDefault) await currentTx().query(`UPDATE app.cts_memo_template SET is_default = false WHERE tenant_id = $1 AND is_default AND id <> $2`, [tenantId, templateId]);
+    const { rows } = await currentTx().query<TemplateRow>(
+      `UPDATE app.cts_memo_template
+          SET name = coalesce($3, name), name_ar = CASE WHEN $4 THEN nullif($5, '') ELSE name_ar END, unit_ids = coalesce($6, unit_ids),
+              is_default = CASE WHEN $7 THEN true WHEN $8 = false THEN false ELSE is_default END, active = coalesce($8, active),
+              updated_by = $9, updated_at = now()
+        WHERE tenant_id = $1 AND id = $2
+        RETURNING ${TEMPLATE_COLS}`,
+      [tenantId, templateId, a.name ?? null, a.nameAr !== undefined, a.nameAr ?? null, a.unitIds ?? null, !!a.isDefault, a.active ?? null, userId],
+    );
+    if (!rows[0]) throw notFound('Memo template');
+    return templateView(rows[0]);
+  }
+
+  /** A new Word file for a template; memos already started keep theirs. */
+  async replaceTemplateFile(templateId: string, fileName: string | undefined, data: Buffer): Promise<MemoTemplateView> {
+    await this.requireSettingsAdmin();
+    checkTemplateFile(data);
+    const { tenantId, userId } = currentDbContext();
+    const { rows } = await currentTx().query<TemplateRow>(
+      `UPDATE app.cts_memo_template SET data = $3, file_name = $4, updated_by = $5, updated_at = now() WHERE tenant_id = $1 AND id = $2 RETURNING ${TEMPLATE_COLS}`,
+      [tenantId, templateId, data, cleanFileName(fileName), userId],
+    );
+    if (!rows[0]) throw notFound('Memo template');
+    return templateView(rows[0]);
+  }
+
+  async deleteTemplate(templateId: string): Promise<void> {
+    await this.requireSettingsAdmin();
+    await currentTx().query(`DELETE FROM app.cts_memo_template WHERE tenant_id = $1 AND id = $2`, [currentDbContext().tenantId, templateId]);
+  }
+
+  private async requireSettingsAdmin(): Promise<void> {
+    const { rows } = await currentTx().query<{ ok: boolean }>('SELECT app.ctx_is_people_admin() AS ok');
+    if (!rows[0]?.ok) throw forbidden('settings_admin_required', 'Only tenant-wide Studio admins manage memo templates');
   }
 
   /** The fallback: a Word file uploaded from the person's computer becomes the next version. */
@@ -314,7 +516,16 @@ export class CtsWordService {
       currentDbContext().tenantId,
       id,
     ]);
-    if (!rows[0]) await this.addVersion(id, number, Buffer.from(blankMemo()), 'template');
+    if (rows[0]) return;
+    const first = await this.starter(id);
+    // The template it starts from is kept on the memo (the default one, when none was picked).
+    if (first.templateId)
+      await currentTx().query(`UPDATE app.cts_correspondence SET memo_template_id = coalesce(memo_template_id, $3) WHERE tenant_id = $1 AND id = $2`, [
+        currentDbContext().tenantId,
+        id,
+        first.templateId,
+      ]);
+    await this.addVersion(id, number, first.data, 'template');
   }
 
   private async addVersion(id: string, number: string | null, data: Buffer, source: FileVersionView['source']): Promise<FileVersionView> {
@@ -352,27 +563,7 @@ export class CtsWordService {
  */
 export function blankMemo(): Uint8Array {
   const xml = (s: string) => strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>${s}`);
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const run = (text: string, o: { bold?: boolean; size?: number; color?: string } = {}) =>
-    `<w:r><w:rPr>${o.bold ? '<w:b/><w:bCs/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}<w:rtl/>${o.size ? `<w:sz w:val="${o.size}"/><w:szCs w:val="${o.size}"/>` : ''}</w:rPr>` +
-    text
-      .split('\t')
-      .map((part) => `<w:t xml:space="preserve">${esc(part)}</w:t>`)
-      .join('<w:tab/>') +
-    '</w:r>';
-  const para = (runs: string, o: { jc?: 'center' | 'left' | 'right'; after?: number; border?: boolean; tabs?: boolean } = {}) =>
-    `<w:p><w:pPr><w:bidi/>${o.border ? '<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="6" w:color="0F2A5C"/></w:pBdr>' : ''}` +
-    `${o.tabs ? '<w:tabs><w:tab w:val="left" w:pos="5200"/></w:tabs>' : ''}<w:spacing w:after="${o.after ?? 120}"/>${o.jc ? `<w:jc w:val="${o.jc}"/>` : ''}</w:pPr>${runs}</w:p>`;
-  const label = (l: string, v: string) => run(`${l} `, { bold: true, color: '5B6B85' }) + run(v);
-  const body =
-    para(run('مذكرة داخلية', { bold: true, size: 36, color: '0F2A5C' }), { border: true, after: 240 }) +
-    para(label('من:', '{{from}}') + run('\t') + label('إلى:', '{{to}}'), { tabs: true }) +
-    para(label('التاريخ:', '{{date}}') + run('\t') + label('الرقم المرجعي:', '{{reference}}'), { tabs: true, after: 240 }) +
-    para(run('الموضوع: {{subject}}', { bold: true, size: 26 }), { jc: 'center', border: true, after: 320 }) +
-    para(run('السادة / {{to}}   المحترمين،')) +
-    para(run('تحية طيبة وبعد،'), { after: 240 }) +
-    para(run('اكتب نص المذكرة هنا.'), { after: 480 }) +
-    para(run('وتفضلوا بقبول فائق الاحترام،'), { after: 360 });
+  const body = memoBody();
   return zipSync({
     '[Content_Types].xml': xml(
       '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',
@@ -394,4 +585,114 @@ export function blankMemo(): Uint8Array {
         '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>',
     ),
   });
+}
+
+/** The memo's printed details and body, as Word paragraphs (on the plain page or on a letterhead). */
+function memoBody(o: { title?: boolean } = {}): string {
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const run = (text: string, o: { bold?: boolean; size?: number; color?: string } = {}) =>
+    `<w:r><w:rPr>${o.bold ? '<w:b/><w:bCs/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}<w:rtl/>${o.size ? `<w:sz w:val="${o.size}"/><w:szCs w:val="${o.size}"/>` : ''}</w:rPr>` +
+    text
+      .split('\t')
+      .map((part) => `<w:t xml:space="preserve">${esc(part)}</w:t>`)
+      .join('<w:tab/>') +
+    '</w:r>';
+  const para = (runs: string, o: { jc?: 'center' | 'left' | 'right'; after?: number; border?: boolean; tabs?: boolean } = {}) =>
+    `<w:p><w:pPr><w:bidi/>${o.border ? '<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="6" w:color="0F2A5C"/></w:pBdr>' : ''}` +
+    `${o.tabs ? '<w:tabs><w:tab w:val="left" w:pos="5200"/></w:tabs>' : ''}<w:spacing w:after="${o.after ?? 120}"/>${o.jc ? `<w:jc w:val="${o.jc}"/>` : ''}</w:pPr>${runs}</w:p>`;
+  const label = (l: string, v: string) => run(`${l} `, { bold: true, color: '5B6B85' }) + run(v);
+  return (
+    (o.title === false ? '' : para(run('مذكرة داخلية', { bold: true, size: 36, color: '0F2A5C' }), { border: true, after: 240 })) +
+    para(label('من:', '{{from}}') + run('\t') + label('إلى:', '{{to}}'), { tabs: true }) +
+    para(label('التاريخ:', '{{date}}') + run('\t') + label('الرقم المرجعي:', '{{reference}}'), { tabs: true, after: 240 }) +
+    para(run('الموضوع: {{subject}}', { bold: true, size: 26 }), { jc: 'center', border: true, after: 320 }) +
+    para(run('السادة / {{to}}   المحترمين،')) +
+    para(run('تحية طيبة وبعد،'), { after: 240 }) +
+    para(run('اكتب نص المذكرة هنا.'), { after: 480 }) +
+    para(run('وتفضلوا بقبول فائق الاحترام،'), { after: 360 })
+  );
+}
+
+/**
+ * A new memo on the organisation's letterhead (a Word file set in the Studio): its page size,
+ * margins, header, footer and background stay; the printed details and the body are added at the
+ * start of the page. A file that is not a Word document is refused when it is set, not here.
+ */
+export function letterheadMemo(template: Uint8Array): Uint8Array {
+  const files = unzipSync(template);
+  const doc = files['word/document.xml'];
+  if (!doc) return blankMemo();
+  let xml = strFromU8(doc);
+  const open = xml.match(/<w:body[^>]*>/);
+  if (!open || open.index === undefined) return blankMemo();
+  // The letterhead stays on every page: pictures behind the text move into the page header.
+  xml = letterheadToHeader(files, xml);
+  // The preparer's line sits at the foot of the text area, above the letterhead's bottom band.
+  xml = xml.replace(/<w:pgMar\b[^>]*>/, (tag) => {
+    const bottom = /w:bottom="(\d+)"/.exec(tag)?.[1];
+    return bottom ? tag.replace(/w:footer="\d+"/, `w:footer="${bottom}"`) : tag;
+  });
+  const at = xml.lastIndexOf('<w:sectPr');
+  const cut = at > 0 ? at : xml.indexOf('</w:body>');
+  files['word/document.xml'] = strToU8(xml.slice(0, cut) + memoBody({ title: false }) + xml.slice(cut));
+  return zipSync(files);
+}
+
+/**
+ * Moves the paragraphs holding pictures placed behind the text (a full-page letterhead) from the
+ * body into the default page header, with the pictures' links, so they repeat on every page.
+ * Returns the body without them.
+ */
+function letterheadToHeader(files: Record<string, Uint8Array>, xml: string): string {
+  const paras = [...xml.matchAll(/<w:p\b(?:(?!<w:p\b)[\s\S])*?<\/w:p>/g)].filter((m) => /<wp:anchor\b[^>]*behindDoc="1"/.test(m[0]));
+  if (!paras.length) return xml;
+  const relsPath = 'word/_rels/document.xml.rels';
+  const types = '[Content_Types].xml';
+  const rels = files[relsPath] ? strFromU8(files[relsPath]) : '';
+  if (!rels || !files[types]) return xml;
+  const moved = paras.map((m) => m[0]).join('');
+  // The links the pictures use (r:embed="rIdN"), copied for the header.
+  const ids = [...new Set([...moved.matchAll(/r:(?:embed|link|id)="([^"]+)"/g)].map((m) => m[1]!))];
+  const headerRels = ids
+    .map((id) => new RegExp(`<Relationship\\b[^>]*Id="${id}"[^>]*/>`).exec(rels)?.[0])
+    .filter(Boolean)
+    .join('');
+  const root = /<w:document\b([^>]*)>/.exec(xml)?.[1] ?? ` xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"`;
+  files['word/cts-letterhead.xml'] = strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr${root}>${moved}</w:hdr>`);
+  files['word/_rels/cts-letterhead.xml.rels'] = strToU8(
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${headerRels}</Relationships>`,
+  );
+  files[relsPath] = strToU8(
+    rels.replace(
+      '</Relationships>',
+      '<Relationship Id="rIdCtsLetterhead" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="cts-letterhead.xml"/></Relationships>',
+    ),
+  );
+  files[types] = strToU8(
+    strFromU8(files[types]).replace(
+      '</Types>',
+      '<Override PartName="/word/cts-letterhead.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>',
+    ),
+  );
+  let body = xml;
+  for (const m of paras) body = body.replace(m[0], '');
+  // The new header replaces the default one (and the first page's, if the letterhead had its own).
+  const sect = body.lastIndexOf('<w:sectPr');
+  if (sect < 0) return body;
+  const tagEnd = body.indexOf('>', sect);
+  const head = body.slice(0, tagEnd + 1);
+  const rest = body
+    .slice(tagEnd + 1)
+    .replace(/<w:headerReference\b[^>]*w:type="(default|first)"[^>]*\/>/g, '')
+    .replace(/<w:titlePg\/>/g, '');
+  return `${head}<w:headerReference xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" w:type="default" r:id="rIdCtsLetterhead"/>${rest}`;
+}
+
+/** True when the bytes are a Word document (a zip with word/document.xml). */
+function hasWordDocument(data: Uint8Array): boolean {
+  try {
+    return !!unzipSync(data, { filter: (f) => f.name === 'word/document.xml' })['word/document.xml'];
+  } catch {
+    return false;
+  }
 }

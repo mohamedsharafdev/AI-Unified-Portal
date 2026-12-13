@@ -141,3 +141,8 @@
     transform: scaleX(-1);
   }
 }
+
+/* Review and send: the reviewer picker, not wider than a sentence. */
+.reviewerPick {
+  max-width: 420px;
+}

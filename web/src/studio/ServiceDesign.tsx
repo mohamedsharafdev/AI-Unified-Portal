@@ -7,6 +7,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { formatDateTime, localized } from '../app/format';
 import { notify } from '../app/notify';
 import { useSession } from '../app/session';
+import { PersonAvatar } from '../components/PersonAvatar';
 import { ConfirmAction } from '../components/ConfirmAction';
 import { PageHeader } from '../components/PageHeader';
 import { errorMessage, QueryState } from '../components/QueryState';
@@ -60,7 +61,7 @@ export function ServiceDesignPage() {
   const guide = useRef<GuidedEditor | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
-  const nameOf = useUserNames([c?.reviewedBy]);
+  const nameOf = useUserNames([c?.reviewedBy, c?.assignedReviewer]);
 
   const content = item?.content as ServiceContent | undefined;
   const ext = serviceExtension(content?.sysClassName);
@@ -82,10 +83,10 @@ export function ServiceDesignPage() {
     window.scrollTo({ top: 0 });
   };
 
-  const act = async (path: string, done?: string) => {
+  const act = async (path: string, done?: string, body: Record<string, unknown> = {}) => {
     setError(null);
     try {
-      await api.post(`/studio/changes/${id}/${path}`, {});
+      await api.post(`/studio/changes/${id}/${path}`, body);
       if (done) notify(done, 'green');
       await qc.invalidateQueries({ queryKey: ['studio'] });
       return true;
@@ -167,6 +168,7 @@ export function ServiceDesignPage() {
             <StatusBanner
               change={c}
               reviewerName={nameOf(c.reviewedBy)}
+              assigned={c.assignedReviewer ? { id: c.assignedReviewer, name: nameOf(c.assignedReviewer) } : null}
               canReview={reviewer}
               designer={designer}
               onReopen={() => void act('reopen')}
@@ -186,7 +188,7 @@ export function ServiceDesignPage() {
                 ctx={{ change: c, item, editable }}
                 designer={designer}
                 here={`/studio/changes/${c.id}/design/${versionId}?step=documents`}
-                onSubmit={() => act('validate').then((ok) => ok && act('submit', t('studio.change.submitted')))}
+                onSubmit={(reviewerId) => act('validate').then((ok) => ok && act('submit', t('studio.change.submitted'), { reviewerId }))}
               />
             </div>
 
@@ -227,7 +229,7 @@ function StepBody({
   ctx: EditorContext;
   designer: boolean;
   here: string;
-  onSubmit: () => Promise<unknown>;
+  onSubmit: (reviewerId: string | null) => Promise<unknown>;
 }) {
   switch (step) {
     case 'details':
@@ -282,6 +284,7 @@ function StepNav({ steps, current, doneOf, onPick }: { steps: Step[]; current: S
 function StatusBanner({
   change,
   reviewerName,
+  assigned,
   canReview,
   designer,
   onReopen,
@@ -289,6 +292,8 @@ function StatusBanner({
 }: {
   change: ChangeRequest;
   reviewerName: string;
+  /** The publisher the author chose; null when any publisher may review. */
+  assigned: { id: string; name: string } | null;
   canReview: boolean;
   designer: boolean;
   onReopen: () => void;
@@ -299,6 +304,12 @@ function StatusBanner({
     return (
       <Alert color="blue" title={t('studio.guide.inReviewTitle')}>
         <Text size="sm">{t('studio.guide.inReview', { date: formatDateTime(change.submittedAt, i18n.language) })}</Text>
+        {assigned && (
+          <Group gap={8} mt={8} wrap="nowrap">
+            <PersonAvatar userId={assigned.id} name={assigned.name} size={26} />
+            <Text size="sm">{t('studio.guide.review.waitingFor', { name: assigned.name })}</Text>
+          </Group>
+        )}
         {canReview && (
           <Button component={Link} to={`/studio/changes/${change.id}`} size="compact-sm" mt="sm" me="sm">
             {t('studio.guide.reviewAndPublish')}
@@ -803,10 +814,19 @@ function PartSummary({ kind, part }: { kind: 'form' | 'approval'; part: FormVers
 }
 
 /** What goes to review with this service, the automatic checks, a dry run, and the send button. */
-function ReviewStep({ ctx, onSubmit }: { ctx: EditorContext; onSubmit: () => Promise<unknown> }) {
+function ReviewStep({ ctx, onSubmit }: { ctx: EditorContext; onSubmit: (reviewerId: string | null) => Promise<unknown> }) {
   const { t, i18n } = useTranslation();
+  const { api } = useSession();
   const c = ctx.change;
   const [busy, setBusy] = useState(false);
+  // Who reviews it: one of the app's publishers, never the author (maker-checker).
+  const reviewers = useQuery({
+    queryKey: ['studio', 'change', c.id, 'reviewers'],
+    queryFn: () => api.get<{ id: string; name: string; email: string }[]>(`/studio/changes/${c.id}/reviewers`),
+    enabled: ctx.editable,
+  });
+  const [reviewer, setReviewer] = useState<string | null>(null);
+  const picked = reviewers.data?.find((r) => r.id === reviewer);
   const label = (i: ChangeItem) => `${t(`studio.kind.${i.kind}`)}: ${(i18n.language === 'ar' && i.content.nameAr) || i.content.name}`;
   return (
     <Stack gap="lg">
@@ -824,17 +844,55 @@ function ReviewStep({ ctx, onSubmit }: { ctx: EditorContext; onSubmit: () => Pro
             ))}
           </List>
           {ctx.editable && (
-            <Button
-              leftSection={<IconSend size={18} className={classes.flipRtl} />}
-              onClick={() => {
-                setBusy(true);
-                void onSubmit().finally(() => setBusy(false));
-              }}
-              loading={busy}
-              className={classes.fit}
-            >
-              {t('studio.guide.review.send')}
-            </Button>
+            <>
+              <Select
+                label={t('studio.guide.review.reviewer')}
+                description={t('studio.guide.review.reviewerHint')}
+                placeholder={t('studio.guide.review.reviewerPick')}
+                required
+                searchable
+                value={reviewer}
+                onChange={setReviewer}
+                data={(reviewers.data ?? []).map((r) => ({ value: r.id, label: r.name }))}
+                nothingFoundMessage={t('studio.guide.review.noReviewers')}
+                renderOption={({ option }) => {
+                  const r = reviewers.data?.find((x) => x.id === option.value);
+                  return (
+                    <Group gap={8} wrap="nowrap">
+                      <PersonAvatar userId={option.value} name={option.label} size={24} />
+                      <div>
+                        <Text size="sm">{option.label}</Text>
+                        {r?.email && (
+                          <Text size="xs" c="var(--app-text-muted)">
+                            {r.email}
+                          </Text>
+                        )}
+                      </div>
+                    </Group>
+                  );
+                }}
+                className={classes.reviewerPick}
+                error={reviewers.data && reviewers.data.length === 0 ? t('studio.guide.review.noReviewers') : undefined}
+              />
+              {picked && (
+                <Group gap={8} wrap="nowrap">
+                  <PersonAvatar userId={picked.id} name={picked.name} size={28} />
+                  <Text size="sm">{t('studio.guide.review.willReview', { name: picked.name })}</Text>
+                </Group>
+              )}
+              <Button
+                leftSection={<IconSend size={18} className={classes.flipRtl} />}
+                disabled={!reviewer}
+                onClick={() => {
+                  setBusy(true);
+                  void onSubmit(reviewer).finally(() => setBusy(false));
+                }}
+                loading={busy}
+                className={classes.fit}
+              >
+                {t('studio.guide.review.send')}
+              </Button>
+            </>
           )}
         </Stack>
       </Card>

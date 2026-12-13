@@ -1,0 +1,54 @@
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 6px;
+
+  @media (max-width: 36em) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.choice {
+  padding: 12px 14px;
+  border-radius: var(--mantine-radius-md);
+
+  &[data-checked] {
+    border-color: var(--mantine-color-brand-6);
+    background: var(--mantine-color-brand-0);
+  }
+}
+
+.outgoing {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-canvas);
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--app-surface);
+  border: 1px solid var(--app-card-border);
+  color: var(--app-text-muted);
+}
+
+.pdf {
+  color: #d93025;
+}
+
+.fileName {
+  flex: 1;
+  min-width: 0;
+  color: var(--mantine-color-text);
+}
+
+.size {
+  font-size: rem(12px);
+}

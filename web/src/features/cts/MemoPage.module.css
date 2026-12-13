@@ -200,21 +200,57 @@
   white-space: nowrap;
 }
 
-/* Details beside the preview; stacked below the large screen. */
+/* Details beside the preview, which takes the larger share; stacked below the large screen. */
 .split {
   display: grid;
-  grid-template-columns: minmax(380px, 46fr) 54fr;
+  grid-template-columns: minmax(400px, 37fr) minmax(0, 63fr);
   gap: var(--mantine-spacing-md);
   align-items: start;
 
   @media (max-width: 75em) {
     grid-template-columns: 1fr;
   }
+
+  /* Large screens: both cards the same size, filling the window; the details scroll inside. */
+  @media (min-width: 75.01em) {
+    --split-h: max(560px, calc(100dvh - var(--split-top, 220px) - 40px));
+    align-items: stretch;
+
+    & > .details,
+    & > .preview {
+      height: var(--split-h);
+      display: flex;
+      flex-direction: column;
+    }
+
+    & .detailsBody {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    & .previewArea {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    & .previewArea > .canvas {
+      flex: 1;
+      min-height: 0;
+      max-height: none;
+    }
+  }
 }
 
 .details,
 .preview {
   border: 1px solid var(--app-card-border);
+}
+
+.details {
+  container-type: inline-size;
 }
 
 .cardHead {
@@ -231,6 +267,13 @@
   gap: var(--mantine-spacing-sm);
 
   @media (max-width: 36em) {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Priority and privacy: one under the other when the details card is narrow, so each choice shows whole. */
+.choices {
+  @container (max-width: 34rem) {
     grid-template-columns: 1fr;
   }
 }
@@ -262,14 +305,26 @@
   overflow: hidden;
 }
 
-.previewBar {
+/* The preview's tools float over its top corners, so the whole card is the memo. */
+.floatTools {
+  position: absolute;
+  top: 12px;
+  inset-inline: 14px;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--app-card-border);
-  background: var(--app-surface);
+  pointer-events: none;
+
+  & > * {
+    pointer-events: auto;
+  }
+
+  & :global(.mantine-ActionIcon-root),
+  & :global(.mantine-Select-input) {
+    box-shadow: 0 2px 10px rgba(15, 42, 92, 0.14);
+  }
 }
 
 .fromWord {
@@ -323,7 +378,7 @@
   padding: 20px;
   background: var(--app-canvas);
   min-height: 480px;
-  max-height: calc(100vh - 220px);
+  max-height: calc(100vh - 290px);
   overflow: auto;
 }
 
@@ -348,12 +403,13 @@
 }
 
 [data-fit='width'] .page {
-  width: min(100%, 820px);
+  width: calc(min(100%, 820px) * var(--zoom, 1));
+  max-width: none;
 }
 
 [data-fit='page'] .page {
   width: auto;
-  max-height: calc(100vh - 260px);
+  max-height: calc((100vh - 330px) * var(--zoom, 1));
 }
 
 .pageCount {
@@ -434,4 +490,210 @@
 .wordHintText {
   flex: 1;
   min-width: 0;
+}
+
+/* The preview with its one action floating on it, clear of the page count. */
+.previewArea {
+  position: relative;
+}
+
+/* Arrows point the way of reading. */
+.flip {
+  [dir='rtl'] & {
+    transform: scaleX(-1);
+  }
+}
+
+/* With attachments, the arrows take the foot of the preview; the page count steps aside. */
+
+/* Under the memo: one row of actions for what can be done with it now. */
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mantine-spacing-sm);
+  padding: 12px 14px;
+  border-top: 1px solid var(--app-card-border);
+  background: var(--app-surface);
+
+  @media (max-width: 36em) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  /* A half-width preview: the same buttons, a little tighter, so the row still fits. */
+  @container (max-width: 40rem) {
+    gap: 6px;
+    padding-inline: 10px;
+
+    & :global(.mantine-Button-root) {
+      padding-inline: 9px;
+      font-size: rem(13px);
+    }
+
+    & :global(.mantine-Button-section[data-position='left']) {
+      margin-inline-end: 5px;
+    }
+
+    & :global(.mantine-Group-root) {
+      gap: 6px;
+    }
+  }
+}
+
+.actionsButtons {
+  flex: 1;
+  min-width: 0;
+  justify-content: safe center;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+
+  & > * {
+    flex: none;
+  }
+
+  & :global(.mantine-Button-root) {
+    padding-inline: 12px;
+  }
+
+  @media (max-width: 36em) {
+    & > * {
+      flex: 1;
+    }
+  }
+}
+
+/* The floating toolbar: each control in its own small box, with the action buttons' corners. */
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  padding: 2px;
+  border-radius: var(--mantine-radius-sm);
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--app-card-border);
+  box-shadow: 0 4px 16px rgba(15, 42, 92, 0.14);
+  backdrop-filter: blur(6px);
+}
+
+.pillBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  min-width: 30px;
+  padding-inline: 8px;
+  border-radius: calc(var(--mantine-radius-sm) - 2px);
+  color: var(--app-navy);
+  font-size: rem(12.5px);
+  font-weight: 600;
+
+  &:hover {
+    background: rgba(15, 42, 92, 0.07);
+  }
+}
+
+.zoom {
+  min-width: 40px;
+  text-align: center;
+  font-size: rem(12px);
+  font-weight: 600;
+  color: var(--app-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Gallery arrows on the preview's edges (start: back, end: forward). */
+.edgePrev,
+.edgeNext {
+  position: absolute;
+  bottom: 16px;
+  z-index: 3;
+  background: rgba(15, 23, 42, 0.72);
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+
+  &:hover {
+    background: rgba(15, 23, 42, 0.88);
+  }
+}
+
+.edgePrev {
+  inset-inline-start: 16px;
+}
+
+.edgeNext {
+  inset-inline-end: 16px;
+}
+
+.pillBtn[data-active] {
+  background: var(--mantine-color-brand-0);
+  color: var(--mantine-color-brand-7);
+}
+
+/* The versions list, floating on the page's side under the toolbar. */
+.versions {
+  position: absolute;
+  top: 52px;
+  inset-inline-start: 14px;
+  z-index: 4;
+  width: 240px;
+  max-height: calc(100% - 72px);
+  overflow: auto;
+  padding: 6px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-surface);
+  border: 1px solid var(--app-card-border);
+  box-shadow: 0 10px 30px rgba(15, 42, 92, 0.18);
+}
+
+.versionsHead {
+  padding: 4px 6px 6px;
+  border-bottom: 1px solid var(--app-border);
+  margin-bottom: 4px;
+}
+
+.version {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: var(--mantine-radius-sm);
+
+  &:hover {
+    background: var(--app-hover, rgba(15, 42, 92, 0.05));
+  }
+
+  &[data-current] {
+    background: var(--mantine-color-brand-0);
+  }
+}
+
+.versionNo {
+  flex: none;
+  min-width: 30px;
+  font-size: rem(12.5px);
+  font-weight: 700;
+  color: var(--app-navy);
+}
+
+.versionText {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The number of attachments beside the clip. */
+.count {
+  min-width: 18px;
+  height: 18px;
+  padding-inline: 5px;
+  border-radius: 9px;
+  background: var(--mantine-color-brand-6);
+  color: #fff;
+  font-size: rem(11px);
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }

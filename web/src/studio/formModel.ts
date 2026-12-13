@@ -17,6 +17,7 @@ export interface RawField {
   default?: unknown;
   prefill?: string;
   fromInvoice?: FieldSpec['fromInvoice'];
+  width?: 'full' | 'half' | 'third';
   [setting: string]: unknown;
 }
 
@@ -25,7 +26,7 @@ export interface RawForm {
   access?: FormAccess;
 }
 
-const COMMON = new Set(['key', 'type', 'label', 'help', 'required', 'requiredWhen', 'visibleWhen', 'readOnly', 'default', 'prefill', 'fromInvoice']);
+const COMMON = new Set(['key', 'type', 'label', 'help', 'required', 'requiredWhen', 'visibleWhen', 'readOnly', 'default', 'prefill', 'fromInvoice', 'width']);
 
 export function normalizeField(f: RawField): FieldSpec {
   const config: Record<string, unknown> = {};
@@ -42,6 +43,7 @@ export function normalizeField(f: RawField): FieldSpec {
     default: f.default,
     prefill: f.prefill || undefined,
     fromInvoice: f.fromInvoice,
+    ...(f.width && f.width !== 'full' ? { width: f.width } : {}),
     config,
   };
 }

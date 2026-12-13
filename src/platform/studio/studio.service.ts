@@ -128,6 +128,8 @@ export interface ChangeRequestView {
   submittedAt: string | null;
   reviewedBy: string | null;
   reviewedAt: string | null;
+  /** The publisher the author chose to review it (null: any publisher of the app). */
+  assignedReviewer: string | null;
   reviewComment: string;
   validation: { ok: boolean; issues: StudioIssue[]; at: string } | null;
   testRun: unknown;
@@ -147,6 +149,7 @@ interface ChangeRow {
   submitted_at: Date | null;
   reviewed_by: string | null;
   reviewed_at: Date | null;
+  assigned_reviewer: string | null;
   review_comment: string;
   validation: ChangeRequestView['validation'];
   test_run: unknown;
@@ -630,7 +633,27 @@ export class StudioService {
     return result;
   }
 
-  async submit(changeId: string): Promise<ChangeRequestView> {
+  /** Who can review a change: the app's publishers (and Studio admins), never its author. */
+  async reviewers(changeId: string): Promise<{ id: string; name: string; email: string }[]> {
+    const c = await this.changeRow(changeId);
+    await this.require('designer', c.app_code);
+    return this.publishersOf(c);
+  }
+
+  private async publishersOf(c: ChangeRow): Promise<{ id: string; name: string; email: string }[]> {
+    const { rows } = await currentTx().query<{ id: string; name: string; email: string }>(
+      `SELECT u.id, u.display_name AS name, u.email FROM app.app_user u
+        WHERE u.tenant_id = $1 AND u.active AND NOT u.is_system AND u.id <> $2
+          AND EXISTS (SELECT 1 FROM app.studio_grants($1, u.id, now()) g
+                       WHERE g.role IN ('publisher', 'admin') AND (g.app_code IS NULL OR g.app_code = $3))
+        ORDER BY u.display_name`,
+      [user().tenantId, c.created_by, c.app_code],
+    );
+    return rows;
+  }
+
+  async submit(changeId: string, input: unknown = {}): Promise<ChangeRequestView> {
+    const { reviewerId } = parse(z.object({ reviewerId: z.string().uuid().nullish() }).strict(), input ?? {});
     const c = await this.changeRow(changeId, true);
     await this.require('designer', c.app_code);
     if (c.status !== 'draft') throw conflict('change_not_draft', 'Only a draft can be submitted for review');
@@ -638,22 +661,21 @@ export class StudioService {
     if (!items.length) throw invalid('change_empty', 'Add at least one form, workflow or service first');
     const v = await this.validate(changeId);
     if (!v.ok) throw invalid('change_invalid', 'Fix the validation errors before submitting', v.issues);
-    await currentTx().query(`UPDATE app.studio_change_request SET status = 'in_review', submitted_at = now() WHERE tenant_id = $1 AND id = $2`, [user().tenantId, changeId]);
-    await this.audit('change_submitted', { appCode: c.app_code, changeId });
-    // The app's publishers hear about it (the author cannot publish their own change).
-    const publishers = await currentTx().query<{ id: string }>(
-      `SELECT u.id FROM app.app_user u
-        WHERE u.tenant_id = $1 AND u.active AND NOT u.is_system AND u.id <> $2
-          AND EXISTS (SELECT 1 FROM app.studio_grants($1, u.id, now()) g
-                       WHERE g.role IN ('publisher', 'admin') AND (g.app_code IS NULL OR g.app_code = $3))`,
-      [user().tenantId, c.created_by, c.app_code],
-    );
+    // The app's publishers (the author cannot publish their own change); the one chosen, if any.
+    const publishers = await this.publishersOf(c);
+    if (reviewerId && !publishers.some((p) => p.id === reviewerId)) throw invalid('reviewer_not_publisher', 'The reviewer must be a publisher of this app other than the author');
+    await currentTx().query(`UPDATE app.studio_change_request SET status = 'in_review', submitted_at = now(), assigned_reviewer = $3 WHERE tenant_id = $1 AND id = $2`, [
+      user().tenantId,
+      changeId,
+      reviewerId ?? null,
+    ]);
+    await this.audit('change_submitted', { appCode: c.app_code, changeId, ...(reviewerId ? { detail: { reviewerId } } : {}) });
     await emitEvent(currentTx(), 'studio.change_submitted.v1', 'studio_change', changeId, user().tenantId, {
       change_id: changeId,
       app_code: c.app_code,
       title: c.title,
       author_id: c.created_by,
-      recipients: publishers.rows.map((r) => r.id),
+      recipients: reviewerId ? [reviewerId] : publishers.map((r) => r.id),
     });
     return this.getChange(changeId);
   }
@@ -1211,7 +1233,7 @@ function parse<T extends z.ZodType>(schema: T, input: unknown): z.infer<T> {
 function changeView(r: ChangeRow): Omit<ChangeRequestView, 'items'> {
   return {
     id: r.id, appCode: r.app_code, title: r.title, description: r.description, status: r.status, origin: r.origin, createdBy: r.created_by,
-    createdAt: r.created_at.toISOString(), submittedAt: r.submitted_at?.toISOString() ?? null, reviewedBy: r.reviewed_by, reviewedAt: r.reviewed_at?.toISOString() ?? null,
+    createdAt: r.created_at.toISOString(), submittedAt: r.submitted_at?.toISOString() ?? null, reviewedBy: r.reviewed_by, reviewedAt: r.reviewed_at?.toISOString() ?? null, assignedReviewer: r.assigned_reviewer ?? null,
     reviewComment: r.review_comment, validation: r.validation, testRun: r.test_run, version: r.version,
   };
 }

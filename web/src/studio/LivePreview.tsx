@@ -10,9 +10,21 @@ import classes from './LivePreview.module.css';
  * a desktop, in English or Arabic (right to left), changing as fields are added, moved or edited.
  * The selected field is outlined so the admin sees where it lands. Typing here tries conditions.
  */
-export function LivePreview({ form, name, prefix, selected }: { form: RawForm; name: string; prefix?: string; selected: string | null }) {
+export function LivePreview({
+  form,
+  name,
+  prefix,
+  selected,
+  device: initialDevice = 'phone',
+}: {
+  form: RawForm;
+  name: string;
+  prefix?: string;
+  selected: string | null;
+  device?: 'phone' | 'desktop';
+}) {
   const { t, i18n } = useTranslation();
-  const [device, setDevice] = useState<'phone' | 'desktop'>('phone');
+  const [device, setDevice] = useState<'phone' | 'desktop'>(initialDevice);
   const [lang, setLang] = useState<'en' | 'ar'>(i18n.language === 'ar' ? 'ar' : 'en');
   const [values, setValues] = useState<FormValues>({});
   // Follows the page when its language changes; the button tries the other one.

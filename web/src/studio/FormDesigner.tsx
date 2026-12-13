@@ -1,9 +1,6 @@
-import { closestCenter, DndContext, type DragEndEvent, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import { arrayMove } from '@dnd-kit/sortable';
 import {
   ActionIcon,
-  Badge,
   Button,
   Card,
   Checkbox,
@@ -11,6 +8,7 @@ import {
   Menu,
   NativeSelect,
   NumberInput,
+  SegmentedControl,
   Select,
   SimpleGrid,
   Stack,
@@ -21,9 +19,8 @@ import {
   Text,
   TextInput,
   Title,
-  UnstyledButton,
 } from '@mantine/core';
-import { IconArrowDown, IconArrowUp, IconBraces, IconGripVertical, IconLock, IconPlus, IconScan, IconTrash } from '@tabler/icons-react';
+import { IconBraces, IconPlus, IconScan, IconTrash } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -37,6 +34,7 @@ import { ExpressionInput, LocalizedTextInput } from './components';
 import { FieldPalette } from './FieldPalette';
 import { InvoiceFill } from './InvoiceFill';
 import { JsonEditor } from './JsonEditor';
+import { FormCanvas, type FieldWidth } from './FormCanvas';
 import { LivePreview } from './LivePreview';
 import { PaperImport } from './paper/PaperImport';
 import { EditorShell, type EditorContext, SaveBar, useGuidedEditor, useSaveDraft } from './EditorShell';
@@ -55,6 +53,28 @@ import {
   stageMode,
 } from './formModel';
 import classes from './Studio.module.css';
+
+/** Texts left empty in one language (Arabic label, help) are left out rather than sent empty. */
+function withoutEmptyText<T>(v: T): T {
+  if (Array.isArray(v)) return v.map(withoutEmptyText) as T;
+  if (!v || typeof v !== 'object') return v;
+  const o = v as Record<string, unknown>;
+  const isText = 'en' in o && Object.keys(o).every((k) => k === 'en' || k === 'ar');
+  if (isText) return (o.ar === '' || o.ar === undefined ? { en: o.en } : o) as T;
+  return Object.fromEntries(
+    Object.entries(o)
+      .map(([k, x]) => [k, withoutEmptyText(x)])
+      // An empty help text is no help text.
+      .filter(([k, x]) => !(k === 'help' && (x as { en?: unknown } | undefined)?.en === '')),
+  ) as T;
+}
+
+/** Full width is the default and is not written into the form. */
+function withWidth(f: RawField, w: FieldWidth): RawField {
+  const rest = { ...f };
+  delete rest.width;
+  return w === 'full' ? rest : { ...rest, width: w };
+}
 
 export function FormDesignerPage() {
   const { t } = useTranslation();
@@ -90,12 +110,16 @@ export function FormDesigner({ ctx }: { ctx: EditorContext }) {
   const [name, setName] = useState(ctx.item.content.name);
   const [form, setForm] = useState<RawForm>(() => structuredClone(initial ?? { fields: [] }));
   const [selected, setSelected] = useState<string | null>(form.fields[0]?.key ?? null);
+  // The field whose settings float beside it on the canvas; follows the field when its key is renamed.
+  const [panel, setPanel] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [extraStages, setExtraStages] = useState<string[]>([]);
   const saver = useSaveDraft(ctx);
   const ro = !ctx.editable;
   const [paperOpen, setPaperOpen] = useState(false);
   const [jsonOpen, setJsonOpen] = useState(false);
+  // Design only, design beside a live preview, or the preview alone (as the requester fills it).
+  const [view, setView] = useState<'design' | 'split' | 'preview'>('split');
   const fieldTypes = useDesignerCatalog().data?.fieldTypes ?? [];
   // The service's numbering prefix (when the service is in the same change), shown on the preview.
   const prefix = ctx.change.items.find((it) => it.kind === 'service')?.content.numberPrefix as string | undefined;
@@ -120,20 +144,48 @@ export function FormDesigner({ ctx }: { ctx: EditorContext }) {
     const fields = form.fields.map((f, i) => (i === idx ? after : f));
     const access = patch.key && patch.key !== before.key ? renameInAccess(form.access, before.key, patch.key) : form.access;
     update({ ...form, fields, access });
-    if (patch.key) setSelected(patch.key);
+    if (patch.key) {
+      setSelected(patch.key);
+      if (panel === before.key) setPanel(patch.key);
+    }
   };
   const addField = (type: string) => {
     const label = t(`studio.fieldType.${type}`);
     const key = keyFromLabel(label, keys);
-    const f: RawField = { key, type, label: { en: label, ar: '' } };
+    // Both languages filled from the start: an empty Arabic label would stop the form from being sent.
+    const f: RawField = { key, type, label: { en: label, ar: i18n.getFixedT('ar')(`studio.fieldType.${type}`) } };
     if (type === 'select' || type === 'multiselect') f.options = [{ value: 'option_1', label: { en: 'Option 1', ar: 'الخيار 1' } }];
     const at = idx >= 0 ? idx + 1 : form.fields.length;
     update({ ...form, fields: [...form.fields.slice(0, at), f, ...form.fields.slice(at)] });
     setSelected(key);
+    // A new field opens with its settings, ready to name.
+    if (view !== 'preview') setPanel(key);
   };
   const removeField = (key: string) => {
     update({ fields: form.fields.filter((f) => f.key !== key), access: removeFromAccess(form.access, key) });
     setSelected(null);
+  };
+  /** A copy right after the field, under a new key ("Amount" gives amountCopy). */
+  const cloneField = (key: string) => {
+    const i = form.fields.findIndex((f) => f.key === key);
+    if (i < 0) return;
+    const src = form.fields[i]!;
+    const copy: RawField = {
+      ...structuredClone(src),
+      key: keyFromLabel(`${src.key} copy`, keys),
+      label: { en: `${src.label.en} (copy)`, ar: src.label.ar ? `${src.label.ar} (نسخة)` : '' },
+    };
+    update({ ...form, fields: [...form.fields.slice(0, i + 1), copy, ...form.fields.slice(i + 1)] });
+    setSelected(copy.key);
+  };
+  /** A field's JSON applied: same checks as the key box (rule, not taken); access follows a new key. */
+  const replaceField = (key: string, next: RawField): string | null => {
+    if (!/^[a-z][a-zA-Z0-9_]{0,63}$/.test(next.key)) return t('studio.form.keyRule');
+    if (next.key !== key && keys.includes(next.key)) return t('studio.form.keyTaken');
+    const access = next.key !== key ? renameInAccess(form.access, key, next.key) : form.access;
+    update({ ...form, fields: form.fields.map((f) => (f.key === key ? next : f)), access });
+    setSelected(next.key);
+    return null;
   };
   const move = (from: number, to: number) => {
     if (to < 0 || to >= form.fields.length) return;
@@ -141,7 +193,7 @@ export function FormDesigner({ ctx }: { ctx: EditorContext }) {
   };
 
   const save = () =>
-    saver.save({ name, schema: form }).then((ok) => {
+    saver.save({ name, schema: withoutEmptyText(form) }).then((ok) => {
       if (ok) setDirty(false);
       return ok;
     });
@@ -168,62 +220,88 @@ export function FormDesigner({ ctx }: { ctx: EditorContext }) {
               {t('studio.json.open')}
             </Button>
           </Group>
-          <div className={classes.designer}>
+          {/* Add a field | the form as it looks on a desktop, each field's tools on hover. */}
+          <div className={classes.designerWide}>
             {!ro && (
               <div className={classes.palette}>
                 <FieldPalette types={fieldTypes} onAdd={addField} />
               </div>
             )}
-            <div className={classes.middle}>
+            <Stack gap="md" miw={0}>
               <Card className={classes.panel} component="section" aria-labelledby="fields-title">
-                <Stack gap="sm">
+                <Group align="flex-end" gap="lg" wrap="nowrap">
                   <TextInput
                     label={t('studio.form.name')}
                     value={name}
                     onChange={(e) => (setName(e.currentTarget.value), setDirty(true))}
                     readOnly={ro}
                     required
+                    style={{ flex: 1 }}
                   />
-                  <Group justify="space-between">
-                    <div>
-                      <Title order={2} size="h4" id="fields-title">
-                        {t('studio.form.fields', { count: form.fields.length })}
-                      </Title>
-                      <Text size="xs" c="var(--app-text-muted)">
-                        {t('studio.form.fieldsSummary', { shown: shownCount, hidden: form.fields.length - shownCount })}
-                      </Text>
+                  <div className={classes.canvasCount}>
+                    <Title order={2} size="h5" id="fields-title">
+                      {t('studio.form.fields', { count: form.fields.length })}
+                    </Title>
+                    <Text size="xs" c="var(--app-text-muted)">
+                      {t('studio.form.fieldsSummary', { shown: shownCount, hidden: form.fields.length - shownCount })}
+                    </Text>
+                  </div>
+                  <SegmentedControl
+                    value={view}
+                    onChange={(v) => setView(v as typeof view)}
+                    aria-label={t('studio.canvas.view')}
+                    data={(['design', 'split', 'preview'] as const).map((v) => ({ value: v, label: t(`studio.canvas.views.${v}`) }))}
+                  />
+                  {!ro && (
+                    <div className={classes.addMenu}>
+                      <AddFieldMenu onAdd={addField} />
                     </div>
-                    {!ro && (
-                      <div className={classes.addMenu}>
-                        <AddFieldMenu onAdd={addField} />
-                      </div>
-                    )}
-                  </Group>
-                  <FieldList fields={form.fields} access={form.access} selected={selected} onSelect={setSelected} onMove={move} readOnly={ro} />
-                </Stack>
+                  )}
+                </Group>
               </Card>
-              <Card className={classes.panel} component="section" aria-label={t('studio.form.properties')}>
-                {field ? (
-                  <FieldProperties
-                    key={idx}
-                    field={field}
-                    index={idx}
-                    keys={keys}
+              <div className={classes.canvasRow} data-view={view}>
+                {view !== 'preview' && (
+                  <FormCanvas
                     fields={form.fields}
                     access={form.access}
+                    selected={selected}
+                    onSelect={setSelected}
+                    onMove={move}
+                    onClone={cloneField}
+                    onRemove={removeField}
+                    onReplace={replaceField}
+                    onWidth={(key, w) => update({ ...form, fields: form.fields.map((f) => (f.key === key ? withWidth(f, w) : f)) })}
+                    panel={panel}
+                    onPanel={setPanel}
                     readOnly={ro}
-                    onChange={setField}
-                    onRoles={(roles) => update({ ...form, access: setRoles(form.access, field.key, roles) })}
-                    onRemove={() => removeField(field.key)}
+                    title={name}
+                    prefix={prefix}
+                    settings={
+                      field && (
+                        <FieldProperties
+                          key={idx}
+                          inPanel
+                          field={field}
+                          index={idx}
+                          keys={keys}
+                          fields={form.fields}
+                          access={form.access}
+                          readOnly={ro}
+                          onChange={setField}
+                          onRoles={(roles) => update({ ...form, access: setRoles(form.access, field.key, roles) })}
+                          onRemove={() => removeField(field.key)}
+                        />
+                      )
+                    }
                   />
-                ) : (
-                  <Text c="var(--app-text-muted)">{t('studio.form.pickField')}</Text>
                 )}
-              </Card>
-            </div>
-            <div className={classes.preview}>
-              <LivePreview form={form} name={name} prefix={prefix} selected={selected} />
-            </div>
+                {view !== 'design' && (
+                  <div className={classes.canvasPreview}>
+                    <LivePreview key={view} form={form} name={name} prefix={prefix} selected={selected} device={view === 'preview' ? 'desktop' : 'phone'} />
+                  </div>
+                )}
+              </div>
+            </Stack>
           </div>
           <PaperImport
             opened={paperOpen}
@@ -288,135 +366,6 @@ function AddFieldMenu({ onAdd }: { onAdd: (type: string) => void }) {
   );
 }
 
-function FieldList({
-  fields,
-  access,
-  selected,
-  onSelect,
-  onMove,
-  readOnly,
-}: {
-  fields: RawField[];
-  access: FormAccess | undefined;
-  selected: string | null;
-  onSelect: (k: string) => void;
-  onMove: (from: number, to: number) => void;
-  readOnly: boolean;
-}) {
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-  const onDragEnd = (e: DragEndEvent) => {
-    if (!e.over || e.active.id === e.over.id) return;
-    const from = fields.findIndex((f) => f.key === e.active.id);
-    const to = fields.findIndex((f) => f.key === e.over!.id);
-    onMove(from, to);
-  };
-  return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-      <SortableContext items={fields.map((f) => f.key)} strategy={verticalListSortingStrategy}>
-        <ul className={classes.fieldList}>
-          {fields.map((f, i) => (
-            <FieldRow
-              key={f.key}
-              field={f}
-              index={i}
-              count={fields.length}
-              approverOnly={!!access?.submit?.hidden?.includes(f.key)}
-              selected={selected === f.key}
-              onSelect={() => onSelect(f.key)}
-              onMove={onMove}
-              readOnly={readOnly}
-            />
-          ))}
-        </ul>
-      </SortableContext>
-    </DndContext>
-  );
-}
-
-function FieldRow({
-  field,
-  index,
-  count,
-  approverOnly,
-  selected,
-  onSelect,
-  onMove,
-  readOnly,
-}: {
-  field: RawField;
-  index: number;
-  count: number;
-  approverOnly: boolean;
-  selected: boolean;
-  onSelect: () => void;
-  onMove: (from: number, to: number) => void;
-  readOnly: boolean;
-}) {
-  const { t, i18n } = useTranslation();
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: field.key, disabled: readOnly });
-  const style = { transform: CSS.Transform.toString(transform), transition };
-  return (
-    <li ref={setNodeRef} style={style} className={classes.fieldRow} data-selected={selected || undefined} data-dragging={isDragging || undefined}>
-      {!readOnly && (
-        <span
-          className={classes.handle}
-          {...attributes}
-          {...listeners}
-          aria-label={t('studio.form.dragField', { name: localized(field.label, i18n.language) })}
-        >
-          <IconGripVertical size={18} aria-hidden />
-        </span>
-      )}
-      <UnstyledButton className={classes.fieldMain} onClick={onSelect} aria-pressed={selected}>
-        <Text size="sm" fw={500} truncate>
-          {localized(field.label, i18n.language) || field.key}
-        </Text>
-        <Group gap={6} wrap="nowrap">
-          <Text size="xs" c="var(--app-text-muted)" ff="monospace" truncate dir="ltr">
-            {field.key}
-          </Text>
-          <Text size="xs" c="var(--app-text-muted)">
-            · {t(`studio.fieldType.${field.type}`, field.type)}
-          </Text>
-        </Group>
-      </UnstyledButton>
-      <Group gap={4} wrap="nowrap">
-        {field.required && (
-          <Badge size="xs" variant="light" color="red">
-            {t('studio.form.requiredShort')}
-          </Badge>
-        )}
-        {approverOnly && (
-          <Badge size="xs" variant="light" color="blue">
-            {t('studio.form.approverOnlyShort')}
-          </Badge>
-        )}
-        {field.prefill && <IconLock size={14} aria-label={t('studio.form.prefilled')} />}
-        {field.fromInvoice && <IconScan size={14} aria-label={t('studio.invoice.badge')} className={classes.scanIcon} />}
-        {!readOnly && (
-          <>
-            <ActionIcon variant="subtle" size="sm" onClick={() => onMove(index, index - 1)} disabled={index === 0} aria-label={t('studio.common.moveUp')}>
-              <IconArrowUp size={14} />
-            </ActionIcon>
-            <ActionIcon
-              variant="subtle"
-              size="sm"
-              onClick={() => onMove(index, index + 1)}
-              disabled={index === count - 1}
-              aria-label={t('studio.common.moveDown')}
-            >
-              <IconArrowDown size={14} />
-            </ActionIcon>
-          </>
-        )}
-      </Group>
-    </li>
-  );
-}
-
 const num = (v: string | number) => (v === '' || v === undefined ? undefined : Number(v));
 
 function FieldProperties({
@@ -429,7 +378,10 @@ function FieldProperties({
   onChange,
   onRoles,
   onRemove,
+  inPanel,
 }: {
+  /** In the canvas's floating panel: its own header names the field, so no title row here. */
+  inPanel?: boolean;
   field: RawField;
   index: number;
   keys: string[];
@@ -455,16 +407,18 @@ function FieldProperties({
   return (
     <fieldset disabled={readOnly} className={classes.fieldset}>
       <Stack gap="md">
-        <Group justify="space-between" align="center">
-          <Title order={2} size="h4">
-            {t('studio.form.properties')}
-          </Title>
-          {!readOnly && (
-            <Button variant="subtle" color="red" size="compact-sm" leftSection={<IconTrash size={14} />} onClick={onRemove}>
-              {t('studio.form.removeField')}
-            </Button>
-          )}
-        </Group>
+        {!inPanel && (
+          <Group justify="space-between" align="center">
+            <Title order={2} size="h4">
+              {t('studio.form.properties')}
+            </Title>
+            {!readOnly && (
+              <Button variant="subtle" color="red" size="compact-sm" leftSection={<IconTrash size={14} />} onClick={onRemove}>
+                {t('studio.form.removeField')}
+              </Button>
+            )}
+          </Group>
+        )}
         <LocalizedTextInput label={t('studio.form.label')} value={field.label} onChange={(label) => onChange({ label })} required />
         <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
           <TextInput
@@ -676,7 +630,9 @@ function OptionsEditor({
         size="compact-sm"
         leftSection={<IconPlus size={14} />}
         className={classes.inlineAdd}
-        onClick={() => onChange([...value, { value: `option_${value.length + 1}`, label: { en: '', ar: '' } }])}
+        onClick={() =>
+          onChange([...value, { value: `option_${value.length + 1}`, label: { en: `Option ${value.length + 1}`, ar: `الخيار ${value.length + 1}` } }])
+        }
       >
         {t('studio.form.addOption')}
       </Button>

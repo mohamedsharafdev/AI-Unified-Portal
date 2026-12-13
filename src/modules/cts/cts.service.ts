@@ -97,11 +97,11 @@ export class CtsService {
   }
 
   /** Departments to send to (everyone signed in picks from these). */
-  async units(): Promise<{ id: string; name: string; nameAr: string | null; shortCode: string | null; parentId: string | null }[]> {
-    const { rows } = await currentTx().query<{ id: string; name: string; name_ar: string | null; short_code: string | null; parent_id: string | null }>(
-      `SELECT id, name, name_ar, short_code, parent_id FROM app.org_unit WHERE tenant_id = $1 AND active ORDER BY name`,
+  async units(): Promise<{ id: string; name: string; nameAr: string | null; shortCode: string | null; parentId: string | null; headUserId: string | null }[]> {
+    const { rows } = await currentTx().query<{ id: string; name: string; name_ar: string | null; short_code: string | null; parent_id: string | null; head_user_id: string | null }>(
+      `SELECT id, name, name_ar, short_code, parent_id, head_user_id FROM app.org_unit WHERE tenant_id = $1 AND active ORDER BY name`,
       [currentDbContext().tenantId],
     );
-    return rows.map((r) => ({ id: r.id, name: r.name, nameAr: r.name_ar, shortCode: r.short_code, parentId: r.parent_id }));
+    return rows.map((r) => ({ id: r.id, name: r.name, nameAr: r.name_ar, shortCode: r.short_code, parentId: r.parent_id, headUserId: r.head_user_id }));
   }
 }

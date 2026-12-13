@@ -48,6 +48,8 @@ export interface FieldSpec {
   prefill?: string;
   /** Filled in the browser from an invoice attached in an earlier attachment field. */
   fromInvoice?: { attachment: string; read: 'seller' | 'vatNumber' | 'date' | 'total' | 'vat' | 'invoiceNumber' | 'label'; anchors?: string[] };
+  /** Desktop width: half or a third of the row (full when absent); phones show one per row. */
+  width?: 'half' | 'third';
   config: Record<string, unknown>;
 }
 
@@ -219,8 +221,13 @@ export interface ApprovalStage {
   rule: 'any' | 'all';
   approvers: string[];
   commentRequired: { approve: boolean; reject: boolean; return: boolean };
+  /** Per action: no comment box, a box to fill if wished, or a box that must be filled (set in the Studio). */
+  commentMode?: Partial<Record<CommentAction, CommentMode>>;
   slaMinutes: number | null;
 }
+
+export type CommentAction = 'approve' | 'reject' | 'return' | 'assign' | 'copy';
+export type CommentMode = 'off' | 'shown' | 'required';
 
 export interface ApprovalView {
   instance: {

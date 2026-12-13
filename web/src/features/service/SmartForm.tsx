@@ -1,4 +1,4 @@
-import { Box, Button, Checkbox, Group, Loader, MultiSelect, NumberInput, Select, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
+import { Box, Button, Checkbox, Group, Loader, MultiSelect, NumberInput, Select, Switch, Text, Textarea, TextInput } from '@mantine/core';
 import { evaluateForm, isEmptyValue } from '@shared/form-runtime/form-runtime';
 import { IconAlertTriangle, IconCheck, IconLock, IconScan, IconSparkles } from '@tabler/icons-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -44,44 +44,46 @@ export function SmartForm({
   const invoice = useInvoiceFill(form, values, onChange);
 
   return (
-    <Stack gap="lg">
-      {form.fields.map((f, i) => {
-        const st = state.fields[i]!;
-        if (!st.visible) return null;
-        const read = scan?.fields[f.key];
-        const control = (
-          <FieldControl
-            field={f}
-            label={localized(f.label, lng)}
-            description={f.help ? localized(f.help, lng) : undefined}
-            required={st.required}
-            value={f.readOnly ? st.value : values[f.key]}
-            error={errors[f.key]}
-            disabled={disabled}
-            files={files}
-            onChange={(v) => {
-              invoice.touched(f.key);
-              if (read) scan!.onConfirm(f.key);
-              onChange({ ...values, [f.key]: v });
-            }}
-            autofill={read ? undefined : invoice.filled[f.key]}
-            onFile={invoice.reads(f.key) ? (file) => invoice.read(f.key, file) : undefined}
-            note={invoice.note(f.key)}
-          />
-        );
-        return (
-          <div key={f.key} data-field={f.key}>
-            {read ? (
-              <ScanMark fieldKey={f.key} read={read} confirmed={scan!.confirmed.has(f.key)} onConfirm={() => scan!.onConfirm(f.key)}>
-                {control}
-              </ScanMark>
-            ) : (
-              control
-            )}
-          </div>
-        );
-      })}
-    </Stack>
+    <div className={classes.gridBox}>
+      <div className={classes.grid}>
+        {form.fields.map((f, i) => {
+          const st = state.fields[i]!;
+          if (!st.visible) return null;
+          const read = scan?.fields[f.key];
+          const control = (
+            <FieldControl
+              field={f}
+              label={localized(f.label, lng)}
+              description={f.help ? localized(f.help, lng) : undefined}
+              required={st.required}
+              value={f.readOnly ? st.value : values[f.key]}
+              error={errors[f.key]}
+              disabled={disabled}
+              files={files}
+              onChange={(v) => {
+                invoice.touched(f.key);
+                if (read) scan!.onConfirm(f.key);
+                onChange({ ...values, [f.key]: v });
+              }}
+              autofill={read ? undefined : invoice.filled[f.key]}
+              onFile={invoice.reads(f.key) ? (file) => invoice.read(f.key, file) : undefined}
+              note={invoice.note(f.key)}
+            />
+          );
+          return (
+            <div key={f.key} data-field={f.key} data-width={f.width} className={classes.cell}>
+              {read ? (
+                <ScanMark fieldKey={f.key} read={read} confirmed={scan!.confirmed.has(f.key)} onConfirm={() => scan!.onConfirm(f.key)}>
+                  {control}
+                </ScanMark>
+              ) : (
+                control
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

@@ -1,5 +1,5 @@
 /** Response shapes of the Studio API (/api/v1/studio), kept in step with src/platform/studio. */
-import type { FormSchema, LocalizedText } from '../api/types';
+import type { CommentAction, CommentMode, FormSchema, LocalizedText } from '../api/types';
 
 export type StudioRole = 'admin' | 'designer' | 'publisher' | 'auditor';
 export type ItemKind = 'form' | 'approval' | 'service';
@@ -116,6 +116,8 @@ export interface StageSpec {
   onReturn?: 'restart' | 'resume';
   pauseSlaOnReturn?: boolean;
   commentRequired?: { approve?: boolean; reject?: boolean; return?: boolean };
+  /** Per action: no comment box, an optional one, or a required one. */
+  commentMode?: Partial<Record<CommentAction, CommentMode>>;
   escalation?: { approvers: ApproverRule[] };
 }
 
@@ -201,6 +203,8 @@ export interface ChangeRequest {
   createdAt: string;
   submittedAt: string | null;
   reviewedBy: string | null;
+  /** The publisher the author chose to review it (null: any publisher). */
+  assignedReviewer: string | null;
   reviewedAt: string | null;
   reviewComment: string;
   validation: { ok: boolean; issues: StudioIssue[]; at: string } | null;

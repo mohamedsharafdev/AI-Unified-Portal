@@ -12,6 +12,7 @@ export interface ResolvedField {
   required: boolean;
   readOnly: boolean;
   prefill?: string;
+  width?: FieldSpec['width'];
   value: unknown;
   /** Type settings the client needs to draw the control (options, limits). */
   config: Record<string, unknown>;
@@ -122,7 +123,7 @@ export class RendererService {
       const st = r.fields[i]!;
       return {
         key: f.key, type: f.type, label: f.label, help: f.help, visible: st.visible, required: st.required, readOnly: f.readOnly,
-        ...(f.prefill ? { prefill: f.prefill } : {}), value: st.value, config: f.config,
+        ...(f.prefill ? { prefill: f.prefill } : {}), ...(f.width ? { width: f.width } : {}), value: st.value, config: f.config,
       };
     });
     const errors = r.errors.map((e): FieldError => ({ field: e.field, code: 'condition_failed', message: e.message }));

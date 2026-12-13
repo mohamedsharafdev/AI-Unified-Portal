@@ -1,7 +1,7 @@
 /* Masar frame: a full-width top bar with the logo at the reading-start edge, and under it
    the icon rail as its own floating card. */
 .shell {
-  --rail-w: 92px;
+  --rail-w: 80px;
   --rail-gap: 12px;
   /* The quick services rail on the reading-end side (wide screens only). */
   --srail-w: 0px;
@@ -100,7 +100,7 @@
   padding-block: 2px;
   border-radius: 12px;
   color: var(--app-text-muted);
-  font-size: rem(12.5px);
+  font-size: rem(11.5px);
   font-weight: 500;
   line-height: 1.15;
   text-align: center;
@@ -505,4 +505,12 @@
   @media (min-width: 75em) {
     padding-top: 8px;
   }
+}
+
+/* Self portal: write a memo straight from the top bar. */
+.memoBtn {
+  flex: none;
+  height: 46px;
+  border-radius: 14px;
+  padding-inline: 18px;
 }

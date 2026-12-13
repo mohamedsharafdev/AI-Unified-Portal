@@ -93,3 +93,29 @@
 .scanNote {
   color: var(--mantine-color-yellow-9);
 }
+
+/* The form's fields on a six-column row: full, half or a third of it on wide screens; one per row on phones. */
+.gridBox {
+  container-type: inline-size;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--mantine-spacing-lg) var(--mantine-spacing-md);
+}
+
+.cell {
+  grid-column: span 6;
+  min-width: 0;
+
+  @container (min-width: 34em) {
+    &[data-width='half'] {
+      grid-column: span 3;
+    }
+
+    &[data-width='third'] {
+      grid-column: span 2;
+    }
+  }
+}

@@ -1,0 +1,35 @@
+/* Chosen units stay on one line; when they do not fit, the line scrolls sideways. */
+.oneLine {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  & > * {
+    flex: none;
+  }
+
+  & input {
+    min-width: 7rem;
+  }
+}
+
+.input {
+  min-height: rem(42px);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.code {
+  margin-inline-start: auto;
+  flex: none;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: rem(11.5px);
+  color: var(--app-text-muted);
+  direction: ltr;
+}

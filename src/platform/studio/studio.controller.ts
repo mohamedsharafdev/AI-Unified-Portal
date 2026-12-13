@@ -158,8 +158,13 @@ export class StudioController {
 
   @Post('changes/:id/submit')
   @HttpCode(200)
-  submit(@Param('id', ParseUUIDPipe) id: string) {
-    return this.studio.submit(id);
+  submit(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.studio.submit(id, body);
+  }
+
+  @Get('changes/:id/reviewers')
+  reviewers(@Param('id', ParseUUIDPipe) id: string) {
+    return this.studio.reviewers(id);
   }
 
   @Post('changes/:id/reopen')

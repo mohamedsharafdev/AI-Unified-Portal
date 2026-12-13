@@ -19,14 +19,14 @@ export const serviceKeywords = z.object({ en: z.array(keyword).max(30).default([
 export type ServiceKeywords = z.infer<typeof serviceKeywords>;
 
 /**
- * Two to five capital letters, like the request types' own prefixes (REQ), or two 2-letter parts,
- * department then service (HR-LV), numbered by year: HR-LV-2026-00123. Shared prefixes share one counter.
+ * Two to five capital letters, like the request types' own prefixes (REQ), or two parts of 2 to 5
+ * letters each, department then service (HR-LV, FIN-PROC), numbered by year: FIN-PROC-2026-00123. Shared prefixes share one counter.
  */
 export const numberPrefix = z
   .string()
   .trim()
   .transform((v) => v.toUpperCase())
-  .pipe(z.string().regex(/^([A-Z]{2,5}|[A-Z]{2}-[A-Z]{2})$/, 'Use XX-XX (such as HR-LV) or 2 to 5 letters, A to Z'));
+  .pipe(z.string().regex(/^([A-Z]{2,5}|[A-Z]{2,5}-[A-Z]{2,5})$/, 'Use two parts of 2 to 5 letters (such as HR-LV or FIN-PROC), or 2 to 5 letters, A to Z'));
 
 export const serviceVersionInput = z.object({
   code,

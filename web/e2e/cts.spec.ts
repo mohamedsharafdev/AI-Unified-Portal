@@ -28,10 +28,13 @@ test('Internal memo: write, approve from the inbox, official number, delivered f
   await to.fill('Finance');
   await layla.getByRole('option', { name: 'Finance' }).click();
   await layla.keyboard.press('Escape');
-  await layla.locator('input[type=file]').setInputFiles(path.join(here, 'support/memo.docx'));
+  await layla.locator('input[type=file][accept*=".docx"]').setInputFiles(path.join(here, 'support/memo.docx'));
   await expect(layla.getByText('New version saved')).toBeVisible();
   await expectAccessible(layla, 'memo page');
-  await layla.getByRole('button', { name: 'Send for approval' }).click();
+  // The memo's approval workflow from the Studio, then start it.
+  await layla.getByRole('combobox', { name: 'Workflow' }).click();
+  await layla.getByRole('option', { name: 'Memo approval' }).click();
+  await layla.getByRole('button', { name: 'Start workflow' }).click();
   await expect(layla.getByText('Awaiting approval').first()).toBeVisible({ timeout: 15_000 });
 
   // The approver: one click on the row shows only the memo beside the inbox; the decision is on the memo page.

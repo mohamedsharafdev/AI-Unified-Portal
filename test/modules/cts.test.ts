@@ -334,7 +334,7 @@ describe('CTS: correspondence tables and visibility', () => {
 
   describe('the memo details and preview', () => {
     const word = () => new CtsWordService(database(), loadConfig());
-    const memos = () => new CtsMemoService(word(), approvals, loadConfig());
+    const memos = () => new CtsMemoService(word(), approvals, catalog, loadConfig());
 
     it('keeps the details the author sets, refuses the same person in To and CC, and previews them filled into the Word file', async () => {
       const r = await write('Preview me');
@@ -448,7 +448,7 @@ describe('CTS: correspondence tables and visibility', () => {
       expect(seen[d[0]!.id]).toBeUndefined();
       expect((await asUser(t, t.alice, () => cts.summaries([r.id])))[r.id]).toMatchObject({ referenceNo: row.reference_no, purpose: null });
       // Recipients now read the memo.
-      const memo = new CtsMemoService(new CtsWordService(database(), loadConfig()), approvals, loadConfig());
+      const memo = new CtsMemoService(new CtsWordService(database(), loadConfig()), approvals, catalog, loadConfig());
       expect(await asUser(t, u.outsider!, () => memo.view(r.id))).toMatchObject({
         id: r.id,
         referenceNo: row.reference_no,

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { z } from 'zod';
 import { ApprovalService } from '../../platform/approval/public-api';
+import { CatalogService } from '../../platform/catalog/public-api';
 import { detectLanguage, libreOfficePdf, type PdfConverter, renderDocx, type SignatureTable } from '../../platform/documents/public-api';
 import { APP_CONFIG, type AppConfig } from '../../platform/shared/config/config';
 import { currentDbContext, currentTx } from '../../platform/shared/database/request-context';
@@ -112,6 +113,7 @@ export class CtsMemoService {
   constructor(
     private readonly word: CtsWordService,
     private readonly approvals: ApprovalService,
+    private readonly catalog: CatalogService,
     @Inject(APP_CONFIG) config: AppConfig,
     @Optional() @Inject(CTS_PDF_CONVERTER) toPdf?: PdfConverter,
   ) {
@@ -313,6 +315,23 @@ export class CtsMemoService {
     return pdf;
   }
 
+  /**
+   * The approval route the Studio defines for this memo's service, as it would run for its author:
+   * each stage with who would approve. Shown before sending so the author can see (and pick) it.
+   */
+  async route(id: string): Promise<{ key: string; name: string; nameAr: string | null; approvers: string[] }[]> {
+    const memo = await this.row(id);
+    const { rows } = await currentTx().query<{ sv: string | null }>(
+      `SELECT service_version_id AS sv FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2`,
+      [currentDbContext().tenantId, id],
+    );
+    const flowId = rows[0]?.sv ? (await this.catalog.getVersion(rows[0].sv)).approvalDefinitionVersionId : null;
+    const flow = flowId ? await this.approvals.getDefinitionVersion(flowId) : null;
+    if (!flow) return [];
+    const run = await this.approvals.dryRun(flow.spec, memo.opened_by ?? currentDbContext().userId!, memo.form_data ?? {});
+    return run.stages.filter((s) => s.applies).map((s) => ({ key: s.key, name: s.name, nameAr: s.nameAr ?? null, approvers: s.approvers }));
+  }
+
   // ------------------------------------------------------------------ internals
 
   private values(m: MemoView, lang: 'ar' | 'en'): Record<string, string> {
@@ -329,7 +348,8 @@ export class CtsMemoService {
       designated: designated ? name(designated) : '',
       subject: m.subject,
       date,
-      reference: m.referenceNo ?? (ar ? 'يُحدد عند الإرسال' : 'Assigned when sent'),
+      // Until the first approval gives it its counter: the fixed part, with the counter left blank.
+      reference: m.referenceNo ?? (m.from.shortCode ? `\u200e${m.from.shortCode}/${m.documentDate.slice(0, 4)}/____\u200e` : ''),
       author: m.author.name,
       author_department: name(m.from),
       classification:

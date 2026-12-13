@@ -32,7 +32,15 @@ export function MemoTracking({
   memo: m,
   approval,
   nameOf,
+  extra = [],
 }: {
+  /** Actions taken outside an approval workflow (transfer, sign, copies), each as a level of the tree. */
+  extra?: {
+    key: string;
+    label: string;
+    afterStage?: string;
+    people: { userId?: string; name: string; role: string; status: string; done: boolean; when: string }[];
+  }[];
   opened: boolean;
   onClose: () => void;
   memo: MemoView;
@@ -138,20 +146,27 @@ export function MemoTracking({
           <Card p={author} icon={<IconMail size={14} />} />
         </Level>
         {approval
-          ? stages.map((s) => (
+          ? stages.flatMap((s) => [
               <Level key={s.key} label={s.name}>
                 {s.people.map((p) => (
                   <Card key={p.key} p={p} />
                 ))}
-              </Level>
-            ))
-          : m.state === 'draft' && (
+              </Level>,
+              ...extra.filter((x) => x.afterStage === s.key).map((x) => <ExtraLevel key={x.key} x={x} at={at} />),
+            ])
+          : m.state === 'draft' &&
+            extra.length === 0 && (
               <li className={classes.level}>
                 <Text size="sm" c="var(--app-text-muted)" ta="center" className={classes.hint}>
                   {t('cts.track.afterSend')}
                 </Text>
               </li>
             )}
+        {extra
+          .filter((x) => !x.afterStage || !approval)
+          .map((x) => (
+            <ExtraLevel key={x.key} x={x} at={at} />
+          ))}
         <Level label={t('cts.track.delivery')}>
           {delivered.length ? (
             delivered.map((p) => <Card key={p.key} p={p} />)
@@ -163,6 +178,21 @@ export function MemoTracking({
         </Level>
       </ol>
     </Modal>
+  );
+}
+
+type Extra = NonNullable<Parameters<typeof MemoTracking>[0]['extra']>[number];
+
+function ExtraLevel({ x, at }: { x: Extra; at: (iso: string) => string | null }) {
+  return (
+    <Level label={x.label}>
+      {x.people.map((p, i) => (
+        <Card
+          key={i}
+          p={{ key: `${x.key}-${i}`, userId: p.userId, name: p.name, role: p.role, tone: p.done ? 'done' : 'info', status: p.status, when: at(p.when) }}
+        />
+      ))}
+    </Level>
   );
 }
 

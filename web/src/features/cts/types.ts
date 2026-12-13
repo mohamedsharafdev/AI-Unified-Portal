@@ -49,6 +49,8 @@ export interface CtsUnit {
   nameAr: string | null;
   shortCode: string | null;
   parentId: string | null;
+  /** The unit's manager: filled in as the designated person when the unit is the recipient. */
+  headUserId?: string | null;
 }
 
 /** A recipient as the pickers hold it: a department or a person. */

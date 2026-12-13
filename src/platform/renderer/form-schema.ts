@@ -31,6 +31,8 @@ const commonField = z.object({
   default: z.unknown().optional(),
   /** Value set by the server from the requester's SSO profile (read-only). */
   prefill: z.string().optional(),
+  /** How much of a desktop form row the field takes; phones always show one field per row. */
+  width: z.enum(['full', 'half', 'third']).optional(),
   /**
    * Filled in the browser from an invoice attached in an earlier attachment field: the
    * ZATCA QR code first, then the PDF's text, then text recognition on the picture. The
@@ -90,6 +92,8 @@ export interface FieldSpec {
   default?: unknown;
   prefill?: string;
   fromInvoice?: { attachment: string; read: InvoicePart; anchors?: string[] };
+  /** Desktop width: half or a third of the row (full when absent). */
+  width?: 'half' | 'third';
   /** Type-specific settings, validated by the field type. */
   config: Record<string, unknown>;
 }
@@ -116,7 +120,7 @@ export function validateFormSchema(input: unknown, types: FieldTypeRegistry): { 
   const fields: FieldSpec[] = [];
   parsed.data.fields.forEach((raw, i) => {
     const at = `fields.${i}`;
-    const { key, type, label, help, required, requiredWhen, visibleWhen, readOnly, default: dflt, prefill, fromInvoice } = raw;
+    const { key, type, label, help, required, requiredWhen, visibleWhen, readOnly, default: dflt, prefill, fromInvoice, width } = raw;
     if (fromInvoice) {
       const src = parsed.data.fields.findIndex((f) => f.key === fromInvoice.attachment);
       if (src < 0 || src >= i || parsed.data.fields[src]!.type !== 'attachment') {
@@ -168,6 +172,7 @@ export function validateFormSchema(input: unknown, types: FieldTypeRegistry): { 
       readOnly: (readOnly ?? false) || prefill !== undefined, default: dflt, config,
       ...(prefill !== undefined ? { prefill } : {}),
       ...(fromInvoice ? { fromInvoice } : {}),
+      ...(width && width !== 'full' ? { width } : {}),
     });
   });
   const access = parsed.data.access;

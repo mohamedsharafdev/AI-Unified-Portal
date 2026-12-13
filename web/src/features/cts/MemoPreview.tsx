@@ -10,25 +10,42 @@ import classes from './MemoPage.module.css';
  * approvals so far, and makes a PDF with the same engine as the final document; the pages are
  * drawn here with pdf.js, so nothing depends on the browser's own PDF viewer.
  */
-export function MemoPreview({ id, stamp, version, fit }: { id: string; stamp: string; version?: number; fit: 'width' | 'page' }) {
-  const { t } = useTranslation();
+export function MemoPreview({ id, stamp, version, fit, zoom = 1 }: { id: string; stamp: string; version?: number; fit: 'width' | 'page'; zoom?: number }) {
   const { api } = useSession();
-  const host = useRef<HTMLDivElement>(null);
-  const [pages, setPages] = useState(0);
   const pdf = useQuery({
     queryKey: ['cts', 'preview', id, stamp, version ?? 'current'],
     queryFn: async () => (await api.file(`/cts/letters/${id}/preview${version ? `?version=${version}` : ''}`)).blob.arrayBuffer(),
     staleTime: Infinity,
     retry: 1,
   });
+  return <PdfPages data={pdf.data} loading={pdf.isLoading} error={pdf.isError} fit={fit} zoom={zoom} />;
+}
+
+/** PDF pages drawn with pdf.js in the preview's scrollable region (the memo, or a PDF attachment). */
+export function PdfPages({
+  data,
+  loading,
+  error,
+  fit,
+  zoom = 1,
+}: {
+  data?: ArrayBuffer;
+  loading?: boolean;
+  error?: boolean;
+  fit: 'width' | 'page';
+  zoom?: number;
+}) {
+  const { t } = useTranslation();
+  const host = useRef<HTMLDivElement>(null);
+  const [pages, setPages] = useState(0);
   useEffect(() => {
     const el = host.current;
-    if (!el || !pdf.data) return;
+    if (!el || !data) return;
     let cancelled = false;
     void (async () => {
       const pdfjs = await import('pdfjs-dist');
       pdfjs.GlobalWorkerOptions.workerSrc = '/ocr/pdf.worker.min.mjs';
-      const doc = await pdfjs.getDocument({ data: new Uint8Array(pdf.data.slice(0)) }).promise;
+      const doc = await pdfjs.getDocument({ data: new Uint8Array(data.slice(0)) }).promise;
       if (cancelled) return;
       const canvases: HTMLCanvasElement[] = [];
       for (let n = 1; n <= doc.numPages; n++) {
@@ -50,17 +67,24 @@ export function MemoPreview({ id, stamp, version, fit }: { id: string; stamp: st
     return () => {
       cancelled = true;
     };
-  }, [pdf.data, t]);
+  }, [data, t]);
 
   return (
     // A scrollable region: reachable from the keyboard so the pages can be scrolled without a mouse.
-    <div className={classes.canvas} data-fit={fit} tabIndex={0} role="region" aria-label={t('cts.preview.label')}>
-      {pdf.isLoading && (
+    <div
+      className={classes.canvas}
+      data-fit={fit}
+      style={{ '--zoom': zoom } as React.CSSProperties}
+      tabIndex={0}
+      role="region"
+      aria-label={t('cts.preview.label')}
+    >
+      {loading && (
         <Center className={classes.stageNote}>
           <Loader size="sm" />
         </Center>
       )}
-      {pdf.isError && (
+      {error && (
         <Center className={classes.stageNote}>
           <Text c="dimmed" size="sm">
             {t('cts.preview.unavailable')}

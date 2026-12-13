@@ -1,24 +1,41 @@
-import { Loader, MultiSelect } from '@mantine/core';
-import { useDebouncedValue } from '@mantine/hooks';
+import { MultiSelect, Select, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { DirectoryUser } from '../../api/types';
 import { useApi } from '../../app/session';
-import { useUserNames } from '../../components/useUserNames';
+import classes from './RecipientPicker.module.css';
 import type { CtsUnit, Target } from './types';
 
 const keyOf = (x: Target) => ('unitId' in x ? `u:${x.unitId}` : `p:${x.userId}`);
-const targetOf = (k: string): Target => (k.startsWith('u:') ? { unitId: k.slice(2) } : { userId: k.slice(2) });
 
 export function useCtsUnits() {
   const api = useApi();
   return useQuery({ queryKey: ['cts', 'units'], queryFn: () => api.get<CtsUnit[]>('/cts/units'), staleTime: 5 * 60_000 });
 }
 
+/** The organisation tree, flattened in order (parent, then its units), with each unit's depth. */
+function treeOrder(units: CtsUnit[]): { u: CtsUnit; depth: number }[] {
+  const ids = new Set(units.map((u) => u.id));
+  const kids = new Map<string | null, CtsUnit[]>();
+  for (const u of units) {
+    const p = u.parentId && ids.has(u.parentId) ? u.parentId : null;
+    kids.set(p, [...(kids.get(p) ?? []), u]);
+  }
+  const out: { u: CtsUnit; depth: number }[] = [];
+  const walk = (p: string | null, depth: number) => {
+    for (const u of kids.get(p) ?? []) {
+      out.push({ u, depth });
+      walk(u.id, depth + 1);
+    }
+  };
+  walk(null, 0);
+  return out;
+}
+
 /**
- * Departments and people in one box: departments are listed straight away, people appear as
- * you type (name or email, at least 2 characters). Used for To and CC.
+ * To and CC: units of the organisation structure only (sectors, departments, sections), shown as
+ * the tree with their short codes. The choices stay on one line; more than fit scroll sideways.
+ * A person who must act is chosen in "Designated person".
  */
 export function RecipientPicker({
   value,
@@ -29,6 +46,9 @@ export function RecipientPicker({
   disabled,
   exclude = [],
   placeholder,
+  single,
+  onPick,
+  inPopover,
 }: {
   value: Target[];
   onChange: (v: Target[]) => void;
@@ -38,33 +58,58 @@ export function RecipientPicker({
   disabled?: boolean;
   exclude?: Target[];
   placeholder?: string;
+  /** One unit only (the recipient); onChange then also gets the unit, for its manager. */
+  single?: boolean;
+  onPick?: (unit: CtsUnit | null) => void;
+  inPopover?: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const api = useApi();
   const units = useCtsUnits();
   const [search, setSearch] = useState('');
-  const [q] = useDebouncedValue(search.trim(), 250);
-  const people = useQuery({
-    queryKey: ['directory', q],
-    queryFn: () => api.get<DirectoryUser[]>('/directory/users', { q, limit: 10 }),
-    enabled: q.length >= 2,
-    staleTime: 60_000,
-  });
   const chosen = value.map(keyOf);
-  const nameOf = useUserNames(value.filter((x): x is { userId: string } => 'userId' in x).map((x) => x.userId));
   const skip = new Set(exclude.map(keyOf));
-  const unitLabel = (u: CtsUnit) => (i18n.language === 'ar' && u.nameAr) || u.name;
-  const unitItems = (units.data ?? []).map((u) => ({ value: `u:${u.id}`, label: unitLabel(u) })).filter((x) => !skip.has(x.value));
-  const personItems = (people.data ?? []).map((p) => ({ value: `p:${p.id}`, label: p.displayName })).filter((x) => !skip.has(x.value));
-  // People already chosen keep their names even when they are not in the current search.
-  for (const k of chosen) {
-    if (k.startsWith('p:') && !personItems.some((x) => x.value === k)) personItems.unshift({ value: k, label: nameOf(k.slice(2)) });
-  }
+  const name = (u: CtsUnit) => (i18n.language === 'ar' && u.nameAr) || u.name;
+  const tree = useMemo(() => treeOrder(units.data ?? []), [units.data]);
+  const meta = new Map(tree.map(({ u, depth }) => [`u:${u.id}`, { u, depth }]));
   const needle = search.trim().toLowerCase();
-  const data = [
-    { group: t('cts.pick.departments'), items: unitItems.filter((x) => !needle || x.label.toLowerCase().includes(needle) || chosen.includes(x.value)) },
-    { group: t('cts.pick.people'), items: personItems },
-  ].filter((g) => g.items.length > 0);
+  const data = tree
+    .filter(({ u }) => !skip.has(`u:${u.id}`))
+    .filter(
+      ({ u }) => single || !needle || [u.name, u.nameAr ?? '', u.shortCode ?? ''].some((s) => s.toLowerCase().includes(needle)) || chosen.includes(`u:${u.id}`),
+    )
+    .map(({ u }) => ({ value: `u:${u.id}`, label: name(u) }));
+  const renderOption = ({ option }: { option: { value: string; label: string } }) => {
+    const x = meta.get(option.value);
+    return (
+      <div className={classes.option} style={{ paddingInlineStart: `${(x?.depth ?? 0) * 16}px` }}>
+        <Text size="sm" fw={x?.depth ? 400 : 600} truncate="end">
+          {option.label}
+        </Text>
+      </div>
+    );
+  };
+  if (single) {
+    const current = chosen.find((k) => k.startsWith('u:')) ?? null;
+    return (
+      <Select
+        label={label}
+        description={description}
+        required={required}
+        disabled={disabled}
+        data={data}
+        value={current}
+        onChange={(k) => {
+          onChange(k ? [{ unitId: k.slice(2) }] : []);
+          onPick?.(k ? (meta.get(k)?.u ?? null) : null);
+        }}
+        searchable
+        placeholder={placeholder}
+        nothingFoundMessage={t('cts.pick.nothing')}
+        maxDropdownHeight={300}
+        renderOption={renderOption}
+      />
+    );
+  }
   return (
     <MultiSelect
       label={label}
@@ -72,17 +117,20 @@ export function RecipientPicker({
       required={required}
       disabled={disabled}
       data={data}
-      value={chosen}
-      onChange={(keys) => onChange(keys.map(targetOf))}
+      value={chosen.filter((k) => k.startsWith('u:'))}
+      onChange={(keys) => onChange([...value.filter((x) => 'userId' in x), ...keys.map((k) => ({ unitId: k.slice(2) }))])}
       searchable
       searchValue={search}
       onSearchChange={setSearch}
       filter={({ options }) => options}
       placeholder={value.length ? undefined : placeholder}
-      nothingFoundMessage={q.length >= 2 && !people.isFetching ? t('cts.pick.nothing') : undefined}
-      rightSection={people.isFetching ? <Loader size={14} /> : undefined}
+      nothingFoundMessage={t('cts.pick.nothing')}
       hidePickedOptions
-      maxDropdownHeight={280}
+      maxDropdownHeight={300}
+      classNames={{ pillsList: classes.oneLine, input: classes.input }}
+      // Inside a popover the list stays in it, so picking does not close the popover.
+      comboboxProps={inPopover ? { withinPortal: false } : undefined}
+      renderOption={renderOption}
     />
   );
 }

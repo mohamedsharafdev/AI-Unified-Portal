@@ -668,9 +668,9 @@
       "pickForm": "Choose a form: the one it used belongs to another change.",
       "pickFlow": "Choose a flow: the one it used belongs to another change.",
       "numberPrefix": "Reference prefix",
-      "numberPrefixHelp": "Two parts of 2 letters, XX-XX: the department, then the service, such as HR-LV for HR leave. Numbers add the year they are sent in and a counter that starts again each year (HR-LV-2026-00001). Leave empty for the standard REQ numbers.",
+      "numberPrefixHelp": "Department, a dash, then the service, 2 to 5 letters on each side, such as HR-LV or FIN-PROC. Numbers add the year they are sent in and a counter that starts again each year (FIN-PROC-2026-00001). Leave empty for the standard REQ numbers.",
       "numberPrefixExample": "Requests will be numbered like {{example}}",
-      "numberPrefixShort": "Use the form XX-XX, such as HR-LV."
+      "numberPrefixShort": "Use 2 to 5 letters, a dash, then 2 to 5 letters, such as HR-LV or FIN-PROC."
     },
     "audience": {
       "who": "Who",
@@ -935,7 +935,21 @@
       "hoursShort": "{{n}} h",
       "insertHere": "Add a stage here",
       "startHint": "The requester sends the form",
-      "endHint": "The request moves on"
+      "endHint": "The request moves on",
+      "comments": "Comment on each action",
+      "commentsHint": "Choose for each action whether the approver sees a comment box, and whether it must be filled.",
+      "commentMode": {
+        "off": "None",
+        "shown": "Optional",
+        "required": "Required"
+      },
+      "commentAction": {
+        "approve": "Approve",
+        "reject": "Reject",
+        "return": "Return",
+        "assign": "Assign",
+        "copy": "Send a copy"
+      }
     },
     "roles": {
       "title": "Studio roles",
@@ -1010,7 +1024,9 @@
       "dashboard": "Dashboard",
       "dashboardHint": "Open and overdue requests, directory sync, delivery problems and module reports.",
       "settings": "Organisation settings",
-      "settingsHint": "Name, logo and colour, web address, working week and holidays."
+      "settingsHint": "Name, logo and colour, web address, working week and holidays.",
+      "memoTemplates": "Memo templates",
+      "memoTemplatesHint": "Your letterheads as Word files: who may use each, and the default."
     },
     "people": {
       "title": "People",
@@ -1424,7 +1440,17 @@
       "holidayDate": "Date",
       "holidayName": "Name",
       "addHoliday": "Add holiday",
-      "holidayAdded": "Holiday added."
+      "holidayAdded": "Holiday added.",
+      "memoTemplate": "Memo template",
+      "memoTemplateHint": "A Word file with your letterhead (logo, header, footer, background). Every new memo starts on it, with the printed details and the body added on the page.",
+      "memoTemplateNone": "None yet: memos start on a plain page.",
+      "memoTemplateSet": "Set {{date}} · {{size}} KB",
+      "memoTemplateUpload": "Upload a Word file",
+      "memoTemplateReplace": "Replace",
+      "memoTemplateDownload": "Download",
+      "memoTemplateTry": "Try it on a new memo",
+      "memoTemplateSaved": "Memo template saved. New memos start on it.",
+      "memoTemplateRemoved": "Memo template removed"
     },
     "guide": {
       "backToService": "Back to the service",
@@ -1473,7 +1499,13 @@
       },
       "review": {
         "includes": "Sent for review together",
-        "send": "Send for review"
+        "send": "Send for review",
+        "reviewer": "Reviewer",
+        "reviewerHint": "A publisher of this app. Only they get the email, and their name shows on the service until they review it.",
+        "reviewerPick": "Choose who reviews it",
+        "noReviewers": "No publisher can review this yet. Ask a Studio admin to give someone the publisher role.",
+        "willReview": "{{name}} will review and publish it",
+        "waitingFor": "Waiting for {{name}} to review it"
       },
       "inReviewTitle": "Waiting for review",
       "inReview": "Sent for review on {{date}}. Editing is locked until a publisher publishes it or sends it back.",
@@ -1825,6 +1857,58 @@
       "openLibrary": "Open the library",
       "designOne": "This service needs a different approval: design one",
       "editHere": "Change this approval"
+    },
+    "canvas": {
+      "empty": "No fields yet. Add one from the list on the side.",
+      "tools": "Tools for {{name}}",
+      "settings": "Settings",
+      "drag": "Drag to move",
+      "json": "Edit as JSON",
+      "clone": "Clone",
+      "remove": "Remove",
+      "width": "Width on a desktop",
+      "w": {
+        "full": "Full row",
+        "half": "Half",
+        "third": "Third"
+      },
+      "jsonTitle": "{{name}} as JSON",
+      "jsonApply": "Apply",
+      "jsonBad": "This is not valid JSON.",
+      "jsonShape": "A field needs at least a key and a type.",
+      "newRequest": "New request",
+      "view": "View",
+      "views": {
+        "design": "Design",
+        "split": "Design + preview",
+        "preview": "Preview"
+      }
+    },
+    "memoTemplates": {
+      "title": "Memo templates",
+      "subtitle": "Letterheads as Word files. Memos are written on them: the letterhead stays the same on every page and at every stage, and only the body changes.",
+      "add": "Add a template",
+      "empty": "No templates yet. Memos start on a plain page until you add one.",
+      "added": "Template added. Give it a name and choose who may use it.",
+      "saved": "Template saved",
+      "replaced": "Word file replaced. New memos start on it.",
+      "removed": "Template removed",
+      "defaultSet": "Default template set",
+      "default": "Default",
+      "edit": "Name and departments",
+      "makeDefault": "Make default",
+      "replace": "Replace the Word file",
+      "download": "Download",
+      "remove": "Remove",
+      "more": "More for {{name}}",
+      "for": "For",
+      "everyone": "Everyone",
+      "active": "In use",
+      "nameEn": "Name (English)",
+      "nameAr": "Name (Arabic)",
+      "departments": "Departments",
+      "departmentsHint": "Who may use it, with their sub-departments. Leave empty for everyone.",
+      "alwaysActive": "Always in use"
     }
   },
   "cw": {
@@ -2246,8 +2330,8 @@
     "pick": {
       "departments": "Departments",
       "people": "People",
-      "nothing": "No one found",
-      "placeholder": "Add a department or person…"
+      "nothing": "No department found",
+      "placeholder": "Add a department…"
     },
     "priority": {
       "normal": "Normal",
@@ -2272,7 +2356,13 @@
       "pages_other": "{{count}} pages",
       "unavailable": "The preview cannot be shown right now. Download the Word file instead.",
       "version": "Version",
-      "label": "The memo as it will be sent"
+      "label": "The memo as it will be sent",
+      "versions": "Versions",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "latest": "Latest",
+      "attachments_one": "{{count}} attachment",
+      "attachments_other": "{{count}} attachments"
     },
     "track": {
       "path": "Approval path",
@@ -2343,7 +2433,18 @@
     "decide": {
       "label": "Your decision · {{stage}}",
       "yourTurn": "Your turn",
-      "for": "On behalf of {{name}}"
+      "for": "On behalf of {{name}}",
+      "assign": "Assign",
+      "copy": "Send a copy",
+      "copyTo": "Send a copy to",
+      "copySend": "Send copy",
+      "copySent": "Copy sent",
+      "copyBy": "Copy from {{name}}",
+      "return": "Return",
+      "copyPeople": "People",
+      "copyUnits": "Departments",
+      "commentRequired": "Write the reason (required)",
+      "commentOptional": "Add a comment (optional)"
     },
     "tracking": {
       "start": "Started",
@@ -2356,6 +2457,144 @@
       "unread": "Not opened yet",
       "onSend": "Gets it when sent",
       "whoLater": "Decided when it reaches this stage"
+    },
+    "attach": {
+      "title": "Attachments and links",
+      "files": "Attach files",
+      "link": "Link memo or case",
+      "searchHint": "Number or words from a memo or case",
+      "nothing": "Nothing found",
+      "none": "No attachments or links yet",
+      "remove": "Remove",
+      "pager": "Memo and attachments",
+      "prev": "Previous",
+      "next": "Next",
+      "memo": "Memo",
+      "nOfM": "Attachment {{n}} of {{total}}",
+      "noPreview": "No preview for this file type"
+    },
+    "newMemoShort": "New memo",
+    "route": {
+      "title": "Route",
+      "approval": "Approval path",
+      "transfer": "Transfer",
+      "nobody": "No one found",
+      "include": "Include {{name}}",
+      "fromStudio": "Approvers as defined in the Studio for this memo. Untick a stage to skip it.",
+      "change": "Change",
+      "transferTo": "Transfer to people…",
+      "transferTitle": "Transfer the memo",
+      "people": "Transfer to",
+      "peopleHint": "Type a name or email",
+      "purposeLabel": "Purpose",
+      "comment": "Comment",
+      "save": "Save",
+      "purpose": {
+        "action": "For action",
+        "info": "For information",
+        "signature": "For signature",
+        "review": "For review"
+      }
+    },
+    "transferSend": "Transfer",
+    "workflow": {
+      "title": "Workflow",
+      "none": "None",
+      "noneHint": "No approval workflow: act directly from the bar under the memo (transfer, sign, sign & transfer).",
+      "studio": "Workflows from the Studio",
+      "everyone": "All departments",
+      "action": {
+        "transfer": "Transfer",
+        "sign": "Sign",
+        "signTransfer": "Sign & transfer"
+      },
+      "dialog": {
+        "action": "Transfer the memo",
+        "review": "Send for review",
+        "signature": "Request a signature",
+        "info": "Send for information"
+      },
+      "signers": "Who signs",
+      "reviewers": "Reviewers",
+      "start": "Start workflow",
+      "onPath": "Its stages are shown on the path at the top.",
+      "done": {
+        "sign": "Memo signed",
+        "transfer": "Memo transferred",
+        "signTransfer": "Memo signed and transferred"
+      },
+      "signed": "Signed"
+    },
+    "email": {
+      "button": "Send by email",
+      "title": "Send the signed memo by email",
+      "departments": "Departments",
+      "others": "Other email addresses",
+      "othersHint": "Press Enter after each address",
+      "subject": "Email subject",
+      "message": "Message",
+      "bodyDefault": "Dear colleagues,\n\nPlease find attached memo {{ref}}: {{subject}}.\n\nRegards,\n{{name}}",
+      "what": "What to send",
+      "memoOnly": "The memo only",
+      "memoOnlyHint": "The signed PDF with its approvals",
+      "withFiles": "The memo and its attachments",
+      "withFilesHint_one": "The signed PDF and {{count}} attachment",
+      "withFilesHint_other": "The signed PDF and {{count}} attachments",
+      "outgoing": "Attached to the email",
+      "signed": "Signed",
+      "total": "Total {{size}}",
+      "send": "Send email",
+      "sent_one": "Email sent to {{count}} recipient",
+      "sent_other": "Email sent to {{count}} recipients"
+    },
+    "actions": {
+      "pickWorkflow": "Choose a workflow to start",
+      "ready": "Ready to start: {{name}}",
+      "signed": "Signed · {{ref}}",
+      "print": "Print",
+      "pathHint": "Choose a workflow to see its path here",
+      "direct": "Transfer or sign directly, or choose a workflow",
+      "email": "Email",
+      "save": "Save",
+      "saved": "Saved"
+    },
+    "more": {
+      "label": "More",
+      "complete": "Complete",
+      "completeHint": "Closes the memo's work from where it stands. It shows in tracking.",
+      "completed": "Completed",
+      "completedToast": "Memo completed",
+      "remindSend": "Send a reminder",
+      "remindSet": "Remind me",
+      "remindTo": "Message to {{name}}",
+      "remindPlaceholder": "A short note (optional)",
+      "remindMe": "Remind me on",
+      "remindSent": "Reminder sent to {{name}}",
+      "remindSaved": "We'll remind you on {{date}}",
+      "consult": "Ask for an opinion",
+      "consultWho": "Ask",
+      "consultQuestion": "Your question",
+      "consultPlaceholder": "What do you want their opinion on?",
+      "consultSend": "Ask",
+      "consultSent": "Question sent to {{name}}",
+      "log": {
+        "copy": "Copy",
+        "remind": "Reminder",
+        "consult": "Opinion asked",
+        "complete": "Completed"
+      },
+      "by": {
+        "copy": "Copy from {{name}}",
+        "remind": "Reminder from {{name}}",
+        "consult": "Asked by {{name}}",
+        "complete": "Completed by {{name}}"
+      }
+    },
+    "template": {
+      "label": "Template",
+      "hint": "The letterhead the memo is written on. It can change until the memo is written in Word.",
+      "default": "default",
+      "changed": "Template changed"
     }
   }
 }

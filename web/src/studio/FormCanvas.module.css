@@ -1,0 +1,130 @@
+/* The form on a desktop page: a white sheet, fields on a six-column row. */
+.page {
+  width: 100%;
+  container-type: inline-size;
+  padding: var(--mantine-spacing-lg) var(--mantine-spacing-xl);
+  background: var(--app-surface);
+  border: 1px solid var(--app-card-border);
+  border-radius: var(--mantine-radius-md);
+}
+
+.head {
+  margin-bottom: var(--mantine-spacing-md);
+  padding-bottom: var(--mantine-spacing-sm);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+}
+
+.cell {
+  position: relative;
+  grid-column: span 6;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px dashed transparent;
+  border-radius: var(--mantine-radius-sm);
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+
+  @container (min-width: 34em) {
+    &[data-width='half'] {
+      grid-column: span 3;
+    }
+
+    &[data-width='third'] {
+      grid-column: span 2;
+    }
+  }
+
+  &:hover,
+  &:focus-within {
+    border-color: var(--mantine-color-brand-3);
+    background: rgb(37 99 235 / 3%);
+  }
+
+  &[data-selected] {
+    border: 1px solid var(--mantine-color-brand-5);
+    background: var(--mantine-color-brand-0);
+  }
+
+  &[data-dragging] {
+    z-index: 5;
+    opacity: 0.85;
+    box-shadow: 0 10px 28px rgb(15 42 92 / 18%);
+  }
+}
+
+/* The control is a picture of the field: clicks select it rather than reaching the input. */
+.control {
+  cursor: pointer;
+
+  & * {
+    pointer-events: none;
+  }
+
+  & :global(.mantine-Input-input:disabled) {
+    background: var(--app-surface);
+    color: var(--app-text-muted);
+    opacity: 1;
+    cursor: pointer;
+  }
+}
+
+.badges {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 12px;
+  color: var(--app-text-muted);
+}
+
+/* The field's tools: a small floating bar over its top corner, shown on hover or while selected. */
+.tools {
+  position: absolute;
+  top: -17px;
+  inset-inline-end: 10px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-card-border);
+  border-radius: var(--mantine-radius-sm);
+  box-shadow: 0 4px 14px rgb(15 42 92 / 14%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+
+  .cell:hover &,
+  .cell:focus-within &,
+  .cell[data-selected] & {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  & [data-active] {
+    background: var(--mantine-color-brand-0);
+    color: var(--mantine-color-brand-7);
+  }
+}
+
+.grab {
+  cursor: grab;
+  touch-action: none;
+}
+
+/* The field's settings, floating beside it. */
+.panel {
+  padding: var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-md);
+}
+
+.mono {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+}

@@ -58,8 +58,8 @@ test('Studio: build, check, review and publish a new service; it appears under S
 
   // Form Designer, inside the guided page.
   await expect(huda.getByRole('tab', { name: 'Fields' })).toBeVisible();
-  await huda.getByRole('button', { name: 'Add field' }).click();
-  await huda.getByRole('menuitem', { name: 'Number' }).click();
+  // The palette beside the canvas; a new field opens with its settings.
+  await huda.getByRole('region', { name: 'Add field' }).getByRole('button', { name: 'Number', exact: true }).click();
   await huda.getByLabel('Label (English)').fill('Number of boxes');
   await huda.getByLabel('Label (Arabic)').fill('عدد العلب');
   await huda.getByLabel('Key').fill('boxes');
@@ -100,6 +100,9 @@ test('Studio: build, check, review and publish a new service; it appears under S
   await huda.getByRole('button', { name: 'Run the test' }).click();
   await expect(huda.getByRole('cell', { name: 'Procurement' })).toBeVisible();
   await expect(huda.getByLabel(/Number of boxes/)).toBeVisible();
+  // The designer picks who reviews it.
+  await huda.getByPlaceholder('Choose who reviews it').click();
+  await huda.getByRole('option', { name: /Sara Khalil/ }).click();
   await huda.getByRole('button', { name: 'Send for review', exact: true }).click();
   await expect(huda.getByText('Waiting for review')).toBeVisible();
   await expect(huda.getByText('No problems found. Ready for review.')).toBeVisible();

@@ -50,3 +50,40 @@
     }
   }
 }
+
+/* In the action area under the memo: whose turn, then the actions, on one row of a fixed height. */
+.inline {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  width: 100%;
+  min-height: 36px;
+
+  & .actions {
+    flex: 1;
+    min-width: 0;
+    /* Fewer buttons than room: they sit together in the middle. */
+    justify-content: safe center;
+    /* A narrow screen scrolls the row sideways rather than wrapping it. */
+    overflow-x: auto;
+
+    & > * {
+      flex: none;
+    }
+
+    & :global(.mantine-Button-root) {
+      padding-inline: 12px;
+    }
+  }
+}
+
+/* The floating comment box above an action. */
+.box {
+  border-radius: var(--mantine-radius-md);
+}
+
+/* More actions: the menu button is also where its floating box points. */
+.moreAnchor {
+  display: inline-flex;
+  flex: none;
+}
