@@ -1,54 +1,47 @@
-import { Avatar, Card, Group, Text, Title } from '@mantine/core';
+import { Card, Group, Text, Title } from '@mantine/core';
 import { IconCheck, IconClock, IconCornerUpLeft, IconFileText, IconPaperclip, IconUserShare, IconX } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ApprovalView, AttachmentView, DirectoryUser } from '../../api/types';
-import { formatDate } from '../../app/format';
+import type { ApprovalView, AttachmentView, TaskDetail } from '../../api/types';
+import { formatDateTime } from '../../app/format';
 import { waited } from '../inbox/quick';
 import classes from './RequestAside.module.css';
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase();
-
-/** Who asked, and the two facts an approver looks for first. */
-export function RequesterCard({ user, name, service, submittedAt }: { user?: DirectoryUser; name: string; service?: string; submittedAt: string }) {
+/** The facts about the request an approver looks up: service, when, how urgent, how to reach the requester. */
+export function AboutCard({ task, email }: { task: TaskDetail; email?: string }) {
   const { t, i18n } = useTranslation();
   return (
-    <Card className={classes.card} padding={0} component="section" aria-label={t('request.requester')}>
-      <Group gap="md" wrap="nowrap" className={classes.who}>
-        <Avatar radius="md" size={48} color="brand" variant="light" aria-hidden>
-          {initials(name)}
-        </Avatar>
-        <div className={classes.whoText}>
-          <Text fw={600} truncate>
-            <bdi>{name}</bdi>
-          </Text>
-          {user?.email && (
-            <Text size="sm" c="var(--app-text-muted)" truncate dir="ltr" className={classes.email}>
-              {user.email}
-            </Text>
-          )}
-        </div>
+    <Card className={classes.card} padding={0} component="section" aria-labelledby="about-title">
+      <Group justify="space-between" className={classes.head}>
+        <Title order={2} size="h5" id="about-title">
+          {t('request.about')}
+        </Title>
       </Group>
-      <dl className={classes.facts}>
-        {service && (
+      <dl className={classes.about}>
+        {task.service?.name && (
           <div>
             <dt>{t('request.service')}</dt>
             <dd>
-              <bdi>{service}</bdi>
+              <bdi>{task.service.name}</bdi>
             </dd>
           </div>
         )}
         <div>
           <dt>{t('request.submittedOn')}</dt>
-          <dd>{formatDate(submittedAt, i18n.language)}</dd>
+          <dd>{formatDateTime(task.createdAt, i18n.language)}</dd>
         </div>
+        <div>
+          <dt>{t('request.priority')}</dt>
+          <dd>{t(`inbox.priority.${task.priority}`, { defaultValue: String(task.priority) })}</dd>
+        </div>
+        {email && (
+          <div>
+            <dt>{t('request.email')}</dt>
+            <dd dir="ltr" className={classes.email}>
+              <a href={`mailto:${email}`}>{email}</a>
+            </dd>
+          </div>
+        )}
       </dl>
     </Card>
   );
@@ -103,7 +96,7 @@ export function ActivityCard({
         name: nameOf(d.actor_id).split(' ')[0],
         defaultValue: `${nameOf(d.actor_id)} · ${d.decision}`,
       }),
-      sub: [d.on_behalf_of ? t('request.activity.for', { name: nameOf(d.on_behalf_of) }) : stageOf(d.actor_id), ago(d.decided_at)].filter(Boolean).join(' · '),
+      sub: d.on_behalf_of ? t('request.activity.for', { name: nameOf(d.on_behalf_of) }) : stageOf(d.actor_id),
       comment: d.comment || undefined,
     })),
     ...files.map((f) => ({
@@ -111,14 +104,14 @@ export function ActivityCard({
       icon: <IconPaperclip size={14} />,
       tone: 'plain' as const,
       title: t('request.activity.file', { name: f.fileName }),
-      sub: ago(f.createdAt),
+      sub: '',
     })),
     {
       at: submittedAt,
       icon: <IconFileText size={14} />,
       tone: 'plain' as const,
       title: t('request.activity.submitted'),
-      sub: `${nameOf(requester)} · ${ago(submittedAt)}`,
+      sub: nameOf(requester),
     },
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   if (waitingSince)
@@ -150,8 +143,14 @@ export function ActivityCard({
               <Text fw={600} size="sm">
                 <bdi>{e.title}</bdi>
               </Text>
-              <Text size="xs" c="var(--app-text-muted)">
-                <bdi>{e.sub}</bdi>
+              {e.sub && (
+                <Text size="xs" c="var(--app-text-muted)">
+                  <bdi>{e.sub}</bdi>
+                </Text>
+              )}
+              {/* Date and time of the action, with how long ago it was. */}
+              <Text size="xs" c="var(--app-text-muted)" className={classes.when}>
+                <time dateTime={e.at}>{formatDateTime(e.at, lng)}</time> · {ago(e.at)}
               </Text>
               {e.comment && (
                 <Text size="sm" className={classes.comment}>
@@ -162,6 +161,28 @@ export function ActivityCard({
           </li>
         ))}
       </ol>
+    </Card>
+  );
+}
+
+/** The approval path down the side panel, between who asked and what happened. */
+export function ApprovalCard({ approval, children }: { approval?: ApprovalView | null; children: ReactNode }) {
+  const { t } = useTranslation();
+  const stages = approval?.instance.stages ?? [];
+  const done = stages.filter((st) => approval!.steps.some((s) => s.stage_key === st.key && s.state === 'approved')).length;
+  return (
+    <Card className={classes.card} padding={0} component="section" aria-labelledby="path-title">
+      <Group justify="space-between" className={classes.head}>
+        <Title order={2} size="h5" id="path-title">
+          {t('request.approvalPath')}
+        </Title>
+        {stages.length > 0 && (
+          <Text size="sm" c="var(--app-text-muted)">
+            {t('request.pathDone', { done, total: stages.length })}
+          </Text>
+        )}
+      </Group>
+      <div className={classes.pathBody}>{children}</div>
     </Card>
   );
 }

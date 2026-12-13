@@ -51,6 +51,8 @@ export function Bootstrap({ children }: { children: ReactNode }) {
           await auth.signIn();
           return; // the browser is leaving for the IdP
         }
+        // Opening the portal (or coming back from sign-in) lands on the inbox; Home stays one click away.
+        if (window.location.pathname === '/') window.history.replaceState(null, '', '/tasks/inbox' + window.location.search);
         setPhase({ kind: 'ready', auth });
       } catch {
         setPhase({ kind: 'failed', auth });
@@ -129,7 +131,7 @@ function FullPage({ title, busy, action, actionLabel }: { title: string; busy?: 
   return (
     <Center mih="100dvh" p="lg" bg="var(--app-canvas)">
       <Stack align="center" gap="md" maw={420} ta="center">
-        <Text fw={600} c="brand.8" size="sm" tt="uppercase" lts={1}>
+        <Text fw={600} c="brand.7" size="sm">
           {name}
         </Text>
         {busy && <Loader size="sm" aria-hidden />}

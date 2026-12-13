@@ -43,7 +43,7 @@
   gap: 10px;
   padding: 12px var(--mantine-spacing-md);
   background: var(--mantine-color-brand-light);
-  color: var(--mantine-color-brand-8);
+  color: var(--mantine-color-brand-7);
   animation: app-enter var(--app-dur-2) var(--app-ease) both;
   overflow: hidden;
 

@@ -19,3 +19,16 @@
   border-color: var(--app-border);
   overflow-x: auto;
 }
+
+.openable {
+  cursor: pointer;
+
+  &[data-open] {
+    background: var(--mantine-color-brand-0);
+    box-shadow: inset 3px 0 0 var(--mantine-color-brand-6);
+  }
+}
+
+:where([dir='rtl']) .openable[data-open] {
+  box-shadow: inset -3px 0 0 var(--mantine-color-brand-6);
+}

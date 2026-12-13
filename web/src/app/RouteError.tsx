@@ -16,8 +16,8 @@ export function RouteError() {
         <EmptyState
           title={t('errors.generic')}
           action={
-            <Button component={Link} to="/" variant="default">
-              {t('nav.home')}
+            <Button component={Link} to="/tasks/inbox" variant="default">
+              {t('nav.inbox')}
             </Button>
           }
         />

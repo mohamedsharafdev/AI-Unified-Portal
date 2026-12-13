@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectAccessible, go, openMenuItem, signIn } from './support/portal';
+import { expectAccessible, go, signIn, openServices, openPortal } from './support/portal';
 
 /**
  * Phase 4: a Job Change Request (loaded from its JSON definition through the
@@ -23,7 +23,7 @@ async function openFromInbox(page: Page, number: string) {
   await expect
     .poll(
       async () => {
-        await openMenuItem(page, /Inbox|الوارد/);
+        await openPortal(page);
         return page.getByRole('link', { name: number }).count();
       },
       { timeout: 30_000 },
@@ -41,7 +41,7 @@ async function decide(page: Page, decision: RegExp, comment?: string) {
 test('Job change request: stage fields, return and resubmit, fulfilment, closure', async ({ browser }, info) => {
   test.skip(info.project.name === 'phone', 'the phone layout is checked by the Arabic run below');
   const layla = await signIn(browser, 'layla', 'en');
-  await openMenuItem(layla, /^Services$/);
+  await openServices(layla);
   await layla.getByRole('link', { name: /^Job change request/ }).click();
   await expect(layla.getByRole('heading', { level: 1, name: 'Job change request' })).toBeVisible();
   // Auto-filled from the sign-in (SSO) profile, read-only; approver-only fields are not on the form.
@@ -54,16 +54,18 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   await layla.getByLabel('Justification').fill('Has led the western region for two years.');
   await shot(layla, '01-new-request');
   await expectAccessible(layla, 'job change form');
-  await layla.getByRole('button', { name: 'Save draft and add files' }).click();
-  await layla.waitForURL(/\/drafts\//);
+  // Both files picked at once on the new form upload in place: no draft step, no navigation.
   const chooser = layla.waitForEvent('filechooser');
-  await layla.getByRole('button', { name: 'Add a file' }).click();
-  await (await chooser).setFiles({ name: 'appraisal.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 appraisal') });
-  await expect(layla.getByRole('button', { name: 'appraisal.pdf' })).toBeVisible({ timeout: 20_000 });
-  const chooser2 = layla.waitForEvent('filechooser');
-  await layla.getByRole('button', { name: 'Add a file' }).click();
-  await (await chooser2).setFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Notes from the appraisal meeting.') });
-  await expect(layla.getByRole('button', { name: 'notes.txt' })).toBeVisible({ timeout: 20_000 });
+  await layla.getByRole('button', { name: 'Add files' }).click();
+  await (
+    await chooser
+  ).setFiles([
+    { name: 'appraisal.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 appraisal') },
+    { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Notes from the appraisal meeting.') },
+  ]);
+  await expect(layla).toHaveURL(/\/services\//);
+  await expect(layla.getByRole('button', { name: 'appraisal.pdf', exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(layla.getByRole('button', { name: 'notes.txt', exact: true })).toBeVisible({ timeout: 20_000 });
   // The virus scan runs in the worker; the request can be sent once it is clean.
   await expect(layla.getByText(/Checking for viruses|جارٍ الفحص/)).toHaveCount(0, { timeout: 30_000 });
   await shot(layla, '02-draft-with-file');
@@ -80,7 +82,7 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   const omar = await signIn(browser, 'omar', 'en');
   await openFromInbox(omar, number);
   await expect(omar.getByText('Your input at this stage')).toBeVisible();
-  // Opening a file shows it under the answers; the decision and approval path stay below it.
+  // In the inbox preview a file opens under the answers; the decision and approval path stay below it.
   // Arrows (buttons or keys) step to the request's other file.
   await omar.getByRole('button', { name: 'appraisal.pdf', exact: true }).click();
   const viewer = omar.getByRole('region', { name: 'File: appraisal.pdf' });
@@ -93,6 +95,24 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   await expect(viewer).toBeVisible();
   await viewer.getByRole('button', { name: 'Close file' }).click();
   await expect(viewer).toHaveCount(0);
+
+  // On the full page the file takes the side panel's place, the request readable beside it;
+  // Esc or a click outside the file puts the panel (requester, approvals, activity) back.
+  await omar.getByRole('link', { name: 'Open the full page' }).click();
+  await expect(omar).toHaveURL(/\/requests\//);
+  await expect(omar.getByRole('heading', { name: 'Approval path', exact: true })).toBeVisible();
+  const notes = omar.getByRole('region', { name: 'Attachments' }).getByRole('button', { name: /^notes\.txt/ });
+  await notes.click();
+  await expect(omar.getByRole('region', { name: 'File: notes.txt' })).toBeVisible();
+  await expect(omar.getByRole('heading', { name: 'Approval path', exact: true })).toHaveCount(0);
+  await omar.keyboard.press('Escape');
+  await expect(omar.getByRole('region', { name: 'File: notes.txt' })).toHaveCount(0);
+  await expect(omar.getByRole('heading', { name: 'Approval path', exact: true })).toBeVisible();
+  await notes.click();
+  await expect(omar.getByRole('region', { name: 'File: notes.txt' })).toBeVisible();
+  await omar.getByRole('heading', { name: 'Request details' }).click();
+  await expect(omar.getByRole('region', { name: 'File: notes.txt' })).toHaveCount(0);
+  await omar.goBack();
   await decide(omar, /^Approve$/);
   await expect(omar.getByText(/Manager recommendation is required/)).toBeVisible();
   await pick(omar, /Manager recommendation/, 'Strongly support');
@@ -110,7 +130,7 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   await expect
     .poll(
       async () => {
-        await go(layla, '/');
+        await go(layla, '/tasks/inbox');
         await go(layla, requestPath);
         return layla.getByRole('heading', { name: 'Returned to you for changes' }).count();
       },
@@ -162,7 +182,7 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   await expect
     .poll(
       async () => {
-        await go(layla, '/');
+        await go(layla, '/tasks/inbox');
         await go(layla, requestPath);
         // The page renders a moment after the route changes: give it that moment before counting.
         return layla
@@ -185,7 +205,7 @@ test('Arabic on a phone: fish quotation with a file, branch manager, procurement
   test.skip(info.project.name !== 'phone', 'phone layout');
   const vp = { viewport: { width: 412, height: 915 }, isMobile: true };
   const layla = await signIn(browser, 'layla', 'ar', vp);
-  await openMenuItem(layla, /^الخدمات$/);
+  await openServices(layla);
   await layla.getByRole('link', { name: /^عرض سعر أسماك/ }).click();
   await expect(layla.getByLabel('الفرع')).toHaveValue('Jeddah');
   await layla.getByRole('textbox', { name: 'المورد', exact: true }).fill('صيد البحر الأحمر');
@@ -197,11 +217,11 @@ test('Arabic on a phone: fish quotation with a file, branch manager, procurement
   await layla.getByLabel('تاريخ التوريد').fill('2027-01-10');
   await shot(layla, 'ar-01-new-request');
   await expectAccessible(layla, 'fish form, Arabic phone');
-  await layla.getByRole('button', { name: 'حفظ كمسودة وإضافة ملفات' }).click();
-  await layla.waitForURL(/\/drafts\//);
+  // Picking the file on the new form uploads it in place.
   const chooser = layla.waitForEvent('filechooser');
-  await layla.getByRole('button', { name: 'إضافة ملف' }).click();
+  await layla.getByRole('button', { name: /^إضافة ملف/ }).click();
   await (await chooser).setFiles({ name: 'quote.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4 quote') });
+  await expect(layla).toHaveURL(/\/services\//);
   await expect(layla.getByRole('button', { name: 'quote.pdf' })).toBeVisible({ timeout: 20_000 });
   // The virus scan runs in the worker; the request can be sent once it is clean.
   await expect(layla.getByText(/Checking for viruses|جارٍ الفحص/)).toHaveCount(0, { timeout: 30_000 });

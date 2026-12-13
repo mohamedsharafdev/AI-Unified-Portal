@@ -104,7 +104,7 @@ test('Once a leave request is approved and complete, its letter downloads as a P
   await expect
     .poll(
       async () => {
-        await go(omar, '/');
+        await go(omar, '/tasks/inbox');
         await go(omar, requestPath);
         return omar.getByRole('region', { name: 'المستندات' }).isVisible();
       },
@@ -135,7 +135,7 @@ test('Once a leave request is approved and complete, its letter downloads as a P
     await expect(docs.getByText('ملف PDF غير جاهز')).toBeVisible();
   }
 
-  await go(layla, '/');
+  await go(layla, '/tasks/inbox');
   await go(layla, requestPath);
   await expect(layla.getByRole('region', { name: 'Documents' })).toBeVisible();
   await layla

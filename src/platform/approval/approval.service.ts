@@ -1,10 +1,58 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { z } from 'zod';
 import type { PoolClient } from 'pg';
 import { currentDbContext, currentTx } from '../shared/database/request-context';
 import { emitEvent, isPgError } from '../shared/database/sql';
 import { conflict, forbidden, invalid, notFound } from '../shared/errors/domain-error';
 import { compileCached } from '../shared/expression/expression';
-import { type ApprovalSnapshot, type ApprovalSpec, type ApproverRule, type SnapshotStage, routeFor, type SpecIssue, validateSpec } from './approval-spec';
+import {
+  type ApprovalSnapshot,
+  type ApprovalSpec,
+  type ApproverRule,
+  approverRuleSchema,
+  type SnapshotStage,
+  routeFor,
+  type SpecIssue,
+  validateSpec,
+} from './approval-spec';
+
+/** A named deadline in the Studio's shared library (app.sla_policy). */
+export interface SlaPolicyView {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  targetMinutes: number;
+  warningPercent: number;
+  /** Approver rules added when the deadline passes; null = a reminder only. */
+  escalation: ApproverRule[] | null;
+  active: boolean;
+  /** Published approvals with a stage that uses it. */
+  usedBy: { code: string; name: string }[];
+  version: number;
+}
+
+export const slaPolicyInput = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    nameAr: z.string().trim().min(1).max(100).nullable().optional(),
+    targetMinutes: z.number().int().min(1).max(525_600),
+    warningPercent: z.number().int().min(1).max(99).default(75),
+    escalation: z.array(approverRuleSchema).min(1).max(10).nullable().default(null),
+    active: z.boolean().default(true),
+  })
+  .strict();
+export type SlaPolicyInput = z.infer<typeof slaPolicyInput>;
+
+interface SlaPolicyRow {
+  id: string;
+  name: string;
+  name_ar: string | null;
+  target_minutes: number;
+  warning_percent: number;
+  escalation: ApproverRule[] | null;
+  active: boolean;
+  version: number;
+}
 
 export interface DefinitionVersionView {
   id: string;
@@ -12,6 +60,8 @@ export interface DefinitionVersionView {
   code: string;
   name: string;
   appCode: string | null;
+  /** A shared approval scenario: any app and any service may link to it. */
+  shared: boolean;
   versionNo: number;
   status: 'draft' | 'published' | 'retired';
   spec: ApprovalSpec;
@@ -32,6 +82,7 @@ interface DefinitionVersionRow {
   code: string;
   name: string;
   app_code: string | null;
+  shared: boolean;
   version_no: number;
   status: DefinitionVersionView['status'];
   spec: ApprovalSpec;
@@ -42,7 +93,7 @@ interface DefinitionVersionRow {
 }
 
 const DEFINITION_VERSION_SQL = `
-  SELECT v.id, v.definition_id, d.code, d.name, d.app_code, v.version_no, v.status, v.spec, v.created_by, v.published_by, v.created_at, v.published_at
+  SELECT v.id, v.definition_id, d.code, d.name, d.app_code, d.shared, v.version_no, v.status, v.spec, v.created_by, v.published_by, v.created_at, v.published_at
     FROM app.approval_definition_version v JOIN app.approval_definition d ON d.tenant_id = v.tenant_id AND d.id = v.definition_id`;
 
 function definitionVersionView(r: DefinitionVersionRow): DefinitionVersionView {
@@ -52,6 +103,7 @@ function definitionVersionView(r: DefinitionVersionRow): DefinitionVersionView {
     code: r.code,
     name: r.name,
     appCode: r.app_code,
+    shared: r.shared,
     versionNo: r.version_no,
     status: r.status,
     spec: r.spec,
@@ -122,6 +174,25 @@ export interface InboxItem {
   slaDueAt: string | null;
 }
 
+/** One decision the current user took, with where the request stands now (GET /workflows/my-actions). */
+export interface MyAction {
+  decisionId: string;
+  decision: 'approve' | 'reject' | 'return';
+  comment: string;
+  decidedAt: string;
+  stageName: string;
+  stageNameAr: string | null;
+  taskId: string;
+  number: string | null;
+  title: string;
+  requester: string;
+  /** running: still moving; approved / rejected: finished; returned: back with the requester. */
+  outcome: 'running' | 'approved' | 'rejected' | 'returned' | 'cancelled';
+  currentStageName: string | null;
+  currentStageNameAr: string | null;
+  closedAt: string | null;
+}
+
 /** The current user's own decisions, for the home page: per day for the last 7 days, and this month's on-time share. */
 export interface MyDecisions {
   /** Oldest first, 7 entries ending today (in the given time zone). */
@@ -169,16 +240,18 @@ export class ApprovalService {
 
   // ---------------------------------------------------------------- definitions
 
-  async createDefinitionVersion(code: string, name: string, spec: unknown, appCode?: string): Promise<{ definitionId: string; versionId: string; versionNo: number }> {
+  async createDefinitionVersion(code: string, name: string, spec: unknown, appCode?: string | null, shared = false): Promise<{ definitionId: string; versionId: string; versionNo: number }> {
     const tx = currentTx();
     const { tenantId, userId } = this.ctx();
     const check = validateSpec(spec);
     if (!check.spec) throw invalid('approval_spec_invalid', 'Approval definition is not valid', check.issues);
     const def = await tx.query<{ id: string }>(
-      `INSERT INTO app.approval_definition (tenant_id, code, name, app_code) VALUES ($1, $2, $3, $4)
-       ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name, app_code = coalesce(app.approval_definition.app_code, EXCLUDED.app_code)
+      // A shared scenario stays shared (owned by no app); any other definition keeps its first app.
+      `INSERT INTO app.approval_definition (tenant_id, code, name, app_code, shared) VALUES ($1, $2, $3, CASE WHEN $5 THEN NULL ELSE $4 END, $5)
+       ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name,
+         app_code = CASE WHEN app.approval_definition.shared THEN NULL ELSE coalesce(app.approval_definition.app_code, EXCLUDED.app_code) END
        RETURNING id`,
-      [tenantId, code, name, appCode ?? null],
+      [tenantId, code, name, appCode ?? null, shared],
     );
     const definitionId = def.rows[0]!.id;
     const v = await tx.query<{ id: string; version_no: number }>(
@@ -398,6 +471,9 @@ export class ApprovalService {
       const resolve = (rules: ApproverRule[]) =>
         this.resolveApprovers(tx, tenantId, rules, input.requesterId, requester.rows[0]!.manager_id, evalContext);
       const approvers = await resolve(routeFor(s, evalContext).approvers);
+      // A named deadline gives the stage its time, warning and (unless the stage has its own) escalation.
+      const policy = s.slaPolicyId ? await this.slaPolicy(tx, tenantId, s.slaPolicyId) : null;
+      const escalation = s.escalation?.approvers ?? policy?.escalation ?? null;
       if (approvers.length === 0) {
         throw invalid('approval_no_approvers', `Stage '${s.key}' has no eligible approvers (the requester cannot approve their own request)`);
       }
@@ -408,11 +484,12 @@ export class ApprovalService {
         ...(s.nameAr ? { nameAr: s.nameAr } : {}),
         rule: s.rule,
         approvers,
-        escalationApprovers: s.escalation ? await resolve(s.escalation.approvers) : [],
+        escalationApprovers: escalation ? await resolve(escalation) : [],
         commentRequired: s.commentRequired,
         onReturn: s.onReturn,
         pauseSlaOnReturn: s.pauseSlaOnReturn,
-        slaMinutes: s.slaMinutes ?? null,
+        slaMinutes: policy ? policy.target_minutes : (s.slaMinutes ?? null),
+        ...(policy ? { slaWarningPercent: policy.warning_percent, slaPolicyName: policy.name } : {}),
       });
     }
     if (stages.length === 0) throw invalid('approval_no_stages', 'No stage applies to this request');
@@ -701,6 +778,50 @@ export class ApprovalService {
    * The current user's approve, reject and return decisions: a count per day for the last 7 days
    * (days in the given IANA time zone), and for this month how many were made by the stage's deadline.
    */
+  /** Every approve, reject or return the current user made, newest first, with the request's state now. */
+  async myActions(filter: 'all' | 'open' | 'closed', limit: number): Promise<MyAction[]> {
+    const { tenantId, userId } = this.ctx();
+    const { rows } = await currentTx().query<{
+      decision_id: string; decision: MyAction['decision']; comment: string; decided_at: Date; stage: { name?: string; nameAr?: string } | null;
+      task_id: string; number: string | null; title: string; requester: string | null; state: string; closed_at: Date | null;
+      current: { name?: string; nameAr?: string } | null;
+    }>(
+      `SELECT d.id AS decision_id, d.decision, d.comment, d.decided_at,
+              i.approval_snapshot->'stages'->s.stage_index AS stage,
+              t.id AS task_id, t.number, t.short_description AS title, u.display_name AS requester,
+              i.state, t.closed_at,
+              CASE WHEN i.state = 'running' THEN i.approval_snapshot->'stages'->i.current_stage END AS current
+         FROM app.approval_decision d
+         JOIN app.approval_step s ON s.tenant_id = d.tenant_id AND s.id = d.step_id
+         JOIN app.approval_instance i ON i.tenant_id = d.tenant_id AND i.id = d.instance_id
+         JOIN app.task t ON t.tenant_id = d.tenant_id AND t.id = d.task_id
+         LEFT JOIN app.app_user u ON u.tenant_id = t.tenant_id AND u.id = i.requester_id
+        WHERE d.tenant_id = $1 AND d.actor_id = $2 AND d.decision IN ('approve', 'reject', 'return')
+          AND ($3 = 'all' OR ($3 = 'open') = (t.closed_at IS NULL))
+        ORDER BY d.decided_at DESC
+        LIMIT $4`,
+      [tenantId, userId, filter, Math.min(Math.max(limit, 1), 200)],
+    );
+    const outcomeOf = (state: string): MyAction['outcome'] =>
+      state === 'approved' || state === 'rejected' || state === 'returned' || state === 'cancelled' ? state : 'running';
+    return rows.map((r) => ({
+      decisionId: r.decision_id,
+      decision: r.decision,
+      comment: r.comment,
+      decidedAt: r.decided_at.toISOString(),
+      stageName: r.stage?.name ?? '',
+      stageNameAr: r.stage?.nameAr ?? null,
+      taskId: r.task_id,
+      number: r.number,
+      title: r.title,
+      requester: r.requester ?? '',
+      outcome: outcomeOf(r.state),
+      currentStageName: r.current?.name ?? null,
+      currentStageNameAr: r.current?.nameAr ?? null,
+      closedAt: r.closed_at?.toISOString() ?? null,
+    }));
+  }
+
   async myDecisions(timeZone: string): Promise<MyDecisions> {
     const { tenantId, userId } = this.ctx();
     const { rows } = await currentTx().query<{ day: string; n: number }>(
@@ -864,6 +985,7 @@ export class ApprovalService {
       round,
       approvers: stage.approvers,
       sla_minutes: stage.slaMinutes,
+      sla_warning_percent: stage.slaWarningPercent ?? null,
     });
     return stepId;
   }
@@ -896,6 +1018,77 @@ export class ApprovalService {
   }
 
   /** Resolves approver rules to active user ids, excluding the requester (separation of duties). */
+  // ---------------------------------------------------------------- named deadlines (SLA policies)
+
+  async listSlaPolicies(): Promise<SlaPolicyView[]> {
+    const tx = currentTx();
+    const { tenantId } = currentDbContext();
+    const { rows } = await tx.query<SlaPolicyRow & { used_by: { code: string; name: string }[] }>(
+      `SELECT p.id, p.name, p.name_ar, p.target_minutes, p.warning_percent, p.escalation, p.active, p.version,
+              coalesce((SELECT jsonb_agg(DISTINCT jsonb_build_object('code', d.code, 'name', d.name))
+                          FROM app.approval_definition_version v
+                          JOIN app.approval_definition d ON d.tenant_id = v.tenant_id AND d.id = v.definition_id
+                         WHERE v.tenant_id = p.tenant_id AND v.status = 'published'
+                           AND v.spec -> 'stages' @> jsonb_build_array(jsonb_build_object('slaPolicyId', p.id::text))), '[]'::jsonb) AS used_by
+         FROM app.sla_policy p WHERE p.tenant_id = $1 ORDER BY p.target_minutes, p.name`,
+      [tenantId],
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      nameAr: r.name_ar,
+      targetMinutes: r.target_minutes,
+      warningPercent: r.warning_percent,
+      escalation: r.escalation,
+      active: r.active,
+      usedBy: r.used_by,
+      version: r.version,
+    }));
+  }
+
+  async createSlaPolicy(input: SlaPolicyInput): Promise<SlaPolicyView> {
+    const tx = currentTx();
+    const { tenantId, userId } = currentDbContext();
+    try {
+      const { rows } = await tx.query<{ id: string }>(
+        `INSERT INTO app.sla_policy (tenant_id, name, name_ar, target_minutes, warning_percent, escalation, active, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+        [tenantId, input.name, input.nameAr ?? null, input.targetMinutes, input.warningPercent, input.escalation ? JSON.stringify(input.escalation) : null, input.active, userId],
+      );
+      return (await this.listSlaPolicies()).find((p) => p.id === rows[0]!.id)!;
+    } catch (e) {
+      if (isPgError(e, '23505')) throw conflict('sla_policy_name_taken', 'A deadline with this name already exists');
+      throw e;
+    }
+  }
+
+  async updateSlaPolicy(id: string, input: SlaPolicyInput): Promise<SlaPolicyView> {
+    const tx = currentTx();
+    const { tenantId } = currentDbContext();
+    try {
+      const r = await tx.query(
+        `UPDATE app.sla_policy SET name = $3, name_ar = $4, target_minutes = $5, warning_percent = $6, escalation = $7, active = $8,
+                version = version + 1, updated_at = now()
+          WHERE tenant_id = $1 AND id = $2`,
+        [tenantId, id, input.name, input.nameAr ?? null, input.targetMinutes, input.warningPercent, input.escalation ? JSON.stringify(input.escalation) : null, input.active],
+      );
+      if (!r.rowCount) throw notFound('Deadline');
+    } catch (e) {
+      if (isPgError(e, '23505')) throw conflict('sla_policy_name_taken', 'A deadline with this name already exists');
+      throw e;
+    }
+    return (await this.listSlaPolicies()).find((p) => p.id === id)!;
+  }
+
+  /** The named deadline a stage points at; an unknown or switched-off one gives the stage no deadline. */
+  private async slaPolicy(tx: PoolClient, tenantId: string, id: string): Promise<SlaPolicyRow | null> {
+    const { rows } = await tx.query<SlaPolicyRow>(
+      `SELECT id, name, name_ar, target_minutes, warning_percent, escalation, active, version FROM app.sla_policy WHERE tenant_id = $1 AND id = $2 AND active`,
+      [tenantId, id],
+    );
+    return rows[0] ?? null;
+  }
+
   private async resolveApprovers(
     tx: PoolClient,
     tenantId: string,

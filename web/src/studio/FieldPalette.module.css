@@ -33,7 +33,7 @@
     transform var(--app-dur-1) var(--app-ease);
 
   @mixin hover {
-    border-color: var(--mantine-color-brand-3);
+    border-color: var(--mantine-color-brand-2);
     transform: translateY(-1px);
   }
 

@@ -142,14 +142,14 @@
     border-color 120ms ease;
 
   &:hover {
-    border-color: var(--mantine-color-brand-3);
+    border-color: var(--mantine-color-brand-2);
   }
 
   &[data-selected] {
     border: 2px solid var(--mantine-color-brand-6);
     padding: 13px 15px;
     box-shadow:
-      0 0 0 4px var(--mantine-color-brand-1),
+      0 0 0 4px var(--mantine-color-brand-0),
       var(--mantine-shadow-sm);
   }
 }
@@ -159,6 +159,9 @@
   position: relative;
   display: grid;
   justify-items: center;
+  /* React Flow turns pointer events off on nodes that are neither draggable nor
+     selectable; the stage button and the + inside still need clicks. */
+  pointer-events: all;
 }
 
 .nodeIcon {
@@ -182,7 +185,7 @@
   padding: 2px 8px;
   border-radius: var(--mantine-radius-sm);
   background: var(--mantine-color-brand-0);
-  color: var(--mantine-color-brand-8);
+  color: var(--mantine-color-brand-7);
   font-size: var(--mantine-font-size-xs);
   font-weight: 700;
 }
@@ -566,4 +569,198 @@
     position: sticky;
     top: calc(var(--app-header-height) + var(--mantine-spacing-md));
   }
+}
+
+/* Approval scenarios: the stages in order, as numbered steps joined by arrows. */
+.scenarioStages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scenarioStage {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-surface);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 500;
+
+  [dir='rtl'] & {
+    padding: 6px 6px 6px 12px;
+  }
+}
+
+.scenarioStep {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-7);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.scenarioArrow {
+  color: var(--app-text-muted);
+}
+
+.scenarioUses {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  & li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+
+  & a {
+    color: var(--mantine-color-anchor);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  & a:hover {
+    text-decoration: underline;
+  }
+}
+
+/* Shared library: tabs (approval scenarios, deadlines, notification templates) */
+.libraryTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: var(--mantine-spacing-md);
+}
+
+.libraryTab {
+  height: 36px;
+  border-radius: 18px;
+  border: 1px solid var(--app-border-strong);
+  padding-inline: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: rem(14px);
+  font-weight: 600;
+  color: var(--mantine-color-text);
+  background: var(--app-surface);
+  text-decoration: none;
+
+  @mixin hover {
+    border-color: var(--app-navy);
+  }
+
+  &[data-on] {
+    background: var(--app-navy);
+    border-color: var(--app-navy);
+    color: #fff;
+  }
+}
+
+.libraryCount {
+  font-size: rem(12px);
+  font-weight: 600;
+  border-radius: 9px;
+  padding: 1px 7px;
+  background: var(--app-canvas);
+
+  [data-on] & {
+    background: rgba(255, 255, 255, 0.2);
+  }
+}
+
+/* A named deadline's three facts: time to decide, warning, escalation */
+.slaFacts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--mantine-spacing-sm);
+
+  & > div {
+    background: var(--app-canvas);
+    border-radius: var(--mantine-radius-md);
+    padding: 10px 14px;
+  }
+
+  & dt {
+    font-size: rem(13px);
+    color: var(--app-text-muted);
+  }
+
+  & dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+[data-inactive] .slaFacts {
+  opacity: 0.6;
+}
+
+/* An approval's path as chips: Submitted → stages → Approved */
+.pathChips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  & li {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+.pathChip {
+  display: inline-flex;
+  flex-direction: column;
+  border: 1px solid var(--app-border-strong);
+  border-radius: var(--mantine-radius-md);
+  padding: 6px 14px;
+  font-weight: 600;
+  font-size: rem(14px);
+  background: var(--app-surface);
+
+  &[data-end] {
+    background: var(--app-navy);
+    border-color: var(--app-navy);
+    color: #fff;
+  }
+
+  & small {
+    font-weight: 400;
+    font-size: rem(12px);
+    color: var(--app-text-muted);
+  }
+}
+
+.pickOption {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-md);
+  width: 100%;
+}
+
+.pickWrap {
+  max-width: 35rem;
 }

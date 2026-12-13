@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CaseWorkflowModule } from './modules/case-workflow/public-api';
+import { CtsModule } from './modules/cts/public-api';
 import { ApprovalModule } from './platform/approval/public-api';
 import { AttachmentModule } from './platform/attachment/public-api';
 import { CatalogModule } from './platform/catalog/public-api';
@@ -10,6 +11,7 @@ import { NotificationModule } from './platform/notification/public-api';
 import { PeopleModule } from './platform/people/public-api';
 import { ProfileModule } from './platform/profile/public-api';
 import { RendererModule } from './platform/renderer/public-api';
+import { AiModule } from './platform/ai/public-api';
 import { SearchModule } from './platform/search/public-api';
 import { SharedPlatformModule } from './platform/shared/shared.module';
 import { SlaModule } from './platform/sla/public-api';
@@ -29,6 +31,7 @@ import { BaseTaskModule } from './platform/task/public-api';
     AttachmentModule,
     CatalogModule,
     BaseTaskModule,
+    AiModule,
     SearchModule,
     ProfileModule,
     StudioModule,
@@ -37,6 +40,7 @@ import { BaseTaskModule } from './platform/task/public-api';
     TenantSettingsModule,
     DocumentsModule,
     CaseWorkflowModule,
+    CtsModule,
   ],
 })
 export class AppModule {}

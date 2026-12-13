@@ -32,6 +32,7 @@ import { type FormValues, SmartForm } from '../features/service/SmartForm';
 import { UserPicker } from '../features/service/UserPicker';
 import {
   can,
+  changeRef,
   type ChangeItem,
   type ChangeRequest,
   type FormVersion,
@@ -41,7 +42,7 @@ import {
   type TestRunResult,
   type WorkflowVersion,
 } from './api';
-import { changeRef, useApp } from './AppPage';
+import { useApp } from './AppPage';
 import { ChangeBadge, DiffList } from './components';
 import { normalizeForm } from './formModel';
 import { typeSettingsEditor } from './registry';

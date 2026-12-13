@@ -2,3 +2,64 @@
   background: var(--app-surface);
   border-color: var(--app-border);
 }
+
+/* The list, and the request opened beside it on wide screens. */
+.layout {
+  display: grid;
+  gap: var(--mantine-spacing-lg);
+  grid-template-columns: minmax(0, 1fr);
+
+  @media (min-width: 75em) {
+    &[data-pane] {
+      grid-template-columns: minmax(0, 1fr) minmax(26rem, 1fr);
+      align-items: start;
+    }
+  }
+}
+
+.listColumn {
+  min-width: 0;
+}
+
+.pane {
+  background: var(--app-canvas);
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  padding: var(--mantine-spacing-lg);
+
+  @media (min-width: 75em) {
+    position: sticky;
+    top: calc(var(--app-header-height) + var(--mantine-spacing-md));
+    max-height: calc(100dvh - var(--app-header-height) - 2 * var(--mantine-spacing-md));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* My actions: what I did, and where the request is now. */
+.filters {
+  margin-bottom: var(--mantine-spacing-md);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.did {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+
+  &[data-decision='approve'] {
+    color: var(--mantine-color-green-8);
+  }
+
+  &[data-decision='reject'] {
+    color: var(--app-danger);
+  }
+
+  &[data-decision='return'] {
+    color: var(--mantine-color-yellow-9);
+  }
+}

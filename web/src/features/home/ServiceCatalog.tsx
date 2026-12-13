@@ -49,7 +49,7 @@ function group(items: CatalogItem[], lng: string, other: string): ModuleGroup[] 
 /**
  * Every service the user may request, by module then category, with search (names,
  * descriptions and the words people use for a service, in both languages). On Home and
- * on the New request page.
+ * on the Service Portal page.
  */
 export function ServiceCatalog({ title, query: outside }: { title?: string; /** The page's own search, when it has one. */ query?: string }) {
   const { t } = useTranslation();

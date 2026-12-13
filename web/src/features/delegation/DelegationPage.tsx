@@ -17,7 +17,7 @@ import classes from './DelegationPage.module.css';
 
 type Status = 'active' | 'scheduled' | 'ended' | 'revokedState';
 const STATUS_COLOR: Record<Status, string> = {
-  active: 'green',
+  active: 'brand',
   scheduled: 'brand',
   ended: 'sand',
   revokedState: 'sand',
@@ -93,7 +93,7 @@ export function DelegationPage() {
 
   return (
     <>
-      <PageHeader back={{ to: '/', label: t('nav.home') }} title={t('delegation.title')} subtitle={t('delegation.subtitle')} />
+      <PageHeader back={{ to: '/tasks/inbox', label: t('nav.inbox') }} title={t('delegation.title')} subtitle={t('delegation.subtitle')} />
       <Grid gap="lg">
         <Grid.Col span={{ base: 12, md: 5 }}>
           <NewDelegation onCreated={() => qc.invalidateQueries({ queryKey: ['delegations'] })} />

@@ -4,13 +4,21 @@ import { currentTx } from '../shared/database/request-context';
 import { invalid } from '../shared/errors/domain-error';
 import { decodeCursor, encodeCursor, type Page, type TaskRow, type TaskView, toView } from '../task/public-api';
 
-export interface SearchResult {
-  services: CatalogItem[];
-  tasks: Page<TaskView>;
+export interface PersonHit {
+  id: string;
+  displayName: string;
 }
 
-/** A request number typed whole or in part: prefix letters and at least 3 digits (e.g. "REQ000", "REQ00012"). */
-const NUMBER_LIKE = /^[A-Za-z]{2,5}\d{3,12}$/;
+export interface SearchResult {
+  services: CatalogItem[];
+  people: PersonHit[];
+  tasks: Page<TaskView>;
+  /** How the requests matched: exact words, part of a number, or close matches (nothing matched exactly). */
+  match: 'text' | 'number' | 'close';
+}
+
+/** Part of a request number: letters, digits and dashes with at least 3 digits ("0012", "REQ00012", "HR-LV-2026-001"). */
+const NUMBER_LIKE = /^[A-Za-z0-9-]{3,30}$/;
 const MAX_QUERY = 200;
 
 /**
@@ -34,14 +42,28 @@ export class SearchService {
     const cur = decodeCursor(after);
     // Services only on the first page: they are few and ranked by similarity.
     const services = cur ? [] : await this.catalog.searchVisible(q, locale, 5);
-    const byNumber = NUMBER_LIKE.test(q) && /\d/.test(q);
+    const people = cur ? [] : await this.people(q);
+    const looksLikeNumber = NUMBER_LIKE.test(q) && (q.match(/\d/g)?.length ?? 0) >= 3;
     const tx = currentTx();
     // Phase 1: one page of visible matches (search_task_ids applies the task
-    // visibility rules itself so the search indexes stay usable; see 0107_search.sql).
-    const hits = await tx.query<{ task_id: string; cursor_at: string }>(
-      `SELECT h.task_id, h.created_at::text AS cursor_at FROM app.search_task_ids($1, $2, $3, $4, $5) h`,
-      [q, byNumber, cur?.at ?? null, cur?.id ?? null, n + 1],
-    );
+    // visibility rules itself so the search indexes stay usable; see 0107 and 0516).
+    const find = (byNumber: boolean, fuzzy: boolean) =>
+      tx.query<{ task_id: string; cursor_at: string }>(
+        `SELECT h.task_id, h.created_at::text AS cursor_at FROM app.search_task_ids($1, $2, $3, $4, $5, $6) h`,
+        [q, byNumber, cur?.at ?? null, cur?.id ?? null, n + 1, fuzzy],
+      );
+    let match: SearchResult['match'] = looksLikeNumber ? 'number' : 'text';
+    let hits = await find(looksLikeNumber, false);
+    // A number-like text that is no number ("2026"): try the words too.
+    if (!hits.rows.length && looksLikeNumber) {
+      match = 'text';
+      hits = await find(false, false);
+    }
+    // Nothing exact on the first page: close matches on the title (typos, a letter missing).
+    if (!hits.rows.length && !cur && q.length >= 3) {
+      match = 'close';
+      hits = await find(false, true);
+    }
     // Phase 2: the task rows for that page (task RLS applies again).
     const ids = hits.rows.map((h) => h.task_id);
     const { rows } = ids.length
@@ -60,7 +82,22 @@ export class SearchService {
     const last = more ? hits.rows[n - 1] : undefined;
     return {
       services,
+      people,
+      match,
       tasks: { items: rows.filter((r) => pageIds.has(r.id)).map(toView), nextCursor: last ? encodeCursor(last.cursor_at, last.task_id) : null },
     };
+  }
+
+  /** Colleagues whose name matches: shown so the user can look for their requests. Active people only. */
+  private async people(q: string): Promise<PersonHit[]> {
+    const { rows } = await currentTx().query<{ id: string; display_name: string }>(
+      `SELECT u.id, u.display_name FROM app.app_user u
+        WHERE u.tenant_id = (SELECT app.ctx_tenant()) AND u.active AND NOT u.is_system
+          AND (u.display_name ILIKE '%' || $1 || '%' OR word_similarity($1, u.display_name) > 0.5)
+        ORDER BY word_similarity($1, u.display_name) DESC, u.display_name
+        LIMIT 4`,
+      [q.replace(/[\\%_]/g, (c) => `\\${c}`)],
+    );
+    return rows.map((r) => ({ id: r.id, displayName: r.display_name }));
   }
 }

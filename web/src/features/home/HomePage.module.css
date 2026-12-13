@@ -206,8 +206,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--mantine-spacing-sm);
   padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
+
+  & > a {
+    flex-shrink: 0;
+  }
 }
 
 /* Start again: three tiles, and the way to every service. */
@@ -239,7 +244,7 @@
     box-shadow var(--app-dur-1) var(--app-ease);
 
   @mixin hover {
-    border-color: var(--mantine-color-brand-3);
+    border-color: var(--mantine-color-brand-2);
     transform: translateY(-1px);
     box-shadow: var(--mantine-shadow-sm);
   }
@@ -308,7 +313,7 @@
   padding: 3px 10px;
   border-radius: 999px;
   background: var(--mantine-color-brand-light);
-  color: var(--mantine-color-brand-8);
+  color: var(--mantine-color-brand-7);
   font-size: var(--mantine-font-size-xs);
   font-weight: 600;
 
@@ -318,4 +323,56 @@
     border-radius: 50%;
     background: currentColor;
   }
+}
+
+/* How many sit in a card, beside its title. */
+.count {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--mantine-color-brand-light);
+  color: var(--mantine-color-brand-7);
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+/* How a finished request ended: icon and word, never colour alone. */
+.outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: var(--mantine-font-size-xs);
+  font-weight: 600;
+  background: var(--mantine-color-green-light);
+  color: var(--mantine-color-green-text);
+
+  &[data-tone='bad'] {
+    background: var(--mantine-color-red-light);
+    color: var(--mantine-color-red-8);
+  }
+}
+
+/* An empty request card, folded to one line. */
+.compact {
+  display: flex;
+  flex-direction: row !important;
+  align-items: center !important;
+  text-align: start;
+  gap: var(--mantine-spacing-md);
+  padding: 14px var(--mantine-spacing-lg);
+}
+
+.compactText {
+  flex: 1;
+  min-width: 0;
+}
+
+.compactLink {
+  flex-shrink: 0;
+  white-space: nowrap;
 }

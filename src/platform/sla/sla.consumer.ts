@@ -70,7 +70,13 @@ export class SlaConsumer implements OnModuleInit {
       }
       case 'approval.step_opened.v1':
         if (typeof p.sla_minutes === 'number') {
-          await this.sla.startStageTimer({ taskId: p.task_id as string, stepId: p.step_id as string, targetMinutes: p.sla_minutes, startedAt: at });
+          await this.sla.startStageTimer({
+            taskId: p.task_id as string,
+            stepId: p.step_id as string,
+            targetMinutes: p.sla_minutes,
+            warningPercent: typeof p.sla_warning_percent === 'number' ? p.sla_warning_percent : undefined,
+            startedAt: at,
+          });
         }
         return;
       case 'approval.step_closed.v1':

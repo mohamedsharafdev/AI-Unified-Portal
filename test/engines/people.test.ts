@@ -157,6 +157,20 @@ describe('people and directory sync', () => {
     expect((await unitOf('Sales')).head_user_id).toBe(id.faisal);
   });
 
+  it('keeps a department code and a short code for reference numbers, unique, kept by the directory sync', async () => {
+    const sales = await unitOf('Sales');
+    const hr = await unitOf('Human resources');
+    await asAdmin(() => people.updateUnit(sales.id, { code: '2040', shortCode: 'sl' }));
+    await asAdmin(() => people.syncNow());
+    expect(await unitOf('Sales')).toMatchObject({ code: '2040', short_code: 'SL' });
+    await expect(asAdmin(() => people.updateUnit(hr.id, { shortCode: 'SL' }))).rejects.toMatchObject({ response: { code: 'unit_short_code_taken' } });
+    await expect(asAdmin(() => people.updateUnit(hr.id, { code: '2040' }))).rejects.toMatchObject({ response: { code: 'unit_code_taken' } });
+    await expect(asAdmin(() => people.updateUnit(hr.id, { shortCode: 'H R' }))).rejects.toThrow();
+    expect((await asAdmin(() => people.units())).find((u) => u.id === sales.id)).toMatchObject({ code: '2040', shortCode: 'SL' });
+    await asAdmin(() => people.updateUnit(sales.id, { code: null, shortCode: null }));
+    expect(await unitOf('Sales')).toMatchObject({ code: null, short_code: null });
+  });
+
   it('follows the directory when an account is switched off and on, but not an admin decision', async () => {
     dir.set('huda', { enabled: false });
     await asAdmin(() => people.syncNow());

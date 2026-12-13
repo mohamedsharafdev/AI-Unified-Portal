@@ -22,7 +22,7 @@
     "home": "Home",
     "myTasks": "My tasks",
     "draft": "Drafts",
-    "inbox": "Inbox",
+    "inbox": "Self portal",
     "todo": "To-Do",
     "myRequests": "My requests",
     "completed": "Completed",
@@ -38,10 +38,12 @@
     "settings": "Settings",
     "admin": "Administration",
     "waitingCount": "{{n}} waiting for you",
-    "lists": "Your lists"
+    "profile": "Profile",
+    "lists": "Your lists",
+    "actions": "My actions"
   },
   "header": {
-    "searchPlaceholder": "Find a request, service or person",
+    "searchPlaceholder": "Search a request number or part of it, a person, a service or any answer",
     "search": "Search",
     "language": "العربية",
     "languageLabel": "Switch to Arabic",
@@ -49,7 +51,11 @@
     "light": "Light",
     "dark": "Dark",
     "appearance": "Appearance",
-    "languageTitle": "Language"
+    "languageTitle": "Language",
+    "textSize": "Text size",
+    "textNormal": "Normal",
+    "textLarge": "Large",
+    "searchOrAsk": "Search or ask Masar anything…"
   },
   "home": {
     "services": "Services",
@@ -64,7 +70,7 @@
       "afternoon": "Good afternoon",
       "evening": "Good evening"
     },
-    "allClear": "Nothing waits for you right now. Start a request below whenever you need one.",
+    "allClear": "Nothing waits for you right now. Start a request from Service Portal whenever you need one.",
     "stats": "Your work at a glance",
     "servicesHint": "Every service you can request, by area. Search in English or Arabic.",
     "startShortcut": "Start {{name}}",
@@ -93,7 +99,7 @@
     "decide": "Needs your decision",
     "openInbox": "Open inbox",
     "decideEmpty": "Nothing waits for your decision",
-    "decideEmptyHint": "New requests for you appear here and in your inbox.",
+    "decideEmptyHint": "New requests for you appear here and in Self portal.",
     "mine": "My requests",
     "viewAll": "View all",
     "mineEmpty": "You have no requests in progress.",
@@ -114,7 +120,56 @@
     "recentCount_other": "{{n}} requests this month",
     "allServices": "All services",
     "inReview": "In review",
-    "areas": "Areas"
+    "areas": "Areas",
+    "completed": "Completed requests",
+    "completedEmpty": "None of your requests has finished yet.",
+    "closedOn": "Closed {{date}}",
+    "outcome": {
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "done": "Done"
+    },
+    "mineEmptyShort": "None in progress",
+    "completedEmptyShort": "Nothing finished yet",
+    "req": {
+      "label": "Your requests at a glance",
+      "back": "{{n}} back with you",
+      "inApproval": "{{n}} in approval",
+      "yourTurn": "Waiting for you",
+      "returnedToYou": "returned to you",
+      "nothingForYou": "Nothing waits for you.",
+      "drafts_one": "{{n}} draft not sent yet",
+      "drafts_other": "{{n}} drafts not sent yet",
+      "sentWeek": "Sent this week",
+      "approvedMonth": "Approved this month",
+      "noneClosed": "nothing closed yet",
+      "rejected": "{{n}} rejected",
+      "approved": "{{n}} approved"
+    },
+    "studio": {
+      "label": "Your Studio work at a glance",
+      "designing": "Services I am designing",
+      "sentBack": "{{n}} sent back",
+      "drafts": "{{n}} drafts",
+      "toReview": "Waiting for your review",
+      "reviewIt": "Review and publish",
+      "fixIt": "Sent back to you",
+      "nothingToReview": "Nothing waits for your review.",
+      "inReview": "Sent for review",
+      "waitingPublisher": "Waiting for a publisher.",
+      "noneSent": "Nothing in review.",
+      "live": "Live services",
+      "publishedMonth": "{{n}} published this month",
+      "open": "Open Studio"
+    },
+    "sets": {
+      "label": "Figures to show",
+      "approvals": "Approvals",
+      "studio": "Studio",
+      "requests": "My requests",
+      "waiting_one": "{{count}} waits for you",
+      "waiting_other": "{{count}} wait for you"
+    }
   },
   "service": {
     "start": "Start request",
@@ -129,7 +184,9 @@
     "summary": "Short description",
     "summaryHint": "Optional. Leave empty to use the service name.",
     "retired": "This service has changed since you saved the draft. Start a new request.",
-    "required": "Required"
+    "required": "Required",
+    "fillToSubmit_one": "Fill in {{fields}} to submit.",
+    "fillToSubmit_other": "Fill in {{count}} required fields to submit: {{fields}}."
   },
   "form": {
     "yes": "Yes",
@@ -154,6 +211,38 @@
       "check_other": "Check the {{count}} highlighted fields.",
       "field": "From the invoice",
       "fieldLow": "From the invoice: please check"
+    },
+    "scan": {
+      "title": "Drop the document here, or take a photo of it",
+      "hint": "PDF, JPEG or PNG up to 10 MB. Arabic and English documents are read, and the form fills itself.",
+      "upload": "Upload a file",
+      "camera": "Scan with camera",
+      "or": "or",
+      "byHand": "fill the form by hand",
+      "reading": "Reading {{name}}…",
+      "readingHint": "This usually takes a few seconds.",
+      "badType": "Upload a PDF or a photo (JPEG, PNG or WebP).",
+      "tooLarge": "The document must be 10 MB or smaller.",
+      "nothing": "Nothing on this document matches the form. Try a clearer photo, or fill the form by hand.",
+      "subtitle": "Check what the AI read from your document, then send.",
+      "document": "Document: {{name}}",
+      "filled": "AI filled {{count}} of {{total}} fields",
+      "toCheck_one": "1 field needs your check. Fields read by AI are marked.",
+      "toCheck_other": "{{count}} fields need your check. Fields read by AI are marked.",
+      "allSure": "Everything was read clearly. Look it over, then send.",
+      "reviewAll": "Review all ({{count}})",
+      "read": "Read by AI",
+      "checked": "Checked",
+      "check": "Check this · {{pct}}%",
+      "readAs": "Read as “{{quote}}”",
+      "readAsCheck": "Read as “{{quote}}”. Is it right?",
+      "unsure": "The AI was not sure about this value.",
+      "looksRight": "Looks right",
+      "confirmSend": "Confirm and send",
+      "checkToSend_one": "Check the highlighted field to send.",
+      "checkToSend_other": "Check the {{count}} highlighted fields to send.",
+      "autoSent": "Every field was read clearly, so the request is being sent for you.",
+      "attachFailed": "The document could not be added to the request's files. You can add it yourself."
     }
   },
   "lists": {
@@ -276,7 +365,17 @@
       "since": "Since {{time}}"
     },
     "closedOn": "Closed {{date}}",
-    "stepOf": "step {{n}} of {{total}}"
+    "stepOf": "step {{n}} of {{total}}",
+    "pathDone": "{{done}} of {{total}} done",
+    "filesList": "{{count}} files · click to preview",
+    "filesList_one": "1 file · click to preview",
+    "closeHint": "Click outside the file or press Esc to close",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "submittedAgo": "Submitted {{ago}}",
+    "about": "About this request",
+    "priority": "Priority",
+    "email": "Requester email"
   },
   "approval": {
     "yourDecision": "Your decision",
@@ -356,7 +455,38 @@
     "services": "Services",
     "requests": "Requests",
     "none": "Nothing matches “{{q}}”.",
-    "tooShort": "Type at least 2 characters."
+    "tooShort": "Type at least 2 characters.",
+    "people": "People",
+    "all": "All",
+    "close": "No exact match. These are close to “{{q}}”.",
+    "seeAll": "See all results",
+    "keys": "↑ ↓ to move · Enter to open",
+    "searching": "Searching…",
+    "requestsBy": "Requests by {{name}}",
+    "filterLabel": "Show",
+    "open": "Open",
+    "closed": "Closed",
+    "anyState": "Any status",
+    "askAi": "Ask AI",
+    "ai": {
+      "title": "AI answer",
+      "understood": "Understood as:",
+      "everything": "all your requests",
+      "words": "About: {{v}}",
+      "state": "Status: {{v}}",
+      "requester": "Requested by: {{v}}",
+      "from": "From {{v}}",
+      "to": "Until {{v}}",
+      "states": {
+        "open": "open",
+        "closed": "closed",
+        "draft": "draft"
+      },
+      "none": "No requests match what you asked.",
+      "note": "The assistant only turns your question into filters. It sees nothing you cannot open, and the results come straight from the portal."
+    },
+    "askMasar": "Ask Masar",
+    "askHint": "Type a question, then ask Masar"
   },
   "errors": {
     "generic": "Something went wrong. Please try again.",
@@ -367,7 +497,7 @@
     "screenFailed": "This screen could not be shown",
     "notFoundHint": "It may have been removed, or you may not have access to it.",
     "retryHint": "Check your connection and try again. Nothing you entered was lost.",
-    "notFoundPageHint": "The link may be old or mistyped. Start again from Home or your inbox."
+    "notFoundPageHint": "The link may be old or mistyped. Start again from Self portal or Service Portal."
   },
   "time": {
     "relative": "{{value}}"
@@ -392,7 +522,12 @@
     "loading": "Opening file",
     "previous": "Previous file",
     "next": "Next file",
-    "position": "{{n}} of {{total}}"
+    "position": "{{n}} of {{total}}",
+    "addMany": "Add files",
+    "tooMany_one": "Only {{count}} file can be attached here; the extra ones were left out.",
+    "tooMany_other": "Up to {{count}} files can be attached here; the extra ones were left out.",
+    "roomLeft_one": "You can add 1 more file.",
+    "roomLeft_other": "You can add up to {{count}} more files, several at once."
   },
   "case": {
     "returnedTitle": "Returned to you for changes",
@@ -533,9 +668,9 @@
       "pickForm": "Choose a form: the one it used belongs to another change.",
       "pickFlow": "Choose a flow: the one it used belongs to another change.",
       "numberPrefix": "Reference prefix",
-      "numberPrefixHelp": "2 to 5 letters for this service's request numbers, such as LV for leave. Leave empty for the standard REQ numbers.",
+      "numberPrefixHelp": "Two parts of 2 letters, XX-XX: the department, then the service, such as HR-LV for HR leave. Numbers add the year they are sent in and a counter that starts again each year (HR-LV-2026-00001). Leave empty for the standard REQ numbers.",
       "numberPrefixExample": "Requests will be numbered like {{example}}",
-      "numberPrefixShort": "Use at least 2 letters."
+      "numberPrefixShort": "Use the form XX-XX, such as HR-LV."
     },
     "audience": {
       "who": "Who",
@@ -995,13 +1130,25 @@
       "fromDirectoryHint": "This department comes from the directory. A parent or head you set here is kept until you choose the directory value again.",
       "name": "Name (English)",
       "nameAr": "Name (Arabic)",
+      "code": "Department code",
+      "codeHint": "As your organisation numbers it, e.g. 1020",
+      "codeInvalid": "Up to 20 letters, digits, dots, dashes or underscores",
+      "codeTaken": "Another department already uses this code",
+      "shortCode": "Short code",
+      "shortCodeHint": "Starts official reference numbers: {{example}}",
+      "shortCodeInvalid": "2 to 10 capital letters or digits, starting with a letter",
+      "shortCodeTaken": "Another department already uses this short code",
+      "shortCodeParent": "A sub-department without a short code uses its parent's in reference numbers.",
       "parent": "Part of",
       "topLevel": "Top level",
       "head": "Head",
       "headHint": "Leave the head empty to use the person the directory shows at the top of the department.",
       "useDirectory": "Use the directory value again for",
       "save": "Save",
-      "saved": "Department saved"
+      "saved": "Department saved",
+      "viewLabel": "Show departments as",
+      "viewTree": "Tree",
+      "viewList": "List"
     },
     "groups": {
       "title": "Groups and roles",
@@ -1204,6 +1351,13 @@
       }
     },
     "settings": {
+      "aiTitle": "AI assistant",
+      "aiHint": "Reads scanned documents to fill forms and answers questions in search. Choose the service your organisation uses.",
+      "aiOff": "Off",
+      "aiKeyOn": "key on the server",
+      "aiKeyOff": "no key yet",
+      "aiSaved": "AI setting saved.",
+      "aiKeysHint": "Keys are never stored in the portal. Your IT team adds them on the server: ANTHROPIC_API_KEY for Claude, or AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY and AZURE_OPENAI_DEPLOYMENT for Azure OpenAI.",
       "title": "Organisation settings",
       "subtitle": "Name, logo and colour of your portal, its web address, working week and holidays.",
       "adminOnly": "Only tenant-wide Studio admins change organisation settings.",
@@ -1564,6 +1718,113 @@
       "mostReturned": "Most returns come from {{name}} ({{n}}).",
       "noData": "No requests in this period.",
       "table": "{{name}}: the numbers"
+    },
+    "scan": {
+      "title": "Scan to fill",
+      "aiOff": "AI is off for the organisation",
+      "enabled": "Offer scan to fill",
+      "enabledHelp": "Requesters upload or photograph a document and the AI fills this service's form. They review every value before sending.",
+      "autoSend": "Send automatically when every field is read with high confidence",
+      "autoSendHelp": "Off: the requester always reviews and confirms. On: when every value read is 90% sure or more and every required field was read, the request goes straight to approval; anything less waits for the requester.",
+      "adminOnly": "Only tenant-wide Studio admins change this.",
+      "saved": "Scan to fill saved"
+    },
+    "scenarios": {
+      "title": "Approval scenarios",
+      "subtitle": "Named approvals that any service can use. Change one here and move its services to the new version when you are ready.",
+      "tile": "Named approvals any service or module can use",
+      "new": "New scenario",
+      "newTitle": "New approval scenario",
+      "name": "Name",
+      "namePlaceholder": "e.g. Manager then Finance",
+      "owner": "Who can use it",
+      "sharedOption": "Shared: every module",
+      "ownerHelp": "A shared scenario can be used by any service in any module. Only Studio admins change it.",
+      "create": "Create and design it",
+      "changeTitle": "New approval scenario: {{name}}",
+      "editTitle": "Change the approval scenario {{name}}",
+      "shared": "Shared",
+      "stages_one": "{{count}} stage",
+      "stages_other": "{{count}} stages",
+      "noStages": "Not published yet",
+      "usedBy_one": "Used by {{count}} service",
+      "usedBy_other": "Used by {{count}} services",
+      "unused": "No service uses it yet.",
+      "latest": "Latest",
+      "older": "On v{{n}}",
+      "outdated_one": "{{count}} service in {{app}} still uses an older version.",
+      "outdated_other": "{{count}} services in {{app}} still use an older version.",
+      "update": "Move them to v{{n}}",
+      "updated": "A change request was opened. Send it for review to move the services.",
+      "skipped": "Left out because they are already being changed: {{list}}",
+      "edit": "Change it",
+      "openDraft": "Continue the draft (v{{n}})",
+      "draftElsewhere": "Draft v{{n}} in progress",
+      "empty": "No approval scenarios yet",
+      "emptyHint": "Create one, name it, and link services to it.",
+      "use": "Use a saved scenario",
+      "useAnother": "Use another scenario",
+      "pickTitle": "Choose an approval scenario",
+      "pick": "Scenario",
+      "pickPlaceholder": "Search by name",
+      "useIt": "Use this scenario",
+      "sharedNote": "Shared scenario: it is changed for every service from the Approval scenarios page.",
+      "copy": "Make an own copy for this service",
+      "manage": "Manage scenarios",
+      "duplicate": "Duplicate",
+      "duplicateTitle": "Duplicate “{{name}}”",
+      "duplicateHint": "Starts with the same stages, approvers and times ({{stages}}). Change what you need, then send it for review.",
+      "copyName": "{{name}} (copy)"
+    },
+    "library": {
+      "title": "Shared library",
+      "subtitle": "Define approvals and deadlines once, then pick them by name in any service, case or memo.",
+      "scenarios": "Approval scenarios",
+      "deadlines": "Deadlines (SLA)",
+      "notifications": "Notification templates"
+    },
+    "sla": {
+      "new": "New deadline",
+      "newTitle": "New deadline",
+      "editTitle": "Change the deadline “{{name}}”",
+      "namePlaceholder": "e.g. Standard",
+      "time": "Time to decide",
+      "hoursUnit": "working hours",
+      "workingHours_one": "{{count}} working hour",
+      "workingHours_other": "{{count}} working hours",
+      "warnAt": "Warn at",
+      "warnHelp": "The approver is reminded when this share of the time has passed.",
+      "percentOfTime": "{{n}}% of the time",
+      "escalateTo": "When late, escalate to",
+      "whenLate": "When the time passes",
+      "reminderOnly": "Nobody (reminder only)",
+      "active": "In use",
+      "activeHelp": "A retired deadline stays on the stages that use it but cannot be picked for new ones.",
+      "retired": "Retired",
+      "liveNote_one": "{{count}} approval uses this deadline. The change applies to requests that reach its stages from now on.",
+      "liveNote_other": "{{count}} approvals use this deadline. The change applies to requests that reach their stages from now on.",
+      "usedBy_one": "Used by {{count}} approval",
+      "usedBy_other": "Used by {{count}} approvals",
+      "unused": "No approval uses it yet",
+      "empty": "No deadlines yet",
+      "emptyHint": "Create one, name it, and pick it by name in any approval stage.",
+      "saved": "Deadline saved",
+      "save": "Save",
+      "named": "Named deadline",
+      "stageLabel": "Deadline",
+      "stageNamedHelp": "From the shared library: its time, warning ({{warn}}%) and escalation apply.",
+      "fromLibrary": "Shared library",
+      "other": "Other",
+      "custom": "A time for this stage only",
+      "none": "No deadline",
+      "noneShort": "No deadline",
+      "submitted": "Submitted",
+      "approved": "Approved",
+      "stepTitle": "Approval",
+      "stepHint": "Pick a ready approval by its name. Approvals and their deadlines are set once in the Studio library.",
+      "openLibrary": "Open the library",
+      "designOne": "This service needs a different approval: design one",
+      "editHere": "Change this approval"
     }
   },
   "cw": {
@@ -1592,8 +1853,8 @@
     }
   },
   "inbox": {
-    "title": "Inbox",
-    "hint": "Everything waiting for you, from every service: decisions to make and work assigned to you.",
+    "title": "Self portal",
+    "hint": "Your requests and everything waiting for you, from every service, in one place.",
     "listLabel": "Waiting for you",
     "filterLabel": "Show",
     "filter": {
@@ -1602,7 +1863,7 @@
       "task": "Assigned to me"
     },
     "searchPlaceholder": "Number, title or name",
-    "searchLabel": "Filter the inbox",
+    "searchLabel": "Filter Self portal",
     "empty": "Nothing is waiting for you.",
     "noMatch": "Nothing here matches. Clear the filter to see everything.",
     "previewLabel": "Request preview",
@@ -1617,11 +1878,11 @@
     },
     "tabs": {
       "label": "Which requests",
-      "waiting": "Waiting for me",
+      "waiting": "Inbox",
       "mine": "My requests"
     },
     "mineHint": "Requests you sent that are still running.",
-    "mineEmpty": "You have no open requests. Start one from Home.",
+    "mineEmpty": "You have no open requests. Start one from Service Portal.",
     "col": {
       "number": "Number",
       "subject": "Subject",
@@ -1655,7 +1916,9 @@
       "approval": "Decision",
       "case_fulfilment": "Task",
       "workflow_case": "Request",
-      "other": "Item"
+      "other": "Item",
+      "cts_correspondence": "Memo",
+      "cts_delivery": "Memo"
     },
     "tile": {
       "waiting": "Waiting for you",
@@ -1705,10 +1968,25 @@
     "band": {
       "urgent": "Act now · {{count}}",
       "rest": "Everything else · {{count}}"
+    },
+    "module": {
+      "all": "All",
+      "case": "Case",
+      "cts": "CTS",
+      "itsm": "ITSM",
+      "soon": "Soon",
+      "label": "Module"
+    },
+    "direction": {
+      "label": "Correspondence direction",
+      "all": "All correspondence",
+      "internal": "Internal",
+      "incoming": "Incoming",
+      "outgoing": "Outgoing"
     }
   },
   "newRequest": {
-    "title": "New request",
+    "title": "Service Portal",
     "hint": "Pick a service to start. The ones your organisation uses most come first.",
     "popular": "Most requested",
     "popularHint": "The five services requested most across the organisation in the last 30 days.",
@@ -1726,7 +2004,7 @@
     "days_other": "{{count}} days",
     "mine_one": "You sent it once",
     "mine_other": "You sent it {{count}} times",
-    "button": "New request",
+    "button": "Service Portal",
     "searchPlaceholder": "What do you need? Try \"leave\", \"laptop\" or \"access\"",
     "requestsShort_one": "{{n}} request",
     "requestsShort_other": "{{n}} requests",
@@ -1750,7 +2028,14 @@
     "decide": "{{who}} needs your decision on",
     "assigned": "Assigned to you:",
     "finished": "Your request finished:",
-    "openInbox": "Open the inbox"
+    "openInbox": "Open the inbox",
+    "approved": "Your request was approved:",
+    "rejected": "Your request was rejected:",
+    "returned": "Your request came back for changes:",
+    "studio": "Studio",
+    "review": "{{who}} sent a change for your review",
+    "published": "{{who}} published your change",
+    "sentBack": "{{who}} sent your change back with a note"
   },
   "back": {
     "label": "Back to {{to}}"
@@ -1760,6 +2045,41 @@
     "late": "{{time}} past the deadline",
     "left": "{{time}} left before the deadline",
     "used": "{{pct}}% of the time to decide used"
+  },
+  "servicesRail": {
+    "label": "Quick services",
+    "all": "All services",
+    "fold": "Fold to icons",
+    "unfold": "Show names"
+  },
+  "actions": {
+    "title": "My actions",
+    "hint": "Every request you approved, rejected or sent back, and where it is now.",
+    "did": {
+      "approve": "You approved at {{stage}}",
+      "reject": "You rejected at {{stage}}",
+      "return": "You sent back at {{stage}}"
+    },
+    "now": {
+      "with": "Now with {{stage}}",
+      "inProgress": "In progress",
+      "returned": "Back with the requester",
+      "done": "Completed",
+      "rejected": "Rejected"
+    },
+    "nowHeading": "Where it is now",
+    "when": "Your action",
+    "filter": {
+      "label": "Show",
+      "all": "All",
+      "open": "Not finished",
+      "closed": "Finished"
+    },
+    "empty": {
+      "all": "You have not decided on any request yet.",
+      "open": "Everything you acted on is finished.",
+      "closed": "Nothing you acted on has finished yet."
+    }
   },
   "documents": {
     "request": {
@@ -1879,6 +2199,163 @@
       "sampleName": "Omar Haddad",
       "sampleDept": "Sales",
       "signedAt": "Signed on"
+    }
+  },
+  "cts": {
+    "close": "Close",
+    "newMemo": "New internal memo",
+    "notFound": "This memo does not exist or you cannot see it",
+    "startFailed": "The memo could not be started",
+    "saveClose": "Save and close",
+    "saveFailed": "not saved",
+    "savedAuto": "saved automatically",
+    "saving": "saving…",
+    "send": "Send for approval",
+    "sendNeeds": "Add a subject and at least one recipient first",
+    "sent": "Memo sent for approval",
+    "state": {
+      "draft": "Draft",
+      "awaiting_approval": "Awaiting approval",
+      "returned": "Returned to you",
+      "sent": "Sent",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
+    },
+    "details": {
+      "title": "Details",
+      "required": "· Fields marked * are required",
+      "from": "From",
+      "fromHint": "Filled automatically from your department in the Studio employee list",
+      "noDepartment": "No department set for you in the Studio",
+      "to": "Recipient",
+      "designated": "Designated person",
+      "cc": "CC",
+      "ccHint": "Not printed · shown in tracking",
+      "priority": "Priority",
+      "privacy": "Privacy",
+      "date": "Document date",
+      "due": "Due date",
+      "notPrinted": "Not printed",
+      "reference": "Reference number",
+      "referenceHint": "On sending",
+      "subject": "Subject",
+      "tags": "Tags",
+      "tagsHint": "Used to find this memo later",
+      "tagsPlaceholder": "Add a tag and press Enter"
+    },
+    "pick": {
+      "departments": "Departments",
+      "people": "People",
+      "nothing": "No one found",
+      "placeholder": "Add a department or person…"
+    },
+    "priority": {
+      "normal": "Normal",
+      "high": "High",
+      "urgent": "Urgent"
+    },
+    "privacy": {
+      "normal": "Normal",
+      "confidential": "Confidential",
+      "restricted": "Restricted"
+    },
+    "kind": {
+      "to": "To",
+      "cc": "CC",
+      "designated": "Designated"
+    },
+    "preview": {
+      "fitWidth": "Fit width",
+      "wholePage": "Whole page",
+      "pageOf": "Page {{n}} of {{total}}",
+      "pages_one": "{{count}} page",
+      "pages_other": "{{count}} pages",
+      "unavailable": "The preview cannot be shown right now. Download the Word file instead.",
+      "version": "Version",
+      "label": "The memo as it will be sent"
+    },
+    "track": {
+      "path": "Approval path",
+      "draftYou": "Draft · you",
+      "written": "Written · {{name}}",
+      "afterSend": "The approval stages appear once you send the memo",
+      "visual": "Visual tracking",
+      "recipients": "Recipients",
+      "noRecipients": "No recipients yet",
+      "read": "Read {{date}}",
+      "done": "Done {{date}}",
+      "unread": "Not read yet",
+      "notYet": "Receives it when sent",
+      "delivery": "Delivery"
+    },
+    "word": {
+      "edit": "Edit in Word",
+      "more": "More file actions",
+      "download": "Download the Word file",
+      "upload": "Upload a Word file as a new version",
+      "uploaded": "New version saved",
+      "done": "Done editing in Word",
+      "lockedBy": "Open in Word by {{name}}",
+      "openNote": "Open in Word on your computer. Each Ctrl S saves a new version here.",
+      "emptyTitle": "Write the memo in Word",
+      "emptyHint": "Greeting and body are written in Word. The details you fill here are printed on the memo automatically.",
+      "source": {
+        "template": "From the template · {{when}}",
+        "word": "Saved from Word · {{name}}, {{when}}",
+        "upload": "Uploaded · {{name}}, {{when}}",
+        "restore": "Older version restored · {{name}}, {{when}}"
+      },
+      "downloadPdf": "Download as PDF"
+    },
+    "resend": "Send again for approval",
+    "returnedBy": "Returned by {{name}}",
+    "returnedNoComment": "Change the memo in Word, then send it again.",
+    "received": {
+      "action": "Sent to you for action",
+      "actionHint": "From {{name}}. Mark it done once you have dealt with it.",
+      "info": "Copy for your information",
+      "infoHint": "From {{name}}. Nothing else is needed from you.",
+      "markDone": "Mark as done",
+      "doneSaved": "Marked as done",
+      "doneOn": "Done on {{date}}"
+    },
+    "pane": {
+      "openFull": "Open the memo",
+      "noFile": "The memo has no Word file yet."
+    },
+    "inbox": {
+      "action": "For action",
+      "info": "For information",
+      "approve": "To approve"
+    },
+    "verify": {
+      "genuine": "Genuine memo",
+      "genuineHint": "This memo was issued and approved in the portal.",
+      "sentAt": "Sent",
+      "status": "Status",
+      "approvedBy": "Approved by",
+      "private": "The subject is not shown because the memo is confidential.",
+      "notFound": "No memo matches this code",
+      "notFoundHint": "The code may be mistyped, or the document is not a memo issued by the portal.",
+      "unavailable": "The check cannot be done right now",
+      "unavailableHint": "Try again in a few minutes."
+    },
+    "decide": {
+      "label": "Your decision · {{stage}}",
+      "yourTurn": "Your turn",
+      "for": "On behalf of {{name}}"
+    },
+    "tracking": {
+      "start": "Started",
+      "writing": "Writing it",
+      "wrote": "Wrote it",
+      "waiting": "Waiting for their decision",
+      "notYet": "Not their turn yet",
+      "done": "Done",
+      "read": "Read",
+      "unread": "Not opened yet",
+      "onSend": "Gets it when sent",
+      "whoLater": "Decided when it reaches this stage"
     }
   }
 }

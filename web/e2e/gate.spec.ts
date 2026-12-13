@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectAccessible, go, openMenuItem, signIn } from './support/portal';
+import { expectAccessible, go, openMenuItem, signIn, openServices, openPortal } from './support/portal';
 
 /**
  * Phase 2 gate: a user completes a request from the portal to closure, with no
@@ -19,9 +19,9 @@ async function requestNumber(page: Page): Promise<string> {
   return n!;
 }
 
-/** The approver finds the request in the Inbox, opens it and approves. */
-async function approveFromInbox(page: Page, number: string, labels: { inbox: RegExp; approve: RegExp; done: RegExp }) {
-  await openMenuItem(page, labels.inbox);
+/** The approver finds the request in the self portal, opens it and approves. */
+async function approveFromInbox(page: Page, number: string, labels: { approve: RegExp; done: RegExp }) {
+  await openPortal(page);
   await expectAccessible(page, 'inbox');
   await page.getByRole('link', { name: number }).click();
   await expect(page.getByRole('heading', { level: 2, name: /Your decision|قرارك/ })).toBeVisible();
@@ -35,7 +35,7 @@ async function expectClosed(page: Page, number: string, closedLabel: RegExp, com
   await expect
     .poll(
       async () => {
-        await go(page, '/');
+        await go(page, '/tasks/inbox');
         await openMenuItem(page, completedMenu);
         // Count only once the list has loaded: on phones the drawer closes after the click, so a bare count races the fetch.
         await expect(page.getByRole('heading', { level: 1, name: completedMenu })).toBeVisible();
@@ -55,7 +55,7 @@ test('English: IT equipment request goes through IT and Finance to closure', asy
   const layla = await signIn(browser, 'layla', 'en', vp);
   await expectAccessible(layla, 'home');
 
-  await openMenuItem(layla, /^Services$/);
+  await openServices(layla);
   await layla.getByRole('link', { name: /^IT equipment request/ }).click();
   await expect(layla.getByRole('heading', { level: 1, name: 'IT equipment request' })).toBeVisible();
   await expectAccessible(layla, 'service form');
@@ -66,34 +66,34 @@ test('English: IT equipment request goes through IT and Finance to closure', asy
   await layla.getByRole('option', { name: 'Something else' }).click();
   await expect(layla.getByLabel(/Describe the equipment/)).toBeVisible();
 
-  // Submitting with required fields empty shows field errors and sends nothing.
-  await layla.getByRole('button', { name: 'Submit request' }).click();
-  await expect(layla.getByRole('alert').filter({ hasText: 'Some fields need attention.' })).toBeVisible();
-  await expect(layla.getByText('Describe the equipment is required')).toBeVisible();
+  // Submit stays off while required fields are empty, and says which ones.
+  await expect(layla.getByRole('button', { name: 'Submit request' })).toBeDisabled();
+  await expect(layla.locator('#submit-needs')).toContainText('Describe the equipment');
 
   await layla.getByLabel(/Describe the equipment/).fill('Docking station with two display outputs');
   await layla.getByLabel(/Estimated cost/).fill('7500');
   await layla.getByLabel(/Why do you need it/).fill('My current dock fails several times a day.');
+  await expect(layla.getByRole('button', { name: 'Submit request' })).toBeEnabled();
   await layla.getByRole('button', { name: 'Submit request' }).click();
 
   await expect(layla.getByText(/Request REQ\d+ submitted/)).toBeVisible();
   const number = await requestNumber(layla);
   // A Case Workflow request shows its own state while approvers decide (Phase 4).
   await expect(layla.locator('main').getByText('Awaiting approval', { exact: true })).toBeVisible();
-  await expect(layla.getByText('Finance approval')).toBeVisible(); // added because the cost is above 5,000
+  await expect(layla.getByText('Finance approval').first()).toBeVisible(); // added because the cost is above 5,000
   await expectAccessible(layla, 'request page');
 
   const omar = await signIn(browser, 'omar', 'en', vp);
-  await approveFromInbox(omar, number, { inbox: /Inbox/, approve: /^Approve$/, done: /^Approved$/ });
+  await approveFromInbox(omar, number, { approve: /^Approve$/, done: /^Approved$/ });
 
   const sara = await signIn(browser, 'sara', 'en', vp);
-  await approveFromInbox(sara, number, { inbox: /Inbox/, approve: /^Approve$/, done: /^Approved$/ });
+  await approveFromInbox(sara, number, { approve: /^Approve$/, done: /^Approved$/ });
 
-  await expectClosed(layla, number, /^Closed$/, /Completed/);
+  await expectClosed(layla, number, /^(Closed|Approved)$/, /Completed/);
   await expectAccessible(layla, 'closed request');
 
-  // The + in the header: the most requested services first (this one among them), then all services.
-  await layla.getByRole('link', { name: 'New request' }).click();
+  // Service Portal in the header: the most requested services first (this one among them), then all services.
+  await openServices(layla);
   const popular = layla.getByRole('region', { name: 'Most requested' });
   await expect(popular.getByRole('link', { name: /IT equipment request/ })).toBeVisible();
   await expect(layla.getByRole('heading', { level: 2, name: 'All services' })).toBeVisible();
@@ -104,10 +104,12 @@ test('Arabic: leave request is approved by the line manager and closes', async (
   const phone = info.project.name === 'phone';
   const vp = phone ? { viewport: { width: 412, height: 915 }, isMobile: true } : {};
   const layla = await signIn(browser, 'layla', 'ar', vp);
-  await expect(layla.getByRole('heading', { level: 1 })).toContainText(/صباح الخير|مساء الخير/);
-  await expectAccessible(layla, 'home ar');
+  // Signing in opens the inbox, the portal's one place.
+  await expect(layla).toHaveURL(/\/tasks\/inbox/);
+  await expect(layla.getByRole('heading', { level: 1, name: /صباح الخير|مساء الخير/ })).toBeVisible();
+  await expectAccessible(layla, 'inbox ar');
 
-  await openMenuItem(layla, /^الخدمات$/);
+  await openServices(layla);
   await layla.getByRole('link', { name: /^طلب إجازة/ }).click();
   await expect(layla.getByRole('heading', { level: 1, name: 'طلب إجازة' })).toBeVisible();
   await layla.getByRole('combobox', { name: 'نوع الإجازة' }).click();
@@ -128,9 +130,9 @@ test('Arabic: leave request is approved by the line manager and closes', async (
   const number = await requestNumber(layla);
 
   const omar = await signIn(browser, 'omar', 'ar', vp);
-  await approveFromInbox(omar, number, { inbox: /صندوق الوارد/, approve: /^موافقة$/, done: /^تمت الموافقة$/ });
+  await approveFromInbox(omar, number, { approve: /^موافقة$/, done: /^تمت الموافقة$/ });
 
-  await expectClosed(layla, number, /^مغلق$/, /المكتملة/);
+  await expectClosed(layla, number, /^(مغلق|تمت الموافقة)$/, /المكتملة/);
   await expectAccessible(layla, 'closed request ar');
 });
 
@@ -147,7 +149,7 @@ test('A rejected request closes with the outcome shown to the requester', async 
   const number = await requestNumber(layla);
 
   const omar = await signIn(browser, 'omar', 'en');
-  await openMenuItem(omar, /Inbox/);
+  await openPortal(omar);
   await omar.getByRole('link', { name: number }).click();
   await omar.getByRole('button', { name: /^Reject$/ }).click();
   await expect(omar.getByText('A comment is required for this decision.')).toBeVisible();

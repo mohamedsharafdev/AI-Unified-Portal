@@ -1,21 +1,36 @@
 import { ActionIcon, Box, Button, Indicator, Popover, ScrollArea, SegmentedControl, Text, Tooltip, UnstyledButton } from '@mantine/core';
-import { IconBell, IconChecks, IconCircleCheck, IconClipboardList, IconHourglass } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import {
+  IconArrowBackUp,
+  IconBell,
+  IconChecks,
+  IconCircleCheck,
+  IconCircleX,
+  IconClipboardList,
+  IconEye,
+  IconHourglass,
+  IconRocket,
+} from '@tabler/icons-react';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
-import type { InboxItem, Page, TaskView } from '../api/types';
-import { formatRelative } from '../app/format';
+import type { ApprovalView, InboxItem, Page, TaskView } from '../api/types';
+import { formatNumber, formatRelative } from '../app/format';
 import { useSession } from '../app/session';
+import { useStudioMaker, useStudioWork } from '../features/inbox/StudioFigures';
+import { changeRef } from '../studio/api';
 import classes from './NotificationsMenu.module.css';
 import { useUserNames } from './useUserNames';
 
-type Kind = 'decide' | 'assigned' | 'finished';
+type Kind = 'decide' | 'assigned' | 'returned' | 'approved' | 'rejected' | 'finished' | 'review' | 'published' | 'sentBack';
 
 interface Note {
   key: string;
   kind: Kind;
-  taskId: string;
+  /** Where the note opens: a request, or a Studio change. */
+  href: string;
+  /** Studio notes are listed apart, under their own heading. */
+  studio?: boolean;
   number: string;
   title: string;
   who: string | null;
@@ -55,13 +70,33 @@ export function NotificationsMenu() {
     queryFn: () => api.get<Page<TaskView>>('/tasks/mine', { filter: 'completed', limit: 10 }),
     refetchInterval: 120_000,
   });
+  // How each finished request ended, so the note says approved or rejected, not just finished.
+  const outcomes = useQueries({
+    queries: (done.data?.items ?? []).map((r) => ({
+      queryKey: ['tasks', 'approval', r.id],
+      queryFn: () => api.get<ApprovalView>(`/workflows/${r.id}`).catch(() => null),
+      staleTime: 60_000,
+    })),
+  });
+  const endedAs = outcomes.map((o) => o.data?.instance.state ?? null).join(',');
+  // Your requests sent back to you for changes.
+  const returnedIds = useQuery({ queryKey: ['tasks', 'returned'], queryFn: () => api.get<string[]>('/workflows/returned-to-me'), refetchInterval: 120_000 });
+  const mineOpen = useQuery({
+    queryKey: ['tasks', 'mine', 'home'],
+    queryFn: () => api.get<Page<TaskView>>('/tasks/mine', { filter: 'open', limit: 50 }),
+    enabled: !!returnedIds.data?.length,
+  });
+
+  // Studio: changes waiting for your review (publishers), and what became of the changes you sent.
+  const maker = useStudioMaker();
+  const studio = useStudioWork(maker.me, maker.maker, now);
 
   const notes = useMemo<Note[]>(() => {
     const cutoff = new Date(now - 14 * DAY).toISOString();
     const a: Note[] = (approvals.data ?? []).map((i) => ({
       key: `a:${i.stepId}`,
       kind: 'decide',
-      taskId: i.taskId,
+      href: `/requests/${i.taskId}`,
       number: i.number ?? '',
       title: i.shortDescription,
       who: i.requestedBy,
@@ -70,33 +105,76 @@ export function NotificationsMenu() {
     const b: Note[] = (todo.data?.items ?? []).map((i) => ({
       key: `t:${i.id}`,
       kind: 'assigned',
-      taskId: i.id,
+      href: `/requests/${i.id}`,
       number: i.number ?? '',
       title: i.shortDescription,
       who: i.openedBy,
       at: i.updatedAt,
     }));
+    const ended = endedAs.split(',');
     const c: Note[] = (done.data?.items ?? [])
-      .filter((i) => (i.closedAt ?? i.updatedAt) > cutoff)
-      .map((i) => ({
+      .map((i, at) => ({ i, state: ended[at] }))
+      .filter(({ i }) => (i.closedAt ?? i.updatedAt) > cutoff)
+      .map(({ i, state }) => ({
         key: `d:${i.id}`,
-        kind: 'finished',
-        taskId: i.id,
+        kind: state === 'rejected' ? 'rejected' : state === 'approved' ? 'approved' : 'finished',
+        href: `/requests/${i.id}`,
         number: i.number ?? '',
         title: i.shortDescription,
         who: null,
         at: i.closedAt ?? i.updatedAt,
       }));
-    return [...a, ...b, ...c].sort((x, y) => y.at.localeCompare(x.at));
-  }, [approvals.data, todo.data, done.data, now]);
+    const back = new Set(returnedIds.data ?? []);
+    const r: Note[] = (mineOpen.data?.items ?? [])
+      .filter((i) => back.has(i.id))
+      .map((i) => ({
+        key: `r:${i.id}:${i.updatedAt}`,
+        kind: 'returned',
+        href: `/requests/${i.id}`,
+        number: i.number ?? '',
+        title: i.shortDescription,
+        who: null,
+        at: i.updatedAt,
+      }));
+    const s: Note[] = [
+      ...studio.toReview.map((ch) => ({
+        key: `sr:${ch.id}:${ch.submittedAt}`,
+        kind: 'review' as const,
+        href: `/studio/changes/${ch.id}`,
+        studio: true,
+        number: changeRef(ch.id),
+        title: ch.title,
+        who: ch.createdBy,
+        at: ch.submittedAt ?? ch.createdAt,
+      })),
+      ...[...studio.back, ...studio.publishedMine]
+        .filter((ch) => (ch.reviewedAt ?? '') > cutoff)
+        .map((ch) => ({
+          key: `sd:${ch.id}:${ch.reviewedAt}`,
+          kind: ch.status === 'published' ? ('published' as const) : ('sentBack' as const),
+          href: `/studio/changes/${ch.id}`,
+          studio: true,
+          number: changeRef(ch.id),
+          title: ch.status === 'published' || !ch.reviewComment ? ch.title : `“${ch.reviewComment}”`,
+          who: ch.reviewedBy,
+          at: ch.reviewedAt!,
+        })),
+    ];
+    return [...a, ...b, ...r, ...c, ...s].sort((x, y) => y.at.localeCompare(x.at));
+  }, [approvals.data, todo.data, done.data, endedAs, returnedIds.data, mineOpen.data, now, studio.toReview, studio.back, studio.publishedMine]);
 
   const nameOf = useUserNames(notes.map((n) => n.who));
   const unread = notes.filter((n) => n.at > seen).length;
-  const shown = show === 'action' ? notes.filter((n) => n.kind !== 'finished') : notes;
+  // With no Inbox tab in the top bar, the bell carries how many wait for you (decisions and assigned work).
+  const needsYou = (n: Note) => n.kind === 'decide' || n.kind === 'assigned' || n.kind === 'returned' || n.kind === 'review' || n.kind === 'sentBack';
+  const waiting = notes.filter(needsYou).length;
+  const shown = show === 'action' ? notes.filter(needsYou) : notes;
   const today = new Date(now).toDateString();
+  const requests = shown.filter((n) => !n.studio);
   const groups: { label: string; items: Note[] }[] = [
-    { label: t('notifications.today'), items: shown.filter((n) => new Date(n.at).toDateString() === today) },
-    { label: t('notifications.earlier'), items: shown.filter((n) => new Date(n.at).toDateString() !== today) },
+    { label: t('notifications.studio'), items: shown.filter((n) => n.studio) },
+    { label: t('notifications.today'), items: requests.filter((n) => new Date(n.at).toDateString() === today) },
+    { label: t('notifications.earlier'), items: requests.filter((n) => new Date(n.at).toDateString() !== today) },
   ].filter((g) => g.items.length);
 
   const markAll = () => {
@@ -106,7 +184,7 @@ export function NotificationsMenu() {
   };
   const open = (n: Note) => {
     setOpened(false);
-    navigate(`/requests/${n.taskId}`);
+    navigate(n.href);
   };
 
   const icon = (k: Kind) =>
@@ -114,6 +192,14 @@ export function NotificationsMenu() {
       <IconHourglass size={17} stroke={1.8} />
     ) : k === 'assigned' ? (
       <IconClipboardList size={17} stroke={1.8} />
+    ) : k === 'returned' || k === 'sentBack' ? (
+      <IconArrowBackUp size={17} stroke={1.8} />
+    ) : k === 'review' ? (
+      <IconEye size={17} stroke={1.8} />
+    ) : k === 'published' ? (
+      <IconRocket size={17} stroke={1.8} />
+    ) : k === 'rejected' ? (
+      <IconCircleX size={17} stroke={1.8} />
     ) : (
       <IconCircleCheck size={17} stroke={1.8} />
     );
@@ -133,19 +219,33 @@ export function NotificationsMenu() {
     >
       <Popover.Target>
         <Tooltip label={t('notifications.title')} disabled={opened}>
-          <Indicator disabled={!unread} color="gold.4" size={9} offset={9} withBorder processing={false}>
+          <Indicator
+            disabled={!waiting && !unread}
+            label={waiting ? formatNumber(waiting, language) : undefined}
+            color={waiting ? 'red.7' : 'gold.4'}
+            size={waiting ? 18 : 9}
+            offset={waiting ? 6 : 9}
+            withBorder
+            processing={false}
+            className={classes.badge}
+          >
             <ActionIcon
               variant="subtle"
               color="gray"
-              size={38}
+              size={40}
               radius="md"
               onClick={() => setOpened((o) => !o)}
-              aria-label={unread ? t('notifications.titleUnread', { n: unread }) : t('notifications.title')}
+              aria-label={[
+                unread ? t('notifications.titleUnread', { n: unread }) : t('notifications.title'),
+                waiting ? t('nav.waitingCount', { n: waiting }) : '',
+              ]
+                .filter(Boolean)
+                .join(', ')}
               aria-expanded={opened}
               className={classes.bell}
               data-open={opened || undefined}
             >
-              <IconBell size={21} stroke={1.6} />
+              <IconBell size={24} stroke={1.6} />
             </ActionIcon>
           </Indicator>
         </Tooltip>

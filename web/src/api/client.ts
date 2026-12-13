@@ -56,6 +56,11 @@ export class ApiClient {
     return this.request<T>('PUT', path, file);
   }
 
+  /** POSTs a file as the request body (e.g. a document to read). */
+  postFile<T>(path: string, file: Blob, idempotencyKey: string = crypto.randomUUID()): Promise<T> {
+    return this.request<T>('POST', path, file, idempotencyKey);
+  }
+
   /** Downloads a file (Word document, image) with the name the API gave it. */
   async file(path: string): Promise<{ blob: Blob; fileName: string }> {
     const headers: Record<string, string> = { 'Accept-Language': this.opts.getLanguage() };

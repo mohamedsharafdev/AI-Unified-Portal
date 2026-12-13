@@ -1,0 +1,23 @@
+/* One click in the inbox: the memo itself, under a slim bar (number, subject, open, close). */
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  min-height: 0;
+}
+
+.head {
+  padding-bottom: var(--mantine-spacing-sm);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.ref {
+  flex: none;
+}
+
+/* The memo, a page at the pane's width. */
+.preview {
+  border: 1px solid var(--app-card-border);
+  border-radius: var(--mantine-radius-md);
+  overflow: hidden;
+}

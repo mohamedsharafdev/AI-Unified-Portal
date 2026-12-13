@@ -263,9 +263,17 @@ export interface Delegation {
   revokedAt: string | null;
 }
 
+export interface PersonHit {
+  id: string;
+  displayName: string;
+}
+
 export interface SearchResult {
   services: CatalogItem[];
+  people: PersonHit[];
   tasks: Page<TaskView>;
+  /** How the requests matched: words, part of a number, or close matches (nothing matched exactly). */
+  match: 'text' | 'number' | 'close';
 }
 
 export type Decision = 'approve' | 'reject' | 'return' | 'reassign';
@@ -280,4 +288,56 @@ export interface PopularService extends CatalogItem {
   medianHours: number | null;
   /** How often the current user sent it. */
   mine: number;
+}
+
+export type AiProvider = 'off' | 'anthropic' | 'azure_openai';
+
+export interface AiStatus {
+  provider: AiProvider;
+  ready: boolean;
+  available: { anthropic: boolean; azure_openai: boolean };
+  version: number;
+}
+
+export interface AskResult {
+  filters: { words: string | null; state: 'open' | 'closed' | 'draft' | null; requester: string | null; from: string | null; to: string | null };
+  tasks: TaskView[];
+}
+
+export interface ScanSettings {
+  serviceCode: string;
+  enabled: boolean;
+  autoSend: boolean;
+  aiReady: boolean;
+  version: number;
+}
+
+export interface ScannedField {
+  value: string | number | boolean;
+  confidence: number;
+  quote: string | null;
+}
+
+export interface ScanResult {
+  fields: Record<string, ScannedField>;
+  asked: number;
+  autoSend: boolean;
+}
+
+/** One approve, reject or return by the current user, with where the request stands now (GET /workflows/my-actions). */
+export interface MyAction {
+  decisionId: string;
+  decision: 'approve' | 'reject' | 'return';
+  comment: string;
+  decidedAt: string;
+  stageName: string;
+  stageNameAr: string | null;
+  taskId: string;
+  number: string | null;
+  title: string;
+  requester: string;
+  outcome: 'running' | 'approved' | 'rejected' | 'returned' | 'cancelled';
+  currentStageName: string | null;
+  currentStageNameAr: string | null;
+  closedAt: string | null;
 }

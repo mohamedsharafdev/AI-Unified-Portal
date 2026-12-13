@@ -29,6 +29,11 @@ export function canView(f: AttachmentView): boolean {
 export const AttachmentViewContext = createContext<((f: AttachmentView, files: AttachmentView[]) => void) | null>(null);
 export const useViewAttachment = () => useContext(AttachmentViewContext);
 
+/** The file's link answered but the file could not be read: say so, not "cannot reach the server". */
+export class ViewFailed extends Error {
+  override name = 'ViewFailed';
+}
+
 /** A signed link for one file (it expires, so it is fetched on each use). */
 export function useDownload() {
   const { api } = useSession();
@@ -44,11 +49,14 @@ export function AttachmentViewer({
   files = [file],
   onMove,
   onClose,
+  fill,
 }: {
   file: AttachmentView;
   files?: AttachmentView[];
   onMove?: (f: AttachmentView) => void;
   onClose: () => void;
+  /** Fill the height it is given (the side panel's place) instead of a fixed reading height. */
+  fill?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const rtl = i18n.dir() === 'rtl';
@@ -75,7 +83,7 @@ export function AttachmentViewer({
     queryFn: async ({ signal }) => {
       const { url } = await api.get<{ url: string }>(`/attachments/${file.id}/link`);
       const res = await fetch(url, { signal });
-      if (!res.ok) throw new Error(t('files.viewFailed'));
+      if (!res.ok) throw new ViewFailed(t('files.viewFailed'));
       return new Blob([await res.arrayBuffer()], { type: file.contentType });
     },
     enabled: !!kind,
@@ -88,8 +96,8 @@ export function AttachmentViewer({
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.focus({ preventScroll: true });
-    ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [file.id]);
+    if (!fill) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [file.id, fill]);
 
   return (
     <Card
@@ -97,6 +105,7 @@ export function AttachmentViewer({
       tabIndex={-1}
       onKeyDown={onKeyDown}
       className={classes.viewer}
+      data-fill={fill || undefined}
       padding={0}
       role="region"
       aria-label={t('files.viewing', { name: file.fileName })}

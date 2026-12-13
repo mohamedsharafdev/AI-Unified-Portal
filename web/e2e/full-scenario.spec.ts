@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Page, request, test } from '@playwright/test';
-import { expectAccessible, go, openMenuItem, signIn } from './support/portal';
+import { expectAccessible, go, openMenuItem, signIn, openServices, openPortal } from './support/portal';
 
 /**
  * The owner's end-to-end Case Workflow test (Phase 5), the same steps as
@@ -131,6 +131,8 @@ test('End to end: add an employee, design the service and flow, request, approve
   await huda.getByRole('button', { name: 'Next: Approval' }).click();
 
   // Flow: the line manager stage exists; add the department head.
+  // The step offers ready approvals by name first; this service gets its own.
+  await huda.getByRole('button', { name: 'This service needs a different approval: design one' }).click();
   await expect(huda.getByRole('region', { name: 'Approval flow diagram' })).toBeVisible();
   await huda.getByRole('button', { name: 'Add stage' }).click();
   await huda.getByLabel('Stage name (English)').fill('Department head');
@@ -155,14 +157,17 @@ test('End to end: add an employee, design the service and flow, request, approve
 
   // Only the group sees it: Khalid (not in the group) does not.
   const khalid = await signIn(browser, 'khalid', 'en');
-  await openMenuItem(khalid, /^Services$/);
+  await openServices(khalid);
   await expect(khalid.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(khalid.getByRole('link', { name: new RegExp(SERVICE) })).toHaveCount(0);
 
   // 4. Noura requests it, in Arabic.
   const noura = await signIn(browser, 'noura', 'ar');
-  await openMenuItem(noura, /^الخدمات$/);
-  await noura.getByRole('link', { name: new RegExp(`^${SERVICE_AR}`) }).click();
+  await openServices(noura);
+  await noura
+    .getByRole('main')
+    .getByRole('link', { name: new RegExp(`^${SERVICE_AR}`) })
+    .click();
   await noura.getByLabel(/^التفاصيل/).fill('بطاقات باسمي ومسماي الجديد، فرع جدة.');
   await noura.getByLabel(/عدد العلب/).fill('2');
   await shot(noura, 'e05-noura-request-ar');
@@ -180,7 +185,7 @@ test('End to end: add an employee, design the service and flow, request, approve
   await expect
     .poll(async () => ((await (await api.get(TEAMS)).json()) as { text: string }[]).some((m) => m.text.includes(number)), { timeout: 30_000 })
     .toBe(true);
-  await openMenuItem(omar, /Inbox/);
+  await openPortal(omar);
   await omar.getByRole('link', { name: number }).click();
   await decide(omar, /^Approve$/);
   await expect(omar.getByText(/Approved/).first()).toBeVisible();
@@ -188,7 +193,7 @@ test('End to end: add an employee, design the service and flow, request, approve
   // Faisal, head of Sales, is next; he rejects with a comment.
   await expectMail(api, 'faisal.alharbi@demo.example', new RegExp(`Approval needed: ${number}`));
   const faisal = await signIn(browser, 'faisal', 'en');
-  await openMenuItem(faisal, /Inbox/);
+  await openPortal(faisal);
   await faisal.getByRole('link', { name: number }).click();
   await expect(faisal.getByText('Department head').first()).toBeVisible();
   await shot(faisal, 'e06-department-head-decision');
@@ -198,7 +203,7 @@ test('End to end: add an employee, design the service and flow, request, approve
   // Noura is told.
   await expectMail(api, 'noura.alshehri@demo.example', new RegExp(`تم رفض طلبك ${number}|Your request ${number} was rejected`));
   const requestPath = new URL(noura.url()).pathname;
-  await go(noura, '/');
+  await go(noura, '/tasks/inbox');
   await go(noura, requestPath);
   await expect(noura.getByText(/مرفوض|Rejected/).first()).toBeVisible();
   await shot(noura, 'e07-noura-rejected-ar');

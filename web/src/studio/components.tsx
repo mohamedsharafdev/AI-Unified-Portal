@@ -251,3 +251,21 @@ export function DiffList({ diff }: { diff: JsonChange[] }) {
     </ul>
   );
 }
+
+/** Approver rules as one readable line: group names, people, roles, or the rule's own label. */
+export function useRuleText() {
+  const { t } = useTranslation();
+  const groups = useGroups();
+  return (rules: ApproverRule[], nameOf: (id: string) => string) =>
+    rules
+      .map((r) =>
+        r.type === 'group'
+          ? (groups.data?.find((g) => g.id === r.groupId)?.name ?? t('studio.flow.rule.group'))
+          : r.type === 'user'
+            ? nameOf(r.userId)
+            : r.type === 'role'
+              ? r.role
+              : t(`studio.flow.rule.${r.type}`),
+      )
+      .join(' · ');
+}

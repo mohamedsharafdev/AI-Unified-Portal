@@ -1,0 +1,284 @@
+/* Quick services rail: the twin of the main rail, on the reading-end side, wide screens only. */
+.rail {
+  view-transition-name: app-services-rail;
+  position: fixed;
+  z-index: 110;
+  top: calc(var(--app-header-height) + var(--rail-gap));
+  bottom: var(--rail-gap);
+  inset-inline-end: var(--rail-gap);
+  width: var(--srail-w);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  padding-block: 12px 0;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 22px;
+  box-shadow:
+    0 1px 2px rgba(15, 42, 92, 0.06),
+    0 12px 28px -14px rgba(15, 42, 92, 0.28);
+  overflow: hidden;
+
+  @media (min-width: $mantine-breakpoint-lg) {
+    display: flex;
+    top: var(--rail-gap); /* no top bar on wide screens */
+  }
+}
+
+/* The way to the full Service Portal (search and areas), always at the top. */
+.all {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: calc(var(--srail-w) - 12px);
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--app-border);
+  color: var(--mantine-color-brand-7);
+  font-size: rem(12.5px);
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 2px;
+    border-radius: 12px;
+  }
+}
+
+.allIcon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--mantine-color-brand-6);
+  color: var(--mantine-color-white);
+  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--mantine-color-brand-6) 70%, transparent);
+  transition: transform var(--app-dur-1) var(--app-ease);
+
+  .all:hover & {
+    transform: translateY(-1px);
+  }
+}
+
+/* The services: scrolls on its own with the mouse wheel; soft fades at the edges say there is more. */
+.list {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-block: 0 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 20px), transparent 100%);
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: calc(var(--srail-w) - 12px);
+  flex-shrink: 0;
+  color: var(--app-text-muted);
+  font-size: rem(12px);
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  transition: color var(--app-dur-1) var(--app-ease);
+
+  &:hover {
+    color: var(--mantine-color-text);
+  }
+
+  &[data-active] {
+    color: var(--mantine-color-brand-7);
+    font-weight: 600;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 2px;
+    border-radius: 12px;
+  }
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--app-row-hover);
+  color: var(--mantine-color-brand-7);
+  transition:
+    background var(--app-dur-1) var(--app-ease),
+    transform var(--app-dur-1) var(--app-ease);
+
+  .item:hover & {
+    background: var(--mantine-color-brand-light);
+    transform: translateY(-1px);
+  }
+
+  .item[data-active] & {
+    background: var(--mantine-color-brand-6);
+    color: var(--mantine-color-white);
+  }
+}
+
+.label {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* One category: its heading stays pinned at the top of the list while its services scroll under it. */
+.group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.category {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  margin: 0;
+  padding: 10px 6px 6px;
+  background: var(--app-surface);
+  color: var(--app-text-muted);
+  font-size: rem(11px);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Very wide screens: room for the names, so each service is an icon and its name in a row. */
+@media (min-width: 90em) {
+  .rail:not([data-compact]) {
+    align-items: stretch;
+    padding: 12px 10px 0;
+  }
+
+  .rail:not([data-compact]) .all {
+    flex-direction: row;
+    gap: 10px;
+    width: auto;
+    padding: 4px 6px 12px;
+    font-size: rem(14px);
+    text-align: start;
+
+    .label {
+      flex: 1;
+    }
+  }
+
+  .rail:not([data-compact]) .allIcon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .rail:not([data-compact]) .list,
+  .rail:not([data-compact]) .group {
+    align-items: stretch;
+  }
+
+  .rail:not([data-compact]) .group {
+    gap: 2px;
+  }
+
+  .rail:not([data-compact]) .category {
+    padding: 12px 8px 6px;
+    font-size: rem(12px);
+    text-align: start;
+  }
+
+  .rail:not([data-compact]) .item {
+    flex-direction: row;
+    gap: 10px;
+    width: auto;
+    padding: 6px 8px;
+    border-radius: 12px;
+    color: var(--mantine-color-text);
+    font-size: rem(13.5px);
+    text-align: start;
+
+    &:hover {
+      background: var(--app-row-hover);
+    }
+
+    &[data-active] {
+      background: var(--mantine-color-brand-light);
+    }
+  }
+
+  .rail:not([data-compact]) .icon {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .rail:not([data-compact]) .item:hover .icon {
+    transform: none;
+  }
+}
+
+/* The fold button beside "All services" on very wide screens: names and icons, or icons only. */
+.top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border-bottom: 1px solid var(--app-border);
+
+  .all {
+    border-bottom: 0;
+  }
+
+  .rail:not([data-compact]) & {
+    flex-direction: row;
+    align-items: flex-start;
+
+    .all {
+      flex: 1;
+    }
+  }
+
+  .rail[data-compact] & {
+    padding-bottom: 8px;
+
+    .all {
+      padding-bottom: 4px;
+    }
+  }
+}
+
+.fold {
+  flex: none;
+  color: var(--app-text-muted);
+
+  &:dir(rtl) svg {
+    transform: scaleX(-1);
+  }
+}

@@ -55,6 +55,8 @@ export const stageSchema = z.object({
   pauseSlaOnReturn: z.boolean().default(true),
   /** Stage SLA in business minutes (tenant default calendar). */
   slaMinutes: z.number().int().min(1).max(525_600).optional(),
+  /** A named deadline from the Studio library (app.sla_policy); when set it gives the time, warning and escalation. */
+  slaPolicyId: z.string().uuid().optional(),
   /** Approvers added when the stage SLA is breached. */
   escalation: z.object({ approvers: z.array(approverRuleSchema).min(1) }).optional(),
 });
@@ -160,6 +162,10 @@ export interface SnapshotStage {
   onReturn: 'restart' | 'resume';
   pauseSlaOnReturn: boolean;
   slaMinutes: number | null;
+  /** When the stage deadline warns, as a share of its time (75 when absent). */
+  slaWarningPercent?: number;
+  /** The named deadline the stage used, for display. */
+  slaPolicyName?: string;
 }
 
 export interface ApprovalSnapshot {

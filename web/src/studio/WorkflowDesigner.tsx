@@ -32,16 +32,17 @@ import {
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Background, Controls, type Edge, Handle, MarkerType, type Node, type NodeProps, Position, ReactFlow } from '@xyflow/react';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../app/session';
 import { useUserNames } from '../components/useUserNames';
 import type { ApproverRule, FormVersion, StageSpec, WorkflowSpec } from './api';
-import { ApproverRulesEditor, ExpressionInput, useGroups } from './components';
+import { ApproverRulesEditor, ExpressionInput, useRuleText } from './components';
 import { EditorShell, type EditorContext, SaveBar, useGuidedEditor, useSaveDraft } from './EditorShell';
 import type { RawField, RawForm } from './formModel';
 import { RoutingRules, routableFields } from './RoutingRules';
 import routing from './RoutingRules.module.css';
+import { hoursText, useSlaPolicies, useStageDeadline } from './SlaLibrary';
 import classes from './Studio.module.css';
 
 export function WorkflowDesignerPage() {
@@ -72,7 +73,8 @@ const blankStage = (n: number): StageSpec => ({ key: `stage_${n}`, name: `Stage 
  * a stage with a condition can be skipped), and the selected stage's settings:
  * approvers, any/all, condition, SLA, what a return does, comments, escalation.
  */
-export function WorkflowDesigner({ ctx }: { ctx: EditorContext }) {
+/** `actions` are extra buttons for the flow bar, e.g. "Use a saved scenario" from the service guide. */
+export function WorkflowDesigner({ ctx, actions }: { ctx: EditorContext; actions?: ReactNode }) {
   const { t } = useTranslation();
   const [name, setName] = useState(ctx.item.content.name);
   const [spec, setSpec] = useState<WorkflowSpec>(() => structuredClone((ctx.item.content.spec as WorkflowSpec) ?? { stages: [blankStage(1)] }));
@@ -140,6 +142,7 @@ export function WorkflowDesigner({ ctx }: { ctx: EditorContext }) {
                 {t('studio.flow.addAtEnd')}
               </Button>
             )}
+            {!ro && actions}
           </Group>
           <FlowCanvas stages={spec.stages} selected={selected} onSelect={setSelected} onInsert={ro ? undefined : insertAfter} />
         </Card>
@@ -212,7 +215,6 @@ function StageEditor({
   const routed = stage.routes !== undefined;
   const canRoute = !!fields && routableFields(fields).length > 0;
   const comments = stage.commentRequired ?? { approve: false, reject: true, return: true };
-  const hours = stage.slaMinutes ? stage.slaMinutes / 60 : '';
   return (
     <fieldset disabled={readOnly} className={classes.fieldset}>
       <Stack gap="md">
@@ -295,16 +297,7 @@ function StageEditor({
           onChange={(v) => onChange({ condition: v || undefined })}
           fields={keys}
         />
-        <NumberInput
-          label={t('studio.flow.sla')}
-          description={t('studio.flow.slaHelp')}
-          value={hours}
-          onChange={(v) => onChange({ slaMinutes: v === '' ? undefined : Math.max(1, Math.round(Number(v) * 60)) })}
-          min={0.25}
-          step={1}
-          decimalScale={2}
-          maw={220}
-        />
+        <StageDeadline stage={stage} onChange={onChange} readOnly={readOnly} />
         <Select
           label={t('studio.flow.onReturn')}
           data={[
@@ -335,13 +328,15 @@ function StageEditor({
             ))}
           </Group>
         </Stack>
-        <Switch
-          label={t('studio.flow.escalate')}
-          description={t('studio.flow.escalateHelp')}
-          checked={!!stage.escalation}
-          onChange={(e) => onChange({ escalation: e.currentTarget.checked ? { approvers: [{ type: 'manager_of_requester' }] } : undefined })}
-        />
-        {stage.escalation && (
+        {!stage.slaPolicyId && (
+          <Switch
+            label={t('studio.flow.escalate')}
+            description={t('studio.flow.escalateHelp')}
+            checked={!!stage.escalation}
+            onChange={(e) => onChange({ escalation: e.currentTarget.checked ? { approvers: [{ type: 'manager_of_requester' }] } : undefined })}
+          />
+        )}
+        {stage.escalation && !stage.slaPolicyId && (
           <ApproverRulesEditor
             label={t('studio.flow.escalateTo')}
             value={stage.escalation.approvers}
@@ -353,27 +348,69 @@ function StageEditor({
   );
 }
 
-function useRuleText() {
-  const { t } = useTranslation();
-  const groups = useGroups();
-  return (rules: ApproverRule[], nameOf: (id: string) => string) =>
-    rules
-      .map((r) =>
-        r.type === 'group'
-          ? (groups.data?.find((g) => g.id === r.groupId)?.name ?? t('studio.flow.rule.group'))
-          : r.type === 'user'
-            ? nameOf(r.userId)
-            : r.type === 'role'
-              ? r.role
-              : t(`studio.flow.rule.${r.type}`),
-      )
-      .join(' · ');
+/**
+ * A stage's deadline: a named one from the shared library (its time, warning and escalation
+ * apply, and a change there reaches every stage that uses it), a time for this stage only, or none.
+ */
+function StageDeadline({ stage, onChange, readOnly }: { stage: StageSpec; onChange: (p: Partial<StageSpec>) => void; readOnly: boolean }) {
+  const { t, i18n } = useTranslation();
+  const policies = useSlaPolicies();
+  const value = stage.slaPolicyId ?? (stage.slaMinutes ? 'custom' : 'none');
+  const named = (policies.data ?? []).filter((p) => p.active || p.id === stage.slaPolicyId);
+  const chosen = policies.data?.find((p) => p.id === stage.slaPolicyId);
+  return (
+    <Stack gap="xs">
+      <Select
+        label={t('studio.sla.stageLabel')}
+        description={chosen ? t('studio.sla.stageNamedHelp', { warn: chosen.warningPercent }) : t('studio.flow.slaHelp')}
+        data={[
+          ...(named.length
+            ? [
+                {
+                  group: t('studio.sla.fromLibrary'),
+                  items: named.map((p) => ({ value: p.id, label: `${(i18n.language === 'ar' && p.nameAr) || p.name} · ${hoursText(p.targetMinutes, t)}` })),
+                },
+              ]
+            : []),
+          {
+            group: t('studio.sla.other'),
+            items: [
+              { value: 'custom', label: t('studio.sla.custom') },
+              { value: 'none', label: t('studio.sla.none') },
+            ],
+          },
+        ]}
+        value={value}
+        onChange={(v) => {
+          if (!v || v === value) return;
+          if (v === 'none') onChange({ slaPolicyId: undefined, slaMinutes: undefined });
+          else if (v === 'custom') onChange({ slaPolicyId: undefined, slaMinutes: stage.slaMinutes ?? 8 * 60 });
+          else onChange({ slaPolicyId: v, slaMinutes: undefined, escalation: undefined });
+        }}
+        allowDeselect={false}
+        disabled={readOnly}
+        maw={420}
+      />
+      {value === 'custom' && (
+        <NumberInput
+          label={t('studio.flow.sla')}
+          value={stage.slaMinutes ? stage.slaMinutes / 60 : ''}
+          onChange={(v) => onChange({ slaMinutes: v === '' ? undefined : Math.max(1, Math.round(Number(v) * 60)) })}
+          min={0.25}
+          step={1}
+          decimalScale={2}
+          maw={220}
+        />
+      )}
+    </Stack>
+  );
 }
 
 type StageData = { stage: StageSpec; index: number; summary: string; selected: boolean; onSelect: (i: number) => void; onInsert?: (after: number) => void };
 
 function StageNode({ data }: NodeProps<Node<StageData>>) {
   const { t, i18n } = useTranslation();
+  const deadline = useStageDeadline();
   const s = data.stage;
   const first = s.approvers[0]?.type;
   const Icon = first === 'group' ? IconUsersGroup : first === 'role' ? IconUsers : first === 'user' ? IconUserCheck : IconUser;
@@ -409,9 +446,9 @@ function StageNode({ data }: NodeProps<Node<StageData>>) {
             </Badge>
           )}
         </span>
-        {s.slaMinutes ? (
-          <span className={classes.slaChip} title={t('studio.flow.sla')}>
-            {t('studio.flow.hoursShort', { n: Math.round((s.slaMinutes / 60) * 10) / 10 })}
+        {deadline(s) ? (
+          <span className={classes.slaChip} title={deadline(s) ?? undefined}>
+            {deadline(s, true)}
           </span>
         ) : null}
         <Handle type="source" position={Position.Bottom} isConnectable={false} />

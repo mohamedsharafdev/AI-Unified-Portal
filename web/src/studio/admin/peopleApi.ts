@@ -66,6 +66,10 @@ export interface OrgUnit {
   headUserId: string | null;
   headName: string | null;
   headSource: Source;
+  /** The department code as the organisation knows it (1020, FIN-01); null when not set. */
+  code: string | null;
+  /** Short code for reference numbers (IT/2026/0001); null when not set. */
+  shortCode: string | null;
   members: number;
 }
 

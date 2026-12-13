@@ -4,14 +4,6 @@
   box-shadow: var(--mantine-shadow-sm);
 }
 
-.who {
-  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
-}
-
-.whoText {
-  min-width: 0;
-}
-
 .email {
   text-align: start;
 
@@ -20,30 +12,38 @@
   }
 }
 
-.facts {
+.about {
   margin: 0;
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-lg) var(--mantine-spacing-md);
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  border-top: 1px solid var(--app-border);
 
   & > div {
-    padding: var(--mantine-spacing-sm) var(--mantine-spacing-lg);
+    display: flex;
+    justify-content: space-between;
+    gap: var(--mantine-spacing-md);
+    padding-block: 6px;
     min-width: 0;
   }
 
-  & > div + div {
-    border-inline-start: 1px solid var(--app-border);
-  }
-
   & dt {
-    font-size: var(--mantine-font-size-xs);
+    font-size: var(--mantine-font-size-sm);
     color: var(--app-text-muted);
+    flex: none;
   }
 
   & dd {
     margin: 0;
+    font-size: var(--mantine-font-size-sm);
     font-weight: 600;
-    overflow-wrap: anywhere;
+    text-align: end;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & a {
+    color: inherit;
   }
 }
 
@@ -91,7 +91,7 @@
   color: var(--app-text-muted);
 
   [data-tone='done'] & {
-    background: var(--mantine-color-brand-6);
+    background: var(--mantine-color-green-6);
     color: var(--mantine-color-white);
   }
 
@@ -119,4 +119,13 @@
   border-radius: var(--mantine-radius-sm);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* When each action happened: date and time, then how long ago. */
+.when {
+  font-variant-numeric: tabular-nums;
+}
+
+.pathBody {
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
 }

@@ -76,7 +76,7 @@
     transform 120ms ease;
 
   @mixin hover {
-    border-color: var(--mantine-color-brand-3);
+    border-color: var(--mantine-color-brand-2);
     box-shadow: var(--mantine-shadow-sm);
   }
 
@@ -211,4 +211,9 @@
   @media (hover: none) {
     display: none;
   }
+}
+
+/* Your finished requests, between the most requested and every service. */
+.completed {
+  margin-block: var(--mantine-spacing-xl);
 }

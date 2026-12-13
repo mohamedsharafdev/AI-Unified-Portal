@@ -39,7 +39,8 @@
       "approval_instance",
       "approval_step",
       "approval_step_approver",
-      "approval_decision"
+      "approval_decision",
+      "sla_policy"
     ],
     "platform/delegation": [
       "delegation"
@@ -68,6 +69,17 @@
       "case_task",
       "case_fulfilment"
     ],
+    "modules/cts": [
+      "cts_party",
+      "cts_correspondence",
+      "cts_delivery",
+      "cts_recipient",
+      "cts_referral",
+      "cts_link",
+      "cts_reference_sequence",
+      "cts_file_version",
+      "cts_edit_session"
+    ],
     "platform/studio": [
       "studio_role",
       "studio_role_assignment",
@@ -77,11 +89,16 @@
     ],
     "platform/people": [
       "directory_sync_run",
-      "access_review"
+      "access_review",
+      "user_photo"
     ],
     "platform/tenant-settings": [
       "tenant_settings",
       "tenant_logo"
+    ],
+    "platform/ai": [
+      "ai_settings",
+      "service_scan_settings"
     ],
     "platform/documents": [
       "document_blob",

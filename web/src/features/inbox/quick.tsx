@@ -34,6 +34,8 @@ export interface Item {
   priority: number;
   state: string | null;
   at: string;
+  /** What the row says is asked, when the module says it better (a memo for action, for information). */
+  note?: string;
   /** The decision's deadline (decisions only). */
   sla?: { slaStartedAt: string | null; slaWarningAt: string | null; slaDueAt: string | null } | null;
 }
@@ -52,6 +54,19 @@ export interface Pending {
 /** The type a row belongs to: a decision, or the module's own task class. New modules add a type here by registering a class. */
 export const typeOf = (i: Item) => (i.kind === 'approval' ? 'approval' : i.sysClassName);
 export const CASE = 'workflow_case';
+
+/**
+ * The modules work comes from, for the quick filter on the inbox and the lists. A module's task
+ * classes start with its key (cts_memo, itsm_incident); everything else belongs to Case.
+ * A module not built yet shows greyed, marked "Soon".
+ */
+export const MODULES = [
+  { key: 'case', soon: false },
+  { key: 'cts', soon: false },
+  { key: 'itsm', soon: true },
+] as const;
+export type ModuleKey = (typeof MODULES)[number]['key'];
+export const moduleOf = (sysClassName: string): ModuleKey => (sysClassName.startsWith('cts') ? 'cts' : sysClassName.startsWith('itsm') ? 'itsm' : 'case');
 export const FULFILMENT = 'case_fulfilment';
 
 /** Pending quick decisions (held for Undo) and the one ✗ whose reason box is open. */

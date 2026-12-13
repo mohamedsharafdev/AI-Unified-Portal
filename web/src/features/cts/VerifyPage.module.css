@@ -1,0 +1,113 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--mantine-spacing-md);
+  background: var(--app-canvas);
+}
+
+.card {
+  width: min(100%, 480px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-lg);
+  padding: var(--mantine-spacing-xl);
+  background: var(--app-surface);
+  border: 1px solid var(--app-card-border);
+  border-radius: var(--mantine-radius-lg);
+  box-shadow: 0 8px 32px rgba(15, 42, 92, 0.08);
+
+  @media (max-width: 36em) {
+    padding: var(--mantine-spacing-lg);
+  }
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mark {
+  width: 40px;
+  height: 40px;
+}
+
+.lang {
+  font-size: rem(13px);
+  font-weight: 600;
+  color: var(--mantine-color-brand-7);
+}
+
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-md);
+  padding: var(--mantine-spacing-md);
+  border-radius: var(--mantine-radius-md);
+
+  &[data-ok] {
+    background: #eef8f2;
+    color: #1f7a4d;
+  }
+
+  &[data-bad] {
+    background: #fdf1f1;
+    color: var(--app-danger);
+  }
+
+  & h1 {
+    color: inherit;
+  }
+}
+
+.reference {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: rem(24px);
+  font-weight: 700;
+  color: var(--app-navy);
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  margin: 0;
+
+  & dt {
+    font-size: rem(12px);
+    color: var(--app-text-muted);
+  }
+
+  & dd {
+    margin: 2px 0 0;
+    font-weight: 500;
+  }
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.approvers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--app-card-border);
+
+  & li {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--mantine-spacing-sm);
+    padding: 8px 0;
+    border-bottom: 1px solid var(--app-card-border);
+    font-size: rem(14px);
+  }
+
+  & li span {
+    color: var(--app-text-muted);
+    font-size: rem(13px);
+  }
+}

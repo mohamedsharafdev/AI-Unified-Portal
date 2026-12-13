@@ -44,12 +44,19 @@ services:
       ADMIN_DATABASE_URL: postgres://postgres:local-only@db:5432/postgres
       REDIS_URL: redis://redis:6379/3
       SMTP_URL: smtp://mailpit:1025
+      # AI (scan to fill, Ask Masar): put the key in a .env file beside this file, then pick the provider in Studio > Settings.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT:-}
     ports:
       - '127.0.0.1:5173:5173' # the portal
       - '127.0.0.1:8443:8443' # the test sign-in page, mock directory and Teams messages (https://localhost:8443/teams)
     volumes:
       - idp-cert:/app/web/.tmp # keeps the sign-in certificate, so the browser asks only once
+      - files:/app/.tmp/stack/objects # keeps uploaded files when the portal is rebuilt or restarted
 
 volumes:
   db-data:
   idp-cert:
+  files:

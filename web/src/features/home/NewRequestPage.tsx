@@ -9,11 +9,12 @@ import type { PopularService } from '../../api/types';
 import { formatNumber } from '../../app/format';
 import { useSession } from '../../app/session';
 import classes from './NewRequestPage.module.css';
+import { CompletedCard } from './RequestCards';
 import { ServiceCatalog } from './ServiceCatalog';
 import { serviceIcon } from './serviceIcon';
 
 /**
- * New request (the + in the header): one search over every service, the five services the
+ * Service Portal (the button in the header): one search over every service, the five services the
  * organisation requests most (with what the numbers say about each), then every service by
  * area. Usage is counted by the database (counts only, never whose requests).
  */
@@ -85,6 +86,11 @@ export function NewRequestPage() {
             ))}
           </ol>
         </section>
+      )}
+      {!query.trim() && (
+        <div className={classes.completed}>
+          <CompletedCard rows={3} id="services-completed" />
+        </div>
       )}
       <ServiceCatalog title={top.length > 0 ? t('newRequest.all') : t('home.services')} query={query} />
     </>

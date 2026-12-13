@@ -89,7 +89,7 @@
 
 .axis {
   fill: var(--app-text-muted);
-  font-size: 12px;
+  font-size: rem(12px);
 }
 
 .area {
@@ -301,7 +301,7 @@
 }
 
 [data-part='approved'] {
-  background: var(--mantine-color-brand-6);
+  background: var(--mantine-color-green-6);
 }
 
 [data-part='open'] {

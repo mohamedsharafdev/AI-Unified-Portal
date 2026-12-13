@@ -1,8 +1,9 @@
 import { ActionIcon, Anchor, Badge, Button, FileButton, Group, Input, Stack, Text } from '@mantine/core';
-import { IconDeviceFloppy, IconDownload, IconPaperclip, IconTrash } from '@tabler/icons-react';
+import { IconDownload, IconPaperclip, IconTrash } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { ApiClient } from '../../api/client';
 import type { AttachmentView } from '../../api/types';
 import { formatNumber } from '../../app/format';
 import { useSession } from '../../app/session';
@@ -12,7 +13,7 @@ import { canView, useDownload, useViewAttachment } from './AttachmentViewer';
 
 interface FilesTarget {
   taskId: string | null;
-  saveFirst?: () => void;
+  ensureTask?: () => Promise<string>;
 }
 
 const STATUS_COLOR: Record<string, string> = { clean: 'green', scanning: 'yellow', awaiting_upload: 'sand', infected: 'red', scan_error: 'red' };
@@ -37,6 +38,21 @@ function size(bytes: number, lng: string): string {
   if (bytes < 1024) return `${formatNumber(bytes, lng)} B`;
   if (bytes < 1024 * 1024) return `${formatNumber(Math.round(bytes / 1024), lng)} KB`;
   return `${formatNumber(Math.round((bytes / 1024 / 1024) * 10) / 10, lng)} MB`;
+}
+
+/** Uploads one file to a saved request: register, PUT to storage, complete. Returns the attachment id. */
+export async function uploadFile(api: ApiClient, file: File, taskId: string): Promise<string> {
+  const contentType = /^[a-z]+\/[a-z0-9.+-]+$/.test(file.type) ? file.type : 'application/octet-stream';
+  const req = await api.post<{ attachment: AttachmentView; uploadUrl: string }>(`/tasks/${taskId}/attachments`, {
+    fileName: file.name,
+    contentType,
+    sizeBytes: file.size,
+    sha256: await sha256Hex(file),
+  });
+  const put = await fetch(req.uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': contentType } });
+  if (!put.ok) throw new Error(`upload ${put.status}`);
+  await api.post(`/attachments/${req.attachment.id}/complete`);
+  return req.attachment.id;
 }
 
 /**
@@ -81,28 +97,32 @@ export function AttachmentField({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const chosen = value.map((v) => list.data?.find((a) => a.id === v)).filter((a): a is AttachmentView => !!a);
 
-  const upload = async (file: File | null) => {
-    if (!file || !files.taskId) return;
-    setUploadError(null);
+  const room = Math.max(0, maxFiles - value.length);
+
+  const upload = (file: File, taskId: string) => uploadFile(api, file, taskId);
+
+  // Several files in one go, one after another (each is checked and scanned on its own).
+  const uploadAll = async (picked: File[]) => {
+    if (picked.length === 0 || (!files.taskId && !files.ensureTask)) return;
+    const batch = picked.slice(0, room);
+    setUploadError(picked.length > room ? t('files.tooMany', { count: maxFiles }) : null);
     setBusy(true);
+    let ids = value;
+    let taskId = files.taskId;
     try {
-      const contentType = /^[a-z]+\/[a-z0-9.+-]+$/.test(file.type) ? file.type : 'application/octet-stream';
-      const req = await api.post<{ attachment: AttachmentView; uploadUrl: string }>(`/tasks/${files.taskId}/attachments`, {
-        fileName: file.name,
-        contentType,
-        sizeBytes: file.size,
-        sha256: await sha256Hex(file),
-      });
-      const put = await fetch(req.uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': contentType } });
-      if (!put.ok) throw new Error(`upload ${put.status}`);
-      await api.post(`/attachments/${req.attachment.id}/complete`);
-      onChange([...value, req.attachment.id]);
-      onFile?.(file);
-      await qc.invalidateQueries({ queryKey: ['attachments', files.taskId] });
+      // A new request is saved quietly the first time; the person stays on the form.
+      taskId ??= await files.ensureTask!();
+      for (const file of batch) {
+        const id = await upload(file, taskId);
+        ids = [...ids, id];
+        onChange(ids);
+        onFile?.(file);
+      }
     } catch (e) {
       setUploadError(e instanceof Error && e.message.startsWith('upload') ? t('files.uploadFailed') : errorMessage(e, t));
     } finally {
       setBusy(false);
+      if (taskId) await qc.invalidateQueries({ queryKey: ['attachments', taskId] });
     }
   };
 
@@ -113,27 +133,25 @@ export function AttachmentField({
         {chosen.length > 0 && (
           <FileRows files={chosen} onRemove={disabled ? undefined : (fid) => onChange(value.filter((v) => v !== fid))} lng={i18n.language} />
         )}
-        {files.taskId ? (
-          value.length < maxFiles && (
-            <FileButton onChange={(f) => void upload(f)} disabled={disabled || busy}>
-              {(props) => (
-                <Button {...props} variant="default" leftSection={<IconPaperclip size={16} />} loading={busy} className={classes.add}>
-                  {t('files.add')}
-                </Button>
-              )}
-            </FileButton>
+        {files.taskId || files.ensureTask ? (
+          room > 0 && (
+            <Group gap="sm" className={classes.saveFirst}>
+              <FileButton multiple onChange={(f) => void uploadAll(f)} disabled={disabled || busy}>
+                {(props) => (
+                  <Button {...props} variant="default" leftSection={<IconPaperclip size={16} />} loading={busy} className={classes.add}>
+                    {maxFiles > 1 ? t('files.addMany') : t('files.add')}
+                  </Button>
+                )}
+              </FileButton>
+              <Text size="xs" c="var(--app-text-muted)" style={{ flex: '1 1 12rem' }}>
+                {maxFiles > 1 ? t('files.roomLeft', { count: room }) : ''}
+              </Text>
+            </Group>
           )
         ) : (
-          <Group gap="sm" className={classes.saveFirst}>
-            <Text size="sm" c="var(--app-text-muted)" style={{ flex: '1 1 14rem' }}>
-              {t('files.saveFirst')}
-            </Text>
-            {files.saveFirst && (
-              <Button variant="default" size="sm" leftSection={<IconDeviceFloppy size={16} />} onClick={files.saveFirst} disabled={disabled}>
-                {t('files.saveDraft')}
-              </Button>
-            )}
-          </Group>
+          <Text size="sm" c="var(--app-text-muted)">
+            {t('files.saveFirst')}
+          </Text>
         )}
         {note}
       </Stack>

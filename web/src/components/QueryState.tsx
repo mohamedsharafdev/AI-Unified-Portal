@@ -1,6 +1,6 @@
 import { Button, Skeleton, Stack } from '@mantine/core';
 import { IconCloudOff, IconLock, IconRefresh, IconSearch } from '@tabler/icons-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ApiError } from '../api/client';
@@ -21,7 +21,10 @@ export function QueryState({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  const slow = useSlow(isLoading);
   if (isLoading) {
+    // A quick answer shows nothing in between; the placeholder appears only if it takes a moment.
+    if (!slow) return <div role="status" aria-label={t('app.loading')} aria-busy style={{ minHeight: 96 }} />;
     // The shape of content about to arrive, gently pulsing, instead of a spinner.
     return (
       <Stack gap="sm" py="md" role="status" aria-label={t('app.loading')} aria-busy>
@@ -61,9 +64,25 @@ export function QueryState({
 
 /** User-facing text for an API error: the API's own message for rule violations, generic text otherwise. */
 export function errorMessage(error: unknown, t: (k: string) => string): string {
+  // An error that already says what went wrong for the person (e.g. a file that could not be opened).
+  if (error instanceof Error && error.name === 'ViewFailed') return error.message;
   if (!(error instanceof ApiError)) return t('errors.network');
   if (error.status === 403) return t('errors.forbidden');
   if (error.status === 409) return error.message || t('errors.conflict');
   if (error.status === 422 || error.status === 400) return error.message || t('errors.generic');
   return t('errors.generic');
+}
+
+/** True once `loading` has lasted 180 ms (so quick loads never flash a placeholder). */
+function useSlow(loading: boolean): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!loading) return;
+    const id = setTimeout(() => setSlow(true), 180);
+    return () => {
+      clearTimeout(id);
+      setSlow(false);
+    };
+  }, [loading]);
+  return slow;
 }

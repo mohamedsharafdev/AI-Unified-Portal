@@ -123,8 +123,11 @@ export class BaseTaskService {
   }
 
   /** Replaces the form data of the caller's own draft. Drafts may be incomplete but never invalid. */
-  async updateDraft(taskId: string, formData: unknown): Promise<TaskDetail> {
+  async updateDraft(taskId: string, formData: unknown, shortDescription?: string): Promise<TaskDetail> {
     const { task, handler, request } = await this.lockOwnDraft(taskId);
+    if (shortDescription) {
+      await currentTx().query(`UPDATE app.task SET short_description = $3 WHERE tenant_id = $1 AND id = $2`, [task.tenant_id, taskId, shortDescription]);
+    }
     const svc = await this.catalog.getVersion(request.serviceVersionId);
     const data = this.validateForm(svc, formData, 'draft', await this.catalog.prefillFor(task.opened_by));
     await handler.saveRequest(currentTx(), { tenantId: task.tenant_id, taskId }, { ...request, formData: data }, false);

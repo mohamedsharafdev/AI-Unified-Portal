@@ -14,7 +14,7 @@ export function StateBadge({ state, outcome, detail }: { state: string; outcome?
   const { t } = useTranslation();
   const d = detail ? DETAIL_STATE[detail] : undefined;
   if (d) return <Badge color={d.color}>{t(d.key)}</Badge>;
-  if (state === 'closed' && outcome && outcome !== 'approved') {
+  if (state === 'closed' && outcome) {
     return <Badge color={OUTCOME_COLOR[outcome] ?? 'sand'}>{t(`outcome.${outcome}`, { defaultValue: outcome })}</Badge>;
   }
   return <Badge color={STATE_COLOR[state] ?? 'sand'}>{t(`state.${state}`, { defaultValue: state })}</Badge>;
