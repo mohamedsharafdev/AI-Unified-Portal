@@ -65,6 +65,8 @@ export interface MemoView {
   lock: { userId: string; name: string; mine: boolean; since: string } | null;
   currentVersion: { versionNo: number; createdAt: string; createdBy: string; createdByName: string; source: string } | null;
   createdAt: string;
+  /** The caller's own delivery task, when they received the memo: for action (To, designated) or information (CC). */
+  myDelivery: { id: string; purpose: 'action' | 'info'; readAt: string | null; doneAt: string | null } | null;
 }
 
 interface LetterRow {
@@ -115,7 +117,7 @@ export class CtsMemoService {
   async view(id: string): Promise<MemoView> {
     const { userId } = currentDbContext();
     const r = await this.row(id);
-    const [recipients, lock, versions] = await Promise.all([this.recipients(id), this.word.lock(id), this.word.versions(id)]);
+    const [recipients, lock, versions, mine] = await Promise.all([this.recipients(id), this.word.lock(id), this.word.versions(id), this.myDelivery(id)]);
     const names = await this.names([r.opened_by, lock?.userId, versions[0]?.createdBy].filter((x): x is string => !!x));
     const subject = typeof r.form_data.subject === 'string' && r.form_data.subject ? r.form_data.subject : r.short_description;
     return {
@@ -146,7 +148,63 @@ export class CtsMemoService {
           }
         : null,
       createdAt: r.created_at.toISOString(),
+      myDelivery: mine
+        ? { id: mine.id, purpose: mine.purpose, readAt: mine.read_at?.toISOString() ?? null, doneAt: mine.done_at?.toISOString() ?? null }
+        : null,
     };
+  }
+
+  /**
+   * The recipient opened the memo: their delivery is read. A copy for information (CC) ends there;
+   * one for action stays in their To-Do until they mark it done.
+   */
+  async markRead(id: string): Promise<MemoView> {
+    const d = await this.myDelivery(id, true);
+    if (d && !d.read_at) {
+      const { tenantId, userId } = currentDbContext();
+      const tx = currentTx();
+      await tx.query(`UPDATE app.cts_delivery SET read_at = now(), read_by = $3 WHERE tenant_id = $1 AND id = $2 AND read_at IS NULL`, [
+        tenantId,
+        d.id,
+        userId,
+      ]);
+      if (d.purpose === 'info') await this.closeDelivery(d.id);
+    }
+    return this.view(id);
+  }
+
+  /** The recipient has dealt with the memo (for action): the delivery task closes. */
+  async markDone(id: string): Promise<MemoView> {
+    const d = await this.myDelivery(id, true);
+    if (!d) throw forbidden('cts_not_recipient', 'Only a recipient marks the memo as done');
+    if (!d.done_at) {
+      const { tenantId, userId } = currentDbContext();
+      await currentTx().query(
+        `UPDATE app.cts_delivery SET read_at = coalesce(read_at, now()), read_by = coalesce(read_by, $3), done_at = now(), done_by = $3
+          WHERE tenant_id = $1 AND id = $2 AND done_at IS NULL`,
+        [tenantId, d.id, userId],
+      );
+      await this.closeDelivery(d.id);
+    }
+    return this.view(id);
+  }
+
+  private async closeDelivery(deliveryId: string): Promise<void> {
+    await currentTx().query(`UPDATE app.task SET state = 'closed' WHERE tenant_id = $1 AND id = $2 AND closed_at IS NULL`, [
+      currentDbContext().tenantId,
+      deliveryId,
+    ]);
+  }
+
+  private async myDelivery(id: string, lock = false) {
+    const { tenantId, userId } = currentDbContext();
+    const { rows } = await currentTx().query<{ id: string; purpose: 'action' | 'info'; read_at: Date | null; done_at: Date | null }>(
+      `SELECT d.id, d.purpose, d.read_at, d.done_at FROM app.cts_delivery d JOIN app.task t ON t.tenant_id = d.tenant_id AND t.id = d.id
+        WHERE d.tenant_id = $1 AND d.correspondence_id = $2 AND t.assigned_to = $3 AND t.deleted_at IS NULL
+        ORDER BY d.purpose LIMIT 1${lock ? ' FOR UPDATE OF d' : ''}`,
+      [tenantId, id, userId],
+    );
+    return rows[0];
   }
 
   /** The author changes the details while the memo is a draft or returned. */
@@ -264,8 +322,14 @@ export class CtsMemoService {
 
   /** The approvals table: only those who approved, in order (the preparer stays under the body). */
   private async signatures(id: string, lang: 'ar' | 'en'): Promise<SignatureTable | undefined> {
-    const a = await this.approvals.forTask(id).catch(() => null);
-    const approved = (a?.decisions ?? []).filter((d) => d.decision === 'approve');
+    // Once sent, the approvals frozen on the memo; before that, the approval as it stands.
+    const frozen = await currentTx().query<{ approvals: { userId: string; decidedAt: string }[] | null }>(
+      `SELECT approvals FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2`,
+      [currentDbContext().tenantId, id],
+    );
+    const approved =
+      frozen.rows[0]?.approvals?.map((x) => ({ actor_id: x.userId, decided_at: x.decidedAt })) ??
+      ((await this.approvals.forTask(id).catch(() => null))?.decisions ?? []).filter((d) => d.decision === 'approve');
     if (approved.length === 0) return undefined;
     const ar = lang === 'ar';
     const { tenantId } = currentDbContext();
@@ -301,12 +365,18 @@ export class CtsMemoService {
   private async row(id: string): Promise<LetterRow> {
     const { tenantId } = currentDbContext();
     const { rows } = await currentTx().query<LetterRow>(
-      `SELECT c.id, t.number, t.state, t.priority, t.short_description, t.opened_by, coalesce(t.created_at, c.created_at) AS created_at,
+      `SELECT c.id, t.number, t.state, coalesce(t.priority, dv.priority) AS priority, coalesce(t.short_description, dv.short_description) AS short_description,
+              coalesce(t.opened_by, dv.opened_by) AS opened_by, coalesce(t.created_at, c.created_at) AS created_at,
               c.direction, c.cts_state, c.classification, c.document_date::text AS document_date, c.due_at, c.tags, c.reference_no,
               c.form_data, c.from_unit_id, o.name AS unit_name, o.name_ar AS unit_name_ar, o.short_code AS unit_short_code
          FROM app.cts_correspondence c
          LEFT JOIN app.task t ON t.tenant_id = c.tenant_id AND t.id = c.id
          LEFT JOIN app.org_unit o ON o.tenant_id = c.tenant_id AND o.id = c.from_unit_id
+         -- A recipient cannot list the letter's task; their delivery task carries its author, priority and subject.
+         LEFT JOIN LATERAL (
+           SELECT dt.opened_by, dt.priority, dt.short_description FROM app.cts_delivery d
+             JOIN app.task dt ON dt.tenant_id = d.tenant_id AND dt.id = d.id
+            WHERE d.tenant_id = c.tenant_id AND d.correspondence_id = c.id LIMIT 1) dv ON t.id IS NULL
         WHERE c.tenant_id = $1 AND c.id = $2`,
       [tenantId, id],
     );

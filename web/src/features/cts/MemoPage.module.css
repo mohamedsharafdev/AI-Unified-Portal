@@ -300,3 +300,39 @@
   padding: 6px 0;
   border-bottom: 1px solid var(--app-card-border);
 }
+
+/* The recipient's own copy: for action (brand) or for information (neutral). */
+.received {
+  border: 1px solid var(--app-card-border);
+  border-inline-start: 4px solid var(--mantine-color-brand-6);
+
+  &[data-purpose='info'] {
+    border-inline-start-color: var(--app-border-strong);
+  }
+}
+
+/* Someone who cannot change the memo reads the details, not faded controls. */
+.details[data-readonly] {
+  & :global(.mantine-Input-input:disabled),
+  & :global(.mantine-Input-input[data-disabled]),
+  & :global(.mantine-PillsInput-input[data-disabled]) {
+    opacity: 1;
+    color: var(--mantine-color-text);
+    background: var(--app-canvas);
+    cursor: default;
+  }
+
+  & :global(.mantine-SegmentedControl-root[data-disabled]),
+  & :global(.mantine-SegmentedControl-control) {
+    opacity: 1;
+  }
+
+  & :global(.mantine-SegmentedControl-label[data-disabled]) {
+    color: var(--app-text-muted);
+  }
+
+  & :global(.mantine-SegmentedControl-label[data-active]) {
+    color: var(--mantine-color-text);
+    font-weight: 600;
+  }
+}

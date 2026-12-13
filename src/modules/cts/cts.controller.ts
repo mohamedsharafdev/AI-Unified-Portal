@@ -51,6 +51,20 @@ export class CtsController {
     return this.memos.view(id);
   }
 
+  /** A recipient opened the memo (a CC copy ends here). */
+  @Post('letters/:id/read')
+  @HttpCode(200)
+  read(@Param('id', ParseUUIDPipe) id: string) {
+    return this.memos.markRead(id);
+  }
+
+  /** A recipient for action has dealt with the memo. */
+  @Post('letters/:id/done')
+  @HttpCode(200)
+  done(@Param('id', ParseUUIDPipe) id: string) {
+    return this.memos.markDone(id);
+  }
+
   @Put('letters/:id')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
     return this.memos.update(id, body);

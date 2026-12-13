@@ -29,6 +29,8 @@ export interface MemoView {
   lock: { userId: string; name: string; mine: boolean; since: string } | null;
   currentVersion: { versionNo: number; createdAt: string; createdBy: string; createdByName: string; source: string } | null;
   createdAt: string;
+  /** The viewer's own copy, when the memo was sent to them. */
+  myDelivery: { id: string; purpose: 'action' | 'info'; readAt: string | null; doneAt: string | null } | null;
 }
 
 export interface FileVersion {

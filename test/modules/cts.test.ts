@@ -3,6 +3,8 @@ import { CtsCorrespondenceHandler, CtsDeliveryHandler } from '../../src/modules/
 import { CtsService } from '../../src/modules/cts/cts.service';
 import { blankMemo, CtsWordService } from '../../src/modules/cts/cts-word.service';
 import { CtsMemoService } from '../../src/modules/cts/cts-memo.service';
+import { CtsLifecycle } from '../../src/modules/cts/cts.lifecycle';
+import { EventPump } from '../support/pump';
 import { writeFileSync } from 'node:fs';
 import { loadConfig } from '../../src/platform/shared/config/config';
 import { ApprovalService } from '../../src/platform/approval/approval.service';
@@ -370,5 +372,122 @@ describe('CTS: correspondence tables and visibility', () => {
       expect(pdf?.subarray(0, 5).toString()).toBe('%PDF-');
       if (process.env.CTS_PREVIEW_OUT) writeFileSync(process.env.CTS_PREVIEW_OUT, pdf!);
     }, 60_000);
+  });
+  describe('lifecycle', () => {
+    const pump = new EventPump();
+    new CtsLifecycle(pump.registry, approvals).onModuleInit();
+    const recipient = (letter: string, kind: string, col: 'unit_id' | 'user_id', id: string, position: number) =>
+      m().query(`INSERT INTO app.cts_recipient (tenant_id, correspondence_id, kind, ${col}, position) VALUES ($1, $2, $3, $4, $5)`, [
+        t.tenantId,
+        letter,
+        kind,
+        id,
+        position,
+      ]);
+    const deliveries = async (letter: string) =>
+      (
+        await m().query<{ id: string; assigned_to: string; purpose: string; state: string; parent_id: string }>(
+          `SELECT d.id, t.assigned_to, d.purpose, t.state, t.parent_id FROM app.cts_delivery d JOIN app.task t ON t.tenant_id = d.tenant_id AND t.id = d.id
+            WHERE d.tenant_id = $1 AND d.correspondence_id = $2 ORDER BY d.purpose`,
+          [t.tenantId, letter],
+        )
+      ).rows;
+
+    it('numbers the memo when approved, sends it, delivers it to each recipient once, and closes it when all are done', async () => {
+      await pump.drain(t.tenantId);
+      const legal = (
+        await m().query<{ id: string }>(`INSERT INTO app.org_unit (tenant_id, name, short_code, head_user_id) VALUES ($1, 'Legal', 'LEG', $2) RETURNING id`, [
+          t.tenantId,
+          u.reader,
+        ])
+      ).rows[0]!.id;
+      const headless = (await m().query<{ id: string }>(`INSERT INTO app.org_unit (tenant_id, name) VALUES ($1, 'Archive') RETURNING id`, [t.tenantId]))
+        .rows[0]!.id;
+      const r = await write('Contract renewal');
+      await recipient(r.id, 'to', 'unit_id', legal, 1);
+      await recipient(r.id, 'to', 'unit_id', headless, 2);
+      await recipient(r.id, 'designated', 'user_id', u.reader!, 1);
+      await recipient(r.id, 'cc', 'user_id', u.outsider!, 1);
+      await pump.drain(t.tenantId);
+      expect(await letterRow(r.id)).toMatchObject({ cts_state: 'awaiting_approval', reference_no: null });
+      expect(await deliveries(r.id)).toEqual([]);
+
+      const a = await asUser(t, u.manager!, () => approvals.forTask(r.id));
+      await asUser(t, u.manager!, () => approvals.decide({ taskId: r.id, stepId: a!.steps[0]!.id, decision: 'approve' }));
+      await pump.drain(t.tenantId);
+      const row = await letterRow(r.id);
+      expect(row.cts_state).toBe('sent');
+      expect(row.reference_no).toMatch(/^FIN\/\d{4}\/\d{4}$/);
+      const task = (await m().query(`SELECT state FROM app.task WHERE tenant_id = $1 AND id = $2`, [t.tenantId, r.id])).rows[0];
+      expect(task.state).toBe('in_progress');
+      // Legal's head is also the designated person: one task for action; the CC gets one for information.
+      const d = await deliveries(r.id);
+      expect(d.map((x) => [x.assigned_to, x.purpose, x.state, x.parent_id])).toEqual([
+        [u.reader, 'action', 'open', r.id],
+        [u.outsider, 'info', 'open', r.id],
+      ]);
+      const linked = await m().query(
+        `SELECT kind, delivery_id FROM app.cts_recipient WHERE tenant_id = $1 AND correspondence_id = $2 ORDER BY kind, position`,
+        [t.tenantId, r.id],
+      );
+      expect(linked.rows.map((x) => [x.kind, x.delivery_id])).toEqual([
+        ['cc', d[1]!.id],
+        ['designated', d[0]!.id],
+        ['to', d[0]!.id],
+        ['to', null],
+      ]);
+      // Recipients now read the memo.
+      const memo = new CtsMemoService(new CtsWordService(database(), loadConfig()), approvals, loadConfig());
+      expect(await asUser(t, u.outsider!, () => memo.view(r.id))).toMatchObject({
+        id: r.id,
+        referenceNo: row.reference_no,
+        ctsState: 'sent',
+        subject: 'Contract renewal',
+        author: { userId: t.alice },
+        editable: false,
+      });
+      // A redelivered event changes nothing.
+      await m().query(`DELETE FROM app.processed_event WHERE tenant_id = $1 AND consumer = 'cts.lifecycle'`, [t.tenantId]);
+      await pump.drain(t.tenantId);
+      expect((await deliveries(r.id)).length).toBe(2);
+      expect((await letterRow(r.id)).reference_no).toBe(row.reference_no);
+
+      // The approvals table is frozen on the sent memo, so recipients see it too.
+      const sig = (who: string) =>
+        asUser(t, who, () =>
+          (memo as unknown as { signatures: (id: string, l: string) => Promise<{ rows: { name: string }[] } | undefined> }).signatures(r.id, 'en'),
+        );
+      expect((await sig(u.outsider!))?.rows.map((x) => x.name)).toEqual(['manager']);
+      expect((await letterRow(r.id)).approvals).toEqual([{ userId: u.manager, decidedAt: expect.any(String) }]);
+      // The CC copy ends when read; the copy for action when its holder marks it done.
+      const read = await asUser(t, u.outsider!, () => memo.markRead(r.id));
+      expect(read.myDelivery).toMatchObject({ purpose: 'info', readAt: expect.any(String), doneAt: null });
+      await expect(asUser(t, u.manager!, () => memo.markDone(r.id))).rejects.toMatchObject({ response: { code: 'cts_not_recipient' } });
+      await pump.drain(t.tenantId);
+      expect((await letterRow(r.id)).cts_state).toBe('sent');
+      expect((await asUser(t, u.reader!, () => memo.markRead(r.id))).myDelivery).toMatchObject({ purpose: 'action', doneAt: null });
+      const done = await asUser(t, u.reader!, () => memo.markDone(r.id));
+      expect(done.myDelivery).toMatchObject({ doneAt: expect.any(String) });
+      expect(done.recipients.find((x) => x.kind === 'designated')).toMatchObject({ readAt: expect.any(String), doneAt: expect.any(String) });
+      await pump.drain(t.tenantId);
+      expect((await letterRow(r.id)).cts_state).toBe('closed');
+    }, 30_000);
+
+    it('marks a returned memo and closes a rejected one without a reference', async () => {
+      const r = await write('Returned then rejected');
+      await pump.drain(t.tenantId);
+      let a = await asUser(t, u.manager!, () => approvals.forTask(r.id));
+      await asUser(t, u.manager!, () => approvals.decide({ taskId: r.id, stepId: a!.steps[0]!.id, decision: 'return', comment: 'Add the figures' }));
+      await pump.drain(t.tenantId);
+      expect((await letterRow(r.id)).cts_state).toBe('returned');
+      await asUser(t, t.alice, () => approvals.resubmit(r.id));
+      await pump.drain(t.tenantId);
+      expect((await letterRow(r.id)).cts_state).toBe('awaiting_approval');
+      a = await asUser(t, u.manager!, () => approvals.forTask(r.id));
+      const open = a!.steps.find((s) => s.state === 'open')!;
+      await asUser(t, u.manager!, () => approvals.decide({ taskId: r.id, stepId: open.id, decision: 'reject', comment: 'Not needed' }));
+      await pump.drain(t.tenantId);
+      expect(await letterRow(r.id)).toMatchObject({ cts_state: 'closed', reference_no: null });
+    }, 30_000);
   });
 });

@@ -6,6 +6,7 @@ import { CtsCorrespondenceHandler, CtsDeliveryHandler } from './cts.handler';
 import { CtsService } from './cts.service';
 import { CtsWordService } from './cts-word.service';
 import { CtsMemoService } from './cts-memo.service';
+import { CtsLifecycle } from './cts.lifecycle';
 
 @Injectable()
 class CtsRegistrar implements OnModuleInit {
@@ -27,8 +28,8 @@ class CtsRegistrar implements OnModuleInit {
 })
 export class CtsModule {}
 
-/** CTS in the worker: the task types (the send lifecycle arrives in phase B). */
+/** CTS in the worker: the task types and the memo lifecycle (approval, reference, deliveries). */
 @Module({
-  providers: [CtsCorrespondenceHandler, CtsDeliveryHandler, CtsRegistrar],
+  providers: [CtsCorrespondenceHandler, CtsDeliveryHandler, CtsRegistrar, CtsLifecycle],
 })
 export class CtsWorkerModule {}

@@ -2251,6 +2251,18 @@
         "upload": "Uploaded · {{name}}, {{when}}",
         "restore": "Older version restored · {{name}}, {{when}}"
       }
+    },
+    "resend": "Send again for approval",
+    "returnedBy": "Returned by {{name}}",
+    "returnedNoComment": "Change the memo in Word, then send it again.",
+    "received": {
+      "action": "Sent to you for action",
+      "actionHint": "From {{name}}. Mark it done once you have dealt with it.",
+      "info": "Copy for your information",
+      "infoHint": "From {{name}}. Nothing else is needed from you.",
+      "markDone": "Mark as done",
+      "doneSaved": "Marked as done",
+      "doneOn": "Done on {{date}}"
     }
   }
 }

@@ -103,6 +103,8 @@
     "POST /api/v1/case-workflow/fulfilment/:id/complete",
     "POST /api/v1/catalog/services/:code/requests",
     "POST /api/v1/catalog/services/:code/scan",
+    "POST /api/v1/cts/letters/:id/done",
+    "POST /api/v1/cts/letters/:id/read",
     "POST /api/v1/cts/letters/:id/versions/:no/restore",
     "POST /api/v1/cts/letters/:id/word",
     "POST /api/v1/delegations",

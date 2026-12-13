@@ -25,12 +25,14 @@ import {
   IconLock,
   IconRoute,
   IconSend,
+  IconCornerUpLeft,
+  IconCheck,
   IconTimeline,
   IconUpload,
   IconX,
 } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
@@ -41,6 +43,7 @@ import { useSession } from '../../app/session';
 import { errorMessage, QueryState } from '../../components/QueryState';
 import { useUserNames } from '../../components/useUserNames';
 import { ApprovalPath } from '../request/ApprovalPath';
+import { DecisionPanel } from '../request/DecisionPanel';
 import { UserPicker } from '../service/UserPicker';
 import classes from './MemoPage.module.css';
 import { MemoPreview } from './MemoPreview';
@@ -76,7 +79,8 @@ export function MemoPage() {
     queryFn: () => api.get<MemoView>(`/cts/letters/${id}`),
     staleTime: 0,
     // While the file is open in Word, pick up each save (Ctrl S) for the preview.
-    refetchInterval: (q) => (q.state.data?.lock ? 5_000 : false),
+    // Right after a send or a decision the memo moves on a moment later (number, state): follow it.
+    refetchInterval: (q) => (q.state.data?.lock ? 5_000 : q.state.data && q.state.data.state !== 'draft' && q.state.data.ctsState === 'draft' ? 1_500 : false),
   });
   return (
     <QueryState isLoading={memo.isLoading} error={memo.error} retry={() => void memo.refetch()} notFound={t('cts.notFound')}>
@@ -205,8 +209,7 @@ function MemoScreen({ m }: { m: MemoView }) {
       await save.flush?.();
       await api.post(`/tasks/${m.id}/submit`, { formData: { subject: d.subject } });
       notify(t('cts.sent'), 'green');
-      await qc.invalidateQueries({ queryKey: ['cts'] });
-      await qc.invalidateQueries({ queryKey: ['tasks'] });
+      await refresh();
     } catch (e) {
       setError(errorMessage(e, t));
     } finally {
@@ -214,6 +217,53 @@ function MemoScreen({ m }: { m: MemoView }) {
     }
   };
   const canSend = draft && editable && d.subject.trim() && d.to.length > 0;
+  const returned = m.ctsState === 'returned';
+  const returnNote = returned ? approval.data?.decisions.filter((x) => x.decision === 'return').at(-1) : undefined;
+  const resend = async () => {
+    setSending(true);
+    try {
+      await save.flush?.();
+      await api.post(`/workflows/${m.id}/resubmit`, {});
+      notify(t('cts.sent'), 'green');
+      await refresh();
+    } catch (e) {
+      setError(errorMessage(e, t));
+    } finally {
+      setSending(false);
+    }
+  };
+  const refresh = async () => {
+    await qc.invalidateQueries({ queryKey: ['cts'] });
+    await qc.invalidateQueries({ queryKey: ['tasks'] });
+    // The lifecycle (number, delivery) follows the decision a moment later.
+    window.setTimeout(() => void qc.invalidateQueries({ queryKey: ['cts', 'memo', m.id] }), 2_000);
+  };
+  const pendingStep = approval.data?.myPendingStep ?? null;
+  // A recipient opening the memo has read it (a CC copy ends there).
+  const mine = m.myDelivery;
+  const markedRead = useRef(false);
+  useEffect(() => {
+    if (!mine || mine.readAt || markedRead.current) return;
+    markedRead.current = true;
+    void api
+      .post<MemoView>(`/cts/letters/${m.id}/read`)
+      .then((v) => qc.setQueryData(['cts', 'memo', m.id], v))
+      .then(() => qc.invalidateQueries({ queryKey: ['tasks'] }))
+      .catch(() => undefined);
+  }, [api, m.id, mine, qc]);
+  const [finishing, setFinishing] = useState(false);
+  const markDone = async () => {
+    setFinishing(true);
+    try {
+      qc.setQueryData(['cts', 'memo', m.id], await api.post<MemoView>(`/cts/letters/${m.id}/done`));
+      notify(t('cts.received.doneSaved'), 'green');
+      await refresh();
+    } catch (e) {
+      setError(errorMessage(e, t));
+    } finally {
+      setFinishing(false);
+    }
+  };
 
   return (
     <div className={classes.shell}>
@@ -229,7 +279,7 @@ function MemoScreen({ m }: { m: MemoView }) {
                 <Text fw={700} size="lg" truncate>
                   {d.subject || t('cts.newMemo')}
                 </Text>
-                {m.number && <span className={classes.number}>{m.referenceNo ?? m.number}</span>}
+                {m.referenceNo && <span className={classes.number}>{m.referenceNo}</span>}
               </Group>
               <Group gap={6} className={classes.status}>
                 <IconCloudCheck size={14} aria-hidden />
@@ -252,6 +302,11 @@ function MemoScreen({ m }: { m: MemoView }) {
                   </Button>
                 </Tooltip>
               </>
+            )}
+            {returned && editable && (
+              <Button leftSection={<IconSend size={16} />} onClick={() => void resend()} loading={sending}>
+                {t('cts.resend')}
+              </Button>
             )}
           </Group>
         </Group>
@@ -301,9 +356,47 @@ function MemoScreen({ m }: { m: MemoView }) {
         </Alert>
       )}
 
+      {returnNote && (
+        <Alert color="orange" variant="light" icon={<IconCornerUpLeft size={18} />} title={t('cts.returnedBy', { name: nameOf(returnNote.actor_id) })}>
+          {returnNote.comment || t('cts.returnedNoComment')}
+        </Alert>
+      )}
+
+      {mine && (
+        <Card className={classes.received} padding="sm" data-purpose={mine.purpose}>
+          <Group justify="space-between" gap="sm">
+            <div>
+              <Text fw={600}>{t(`cts.received.${mine.purpose}`)}</Text>
+              <Text size="sm" c="dimmed">
+                {mine.doneAt
+                  ? t('cts.received.doneOn', { date: formatDate(mine.doneAt, lng) })
+                  : t(`cts.received.${mine.purpose}Hint`, { name: m.author.name })}
+              </Text>
+            </div>
+            {mine.purpose === 'action' && !mine.doneAt && (
+              <Button leftSection={<IconCheck size={16} />} onClick={() => void markDone()} loading={finishing}>
+                {t('cts.received.markDone')}
+              </Button>
+            )}
+          </Group>
+        </Card>
+      )}
+
+      {pendingStep && approval.data && (
+        <DecisionPanel
+          key={pendingStep.stepId}
+          taskId={m.id}
+          step={pendingStep}
+          stage={approval.data.instance.stages.find((s) => s.key === pendingStep.stageKey)}
+          onBehalfOfName={pendingStep.onBehalfOf ? nameOf(pendingStep.onBehalfOf) : null}
+          requesterId={m.author.userId}
+          onDone={refresh}
+        />
+      )}
+
       <div className={classes.split}>
         {/* Details */}
-        <Card className={classes.details} padding={0}>
+        <Card className={classes.details} padding={0} data-readonly={!editable || undefined}>
           <div className={classes.cardHead}>
             <IconFileText size={18} aria-hidden />
             <Text fw={600}>{t('cts.details.title')}</Text>
