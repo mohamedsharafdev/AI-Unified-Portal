@@ -76,6 +76,23 @@ export class CtsController {
     return this.memos.route(id);
   }
 
+  /** Memos and cases linked to the memo (both ways); link one; remove a link made here. */
+  @Get('letters/:id/links')
+  links(@Param('id', ParseUUIDPipe) id: string) {
+    return this.memos.links(id);
+  }
+
+  @Post('letters/:id/links')
+  @HttpCode(200)
+  addLink(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.memos.addLink(id, body);
+  }
+
+  @Delete('letters/:id/links/:taskId')
+  removeLink(@Param('id', ParseUUIDPipe) id: string, @Param('taskId', ParseUUIDPipe) taskId: string) {
+    return this.memos.removeLink(id, taskId);
+  }
+
   @Get('letters/:id/preview')
   async preview(@Param('id', ParseUUIDPipe) id: string, @Query('version') version?: string) {
     const pdf = await this.memos.preview(id, versionNo(version));

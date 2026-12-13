@@ -1,5 +1,6 @@
 {
   "routes": [
+    "DELETE /api/v1/cts/letters/:id/links/:taskId",
     "DELETE /api/v1/cts/letters/:id/word",
     "DELETE /api/v1/cts/memo-templates/:tid",
     "DELETE /api/v1/delegations/:id",
@@ -21,6 +22,7 @@
     "GET /api/v1/cts/directions",
     "GET /api/v1/cts/letters/:id",
     "GET /api/v1/cts/letters/:id/file",
+    "GET /api/v1/cts/letters/:id/links",
     "GET /api/v1/cts/letters/:id/preview",
     "GET /api/v1/cts/letters/:id/route",
     "GET /api/v1/cts/letters/:id/templates",
@@ -114,6 +116,7 @@
     "POST /api/v1/catalog/services/:code/requests",
     "POST /api/v1/catalog/services/:code/scan",
     "POST /api/v1/cts/letters/:id/done",
+    "POST /api/v1/cts/letters/:id/links",
     "POST /api/v1/cts/letters/:id/read",
     "POST /api/v1/cts/letters/:id/sign",
     "POST /api/v1/cts/letters/:id/versions/:no/restore",

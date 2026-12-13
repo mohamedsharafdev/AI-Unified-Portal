@@ -721,3 +721,27 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+
+/* A linked memo shown in the preview: what it is, and the way back. */
+.linkedBar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--mantine-color-brand-0);
+  border-bottom: 1px solid var(--app-card-border);
+  color: var(--app-navy);
+}
+
+.linkedTitle {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The memo's own tools (versions, zoom, attachments) step aside while a linked memo is shown. */
+.previewArea[data-linked] .floatTools {
+  display: none;
+}

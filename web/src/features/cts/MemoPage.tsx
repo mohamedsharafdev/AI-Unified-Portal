@@ -40,12 +40,13 @@ import {
   IconCheck,
   IconTimeline,
   IconPaperclip,
+  IconLink,
   IconX,
 } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import type { ApprovalView } from '../../api/types';
 import { formatDate, formatRelative } from '../../app/format';
@@ -54,7 +55,7 @@ import { useSession } from '../../app/session';
 import { errorMessage, QueryState } from '../../components/QueryState';
 import { useUserNames } from '../../components/useUserNames';
 import { UserPicker } from '../service/UserPicker';
-import { MemoAttachments } from './MemoAttachments';
+import { type MemoLink, MemoAttachments } from './MemoAttachments';
 import { MemoDecisionBar } from './MemoDecisionBar';
 import { MemoEmail } from './MemoEmail';
 import { CompleteAction, MoreActions } from './MemoMoreActions';
@@ -169,6 +170,8 @@ function MemoScreen({ m }: { m: MemoView }) {
   // The preview shows the memo (-1) or one of its attachments; arrows on it step between them.
   const [files, setFiles] = useState<File[]>([]);
   const [view, setView] = useState(-1);
+  // A linked memo shown in the preview instead of this one.
+  const [linked, setLinked] = useState<MemoLink | null>(null);
   const [emailing, setEmailing] = useState(false);
   const [workflow, setWorkflow] = useState<WorkflowChoice>('none');
   const [transfer, setTransfer] = useState<Transfer | null>(null);
@@ -706,7 +709,19 @@ function MemoScreen({ m }: { m: MemoView }) {
               />
             </div>
             <MemoWorkflow department={m.from.name ?? ''} value={workflow} onChange={setWorkflow} workflows={STUDIO_WORKFLOWS} editable={editable && draft} />
-            <MemoAttachments editable={editable} files={files} onFiles={setFiles} viewing={view} onOpen={setView} />
+            <MemoAttachments
+              memoId={m.id}
+              editable={editable}
+              files={files}
+              onFiles={setFiles}
+              viewing={linked ? -2 : view}
+              onOpen={(i) => {
+                setLinked(null);
+                setView(i);
+              }}
+              showingLink={linked?.taskId ?? null}
+              onShowLink={setLinked}
+            />
           </Stack>
         </Card>
 
@@ -723,8 +738,24 @@ function MemoScreen({ m }: { m: MemoView }) {
               </Button>
             </div>
           )}
-          <div className={classes.previewArea}>
-            {shown < 0 ? (
+          <div className={classes.previewArea} data-linked={linked ? true : undefined}>
+            {linked ? (
+              <>
+                <div className={classes.linkedBar}>
+                  <IconLink size={15} aria-hidden />
+                  <Text size="sm" fw={600} className={classes.linkedTitle} truncate="end">
+                    {t('cts.attach.linkedMemo')} · <bdi>{linked.referenceNo ?? linked.number}</bdi> · <bdi>{linked.title}</bdi>
+                  </Text>
+                  <Button component={Link} to={`/memos/${linked.taskId}`} size="compact-xs" variant="subtle">
+                    {t('cts.attach.openMemo')}
+                  </Button>
+                  <Button size="compact-xs" variant="light" onClick={() => setLinked(null)}>
+                    {t('cts.attach.backToMemo')}
+                  </Button>
+                </div>
+                <MemoPreview key={linked.taskId} id={linked.taskId} stamp="linked" fit={fit} zoom={zoom} />
+              </>
+            ) : shown < 0 ? (
               <MemoPreview id={m.id} stamp={stamp} version={version ? Number(version) : undefined} fit={fit} zoom={zoom} />
             ) : (
               <AttachmentView key={shown} file={files[shown]!} fit={fit} zoom={zoom} />

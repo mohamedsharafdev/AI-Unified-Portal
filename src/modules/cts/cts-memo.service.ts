@@ -48,6 +48,20 @@ export interface RecipientView {
   doneAt: string | null;
 }
 
+export interface LinkView {
+  taskId: string;
+  /** A memo (opens on the memo page) or a case (a request, on its own page). */
+  kind: 'memo' | 'case';
+  /** "to": linked from this memo; "from": another memo links to this one. */
+  direction: 'to' | 'from';
+  number: string | null;
+  referenceNo: string | null;
+  title: string;
+  state: string;
+  linkedBy: string;
+  linkedAt: string;
+}
+
 export interface MemoView {
   id: string;
   number: string | null;
@@ -452,6 +466,95 @@ export class CtsMemoService {
       // About 1 cm between the table and the page's foot, so it does not sit on the footer.
       lift: 567,
     };
+  }
+
+  /**
+   * Memos and cases linked to this memo, both ways (linked here, or linking here from another
+   * memo): those the caller can open. A memo the caller only received shows from its copy's task.
+   */
+  async links(id: string): Promise<LinkView[]> {
+    await this.row(id);
+    const { rows } = await currentTx().query<{
+      id: string;
+      dir: 'to' | 'from';
+      created_by: string;
+      created_at: Date;
+      number: string | null;
+      state: string | null;
+      cts_state: string | null;
+      short_description: string | null;
+      sys_class_name: string | null;
+      memo: boolean;
+      reference_no: string | null;
+    }>(
+      `WITH l AS (
+         SELECT linked_task_id AS id, 'to' AS dir, created_by, created_at FROM app.cts_link WHERE tenant_id = $1 AND correspondence_id = $2
+         UNION ALL
+         SELECT correspondence_id, 'from', created_by, created_at FROM app.cts_link WHERE tenant_id = $1 AND linked_task_id = $2)
+       SELECT l.id, l.dir, l.created_by, l.created_at, coalesce(t.number, dv.number) AS number, coalesce(t.state, c.cts_state) AS state, c.cts_state,
+              coalesce(t.short_description, dv.short_description) AS short_description, t.sys_class_name, c.id IS NOT NULL AS memo, c.reference_no
+         FROM l
+         LEFT JOIN app.task t ON t.tenant_id = $1 AND t.id = l.id AND t.deleted_at IS NULL
+         LEFT JOIN app.cts_correspondence c ON c.tenant_id = $1 AND c.id = l.id
+         LEFT JOIN LATERAL (
+           SELECT dt.number, dt.short_description FROM app.cts_delivery d JOIN app.task dt ON dt.tenant_id = d.tenant_id AND dt.id = d.id
+            WHERE d.tenant_id = $1 AND d.correspondence_id = c.id LIMIT 1) dv ON t.id IS NULL AND c.id IS NOT NULL
+        WHERE t.id IS NOT NULL OR c.id IS NOT NULL
+        ORDER BY l.created_at`,
+      [currentDbContext().tenantId, id],
+    );
+    const names = await this.names([...new Set(rows.map((r) => r.created_by))]);
+    // A link made both ways shows once.
+    const seen = new Set<string>();
+    return rows
+      .filter((r) => !seen.has(r.id) && seen.add(r.id))
+      .map((r) => ({
+        taskId: r.id,
+        kind: r.memo ? 'memo' : 'case',
+        direction: r.dir,
+        number: r.number,
+        referenceNo: r.reference_no,
+        title: r.short_description ?? '',
+        state: r.cts_state ?? r.state ?? '',
+        linkedBy: names.get(r.created_by) ?? '',
+        linkedAt: r.created_at.toISOString(),
+      }));
+  }
+
+  /** Links a memo or case the caller can open (a received copy links its memo). Linking twice is fine. */
+  async addLink(id: string, input: unknown): Promise<LinkView[]> {
+    const { taskId } = parseBody(z.object({ taskId: z.string().uuid() }).strict(), input ?? {});
+    await this.row(id);
+    const { tenantId, userId } = currentDbContext();
+    const { rows } = await currentTx().query<{ id: string }>(
+      `SELECT coalesce(d.correspondence_id, t.id, c.id) AS id
+         FROM (SELECT $2::uuid AS id) x
+         LEFT JOIN app.task t ON t.tenant_id = $1 AND t.id = x.id AND t.deleted_at IS NULL
+         LEFT JOIN app.cts_delivery d ON d.tenant_id = $1 AND d.id = x.id
+         LEFT JOIN app.cts_correspondence c ON c.tenant_id = $1 AND c.id = x.id
+        WHERE t.id IS NOT NULL OR c.id IS NOT NULL`,
+      [tenantId, taskId],
+    );
+    const target = rows[0]?.id;
+    if (!target) throw notFound('Memo or case');
+    if (target === id) throw invalid('cts_link_self', 'A memo cannot be linked to itself');
+    await currentTx().query(
+      `INSERT INTO app.cts_link (tenant_id, correspondence_id, linked_task_id, created_by) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`,
+      [tenantId, id, target, userId],
+    );
+    return this.links(id);
+  }
+
+  /** Removes a link made here: by whoever made it, or the memo's author. */
+  async removeLink(id: string, taskId: string): Promise<LinkView[]> {
+    const r = await this.row(id);
+    const { tenantId, userId } = currentDbContext();
+    const { rowCount } = await currentTx().query(
+      `DELETE FROM app.cts_link WHERE tenant_id = $1 AND correspondence_id = $2 AND linked_task_id = $3 AND (created_by = $4 OR $5)`,
+      [tenantId, id, taskId, userId, r.opened_by === userId],
+    );
+    if (!rowCount) throw forbidden('cts_link_not_yours', 'Only who made the link, or the memo\'s author, removes it');
+    return this.links(id);
   }
 
   private async row(id: string): Promise<LetterRow> {

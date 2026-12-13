@@ -132,8 +132,9 @@ export function writeMarks(
   extraRPr?: (name: string) => string,
 ): void {
   for (const path of textParts(files)) {
-    let xml = strFromU8(files[path]!);
-    let changed = false;
+    const original = strFromU8(files[path]!);
+    let xml = settleInCells(original, new Set(Object.keys(map)));
+    let changed = xml !== original;
     xml = xml.replace(BOOKMARK, (tag: string, name: string, at: number) => {
       const field = map[name];
       if (!field) return tag;
@@ -150,6 +151,96 @@ export function writeMarks(
     });
     if (changed) files[path] = strToU8(xml);
   }
+}
+
+/**
+ * Lays values in table cells the way such templates mean them: a bookmark right after a label in a
+ * narrow cell ("Prepared By: |") moves into the empty cell beside it, so the value has room and
+ * stays on the label's line; and the row's cells are centred vertically, so the value sits on the
+ * same line as the row's other texts (e.g. the footer's "DIGITALLY APPROVE DOCUMENT" and page number).
+ */
+function settleInCells(xml: string, names: Set<string>): string {
+  let out = xml;
+  for (const m of [...xml.matchAll(BOOKMARK)]) {
+    if (!names.has(m[1]!)) continue;
+    const tag = m[0];
+    const id = /w:id="([^"]+)"/.exec(tag)?.[1];
+    const at = out.indexOf(tag);
+    const cellStart = Math.max(out.lastIndexOf('<w:tc>', at), out.lastIndexOf('<w:tc ', at));
+    const cellEnd = out.indexOf('</w:tc>', at);
+    const rowStart = Math.max(out.lastIndexOf('<w:tr>', at), out.lastIndexOf('<w:tr ', at));
+    const rowEnd = out.indexOf('</w:tr>', at);
+    if (cellStart < 0 || cellEnd < 0 || rowStart < 0 || rowEnd < 0 || cellStart < rowStart) continue;
+    const endTag = id ? new RegExp(`<w:bookmarkEnd\\b[^>]*w:id="${id}"[^>]*/>`).exec(out.slice(at)) : null;
+    let row = out.slice(rowStart, rowEnd);
+    const local = at - rowStart;
+    const labelBefore = textOf(row.slice(cellStart - rowStart, local)).trim();
+    const next = /^\s*(<w:tc\b[\s\S]*?<\/w:tc>)/.exec(row.slice(cellEnd - rowStart + '</w:tc>'.length));
+    if (labelBefore && next && !/<w:t\b|<w:bookmarkStart\b|<w:drawing\b/.test(next[1]!) && endTag) {
+      const nextCell = next[1]!;
+      const nextAt = cellEnd - rowStart + '</w:tc>'.length + next.index + next[0].indexOf(nextCell);
+      // Into the empty cell's first paragraph, after its properties.
+      const para = /<w:p\b[^>]*>(?:\s*<w:pPr>[\s\S]*?<\/w:pPr>)?/.exec(nextCell);
+      const endAt = at + (endTag?.index ?? 0) - rowStart;
+      if (para && endAt < cellEnd - rowStart) {
+        const insertAt = nextAt + para.index + para[0].length;
+        // Out of the label's cell (both tags come before the empty cell), then into the empty cell.
+        const cut = row.slice(0, local) + row.slice(local + tag.length, endAt) + row.slice(endAt + endTag[0].length);
+        const shift = tag.length + endTag[0].length;
+        row = cut.slice(0, insertAt - shift) + tag + endTag[0] + cut.slice(insertAt - shift);
+      }
+    }
+    // Every cell of the row centred vertically, unless it says otherwise.
+    row = row.replace(/<w:tcPr>([\s\S]*?)<\/w:tcPr>/g, (whole, inner: string) =>
+      inner.includes('<w:vAlign') ? whole : `<w:tcPr>${inner.replace(/(<w:hideMark\s*\/>|<w:headers\b[^>]*\/>|$)/, '<w:vAlign w:val="center"/>$1')}</w:tcPr>`,
+    );
+    out = widenShortTexts(out.slice(0, rowStart), row, out.slice(rowEnd));
+  }
+  return out;
+}
+
+/**
+ * A short fixed text in a cell too narrow for it on one line (e.g. "DIGITALLY APPROVE DOCUMENT")
+ * gets the width it needs from the widest cell of the row that has room to spare, so the row's
+ * texts stay on one line. Changes the cells' widths and the table's columns (cells spanning one column only).
+ */
+function widenShortTexts(before: string, row: string, after: string): string {
+  const cells = [...row.matchAll(/<w:tc\b[\s\S]*?<\/w:tc>/g)].map((m) => {
+    const xml = m[0];
+    const text = textOf(xml).trim();
+    const size = Number(/<w:sz w:val="(\d+)"/.exec(xml)?.[1] ?? 22);
+    return {
+      xml,
+      width: Number(/<w:tcW w:w="(\d+)"/.exec(xml)?.[1] ?? 0),
+      span: Number(/<w:gridSpan w:val="(\d+)"/.exec(xml)?.[1] ?? 1),
+      // About 0.7 em a letter (capitals are wide), plus the cell's margins.
+      need: text ? Math.round(text.length * size * 7) + 200 : 0,
+      fixed: !!text && text.length <= 40 && !/<w:bookmarkStart\b/.test(xml),
+    };
+  });
+  if (cells.some((c) => !c.width || c.span !== 1)) return before + row + after;
+  let changed = false;
+  for (const c of cells) {
+    if (!c.fixed || c.width >= c.need) continue;
+    const want = c.need - c.width;
+    const donor = cells.filter((d) => d !== c && d.width - want >= Math.max(d.need, 900)).sort((a, b) => b.width - a.width)[0];
+    if (!donor) continue;
+    c.width += want;
+    donor.width -= want;
+    changed = true;
+  }
+  if (!changed) return before + row + after;
+  let out = row;
+  for (const c of cells) out = out.replace(c.xml, c.xml.replace(/<w:tcW w:w="\d+"/, `<w:tcW w:w="${c.width}"`));
+  // The table's columns follow (LibreOffice lays the table out from them).
+  const grid = before.lastIndexOf('<w:tblGrid>');
+  const gridEnd = before.indexOf('</w:tblGrid>', grid);
+  if (grid >= 0 && gridEnd > grid && (before.slice(grid, gridEnd).match(/<w:gridCol\b/g) ?? []).length === cells.length) {
+    let i = 0;
+    const cols = before.slice(grid, gridEnd).replace(/<w:gridCol w:w="\d+"/g, () => `<w:gridCol w:w="${cells[i++]!.width}"`);
+    return before.slice(0, grid) + cols + before.slice(gridEnd) + out + after;
+  }
+  return before + out + after;
 }
 
 /** The marks the Word parts hold, from any part (page, header, footer). */

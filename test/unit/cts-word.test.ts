@@ -1,7 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { blankMemo, keepPrintedDetails, letterheadMemo } from '../../src/modules/cts/cts-word.service';
-import { mappingPreview, suggestedMap, templatePlaces } from '../../src/modules/cts/cts-template-map';
+import { mappingPreview, suggestedMap, templatePlaces, writeMarks } from '../../src/modules/cts/cts-template-map';
 import { detectLanguage, renderDocx } from '../../src/platform/documents/docx';
 
 const doc = (docx: Uint8Array) => strFromU8(unzipSync(docx)['word/document.xml']!);
@@ -142,5 +142,30 @@ describe('memo template with Word bookmarks (field mapping)', () => {
     expect(head).toContain('① From');
     expect(head).toContain('② Not used');
     expect(head).toContain('w:highlight w:val="darkBlue"');
+  });
+});
+
+describe('footer row with the preparer', () => {
+  it('moves the value beside its label into the empty cell, centres the row, and keeps short texts on one line', () => {
+    const rPr = '<w:rPr><w:sz w:val="16"/></w:rPr>';
+    const cell = (w: number, inner: string) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/></w:tcPr><w:p><w:pPr>${rPr}</w:pPr>${inner}</w:p></w:tc>`;
+    const footer =
+      '<w:ftr xmlns:w="w"><w:tbl><w:tblGrid><w:gridCol w:w="1255"/><w:gridCol w:w="5367"/><w:gridCol w:w="2520"/></w:tblGrid><w:tr>' +
+      cell(1255, `<w:r>${rPr}<w:t xml:space="preserve">Prepared By: </w:t></w:r><w:bookmarkStart w:id="7" w:name="Creator"/><w:bookmarkEnd w:id="7"/>`) +
+      cell(5367, '') +
+      cell(2520, `<w:r>${rPr}<w:t>DIGITALLY APPROVE DOCUMENT</w:t></w:r>`) +
+      '</w:tr></w:tbl></w:ftr>';
+    const files = { 'word/footer1.xml': strToU8(footer) };
+    writeMarks(files, { Creator: 'author' });
+    const out = strFromU8(files['word/footer1.xml']);
+    const cells = [...out.matchAll(/<w:tc>[\s\S]*?<\/w:tc>/g)].map((m) => m[0]);
+    expect(cells[0]).not.toContain('Creator');
+    expect(cells[1]).toContain(`<w:bookmarkStart w:id="7" w:name="Creator"/><w:r>${rPr}<w:t xml:space="preserve">{{author}}</w:t></w:r><w:bookmarkEnd w:id="7"/>`);
+    expect(cells.every((c) => c.includes('<w:vAlign w:val="center"/>'))).toBe(true);
+    // "DIGITALLY APPROVE DOCUMENT" (26 letters at 8 pt) gets the room it needs from the wide empty cell.
+    const widths = cells.map((c) => Number(/w:tcW w:w="(\d+)"/.exec(c)![1]));
+    expect(widths[2]).toBe(26 * 16 * 7 + 200);
+    expect(widths.reduce((a, b) => a + b)).toBe(1255 + 5367 + 2520);
+    expect(out).toContain(`<w:gridCol w:w="${widths[2]}"/>`);
   });
 });

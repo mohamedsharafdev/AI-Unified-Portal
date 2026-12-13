@@ -2509,7 +2509,16 @@
       "next": "Next",
       "memo": "Memo",
       "nOfM": "Attachment {{n}} of {{total}}",
-      "noPreview": "No preview for this file type"
+      "noPreview": "No preview for this file type",
+      "showLinked": "Show it in the preview",
+      "openCase": "Open the case",
+      "linkedFrom": "Links here",
+      "linkedFromHint": "Another memo links to this one",
+      "unlink": "Remove the link to {{name}}",
+      "linkedMemo": "Linked memo",
+      "backToMemo": "Back to this memo",
+      "openMemo": "Open it",
+      "draft": "Draft"
     },
     "newMemoShort": "New memo",
     "route": {
