@@ -17,6 +17,7 @@ const FOOTER_REL = 'rIdCtsFooter';
 const QR_REL = 'rIdCtsVerifyQr';
 const QR_SIZE = 504_000; // 1.4 cm in EMU
 const MIN_FOOTER = 1_000; // twips the footer line takes (the QR code and a little air)
+const TABLE_AIR = 500; // twips between the approvals table and the footer line
 const GREY = '8A94A6';
 const emptyRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${PKG}"></Relationships>`;
 
@@ -113,14 +114,14 @@ export function withMemoFooter(docx: Uint8Array, foot: MemoFooter, rtl: boolean)
     cell(p(text(foot.preparedBy, 16))) +
     cell(foot.qr ? p(`${text(`${foot.qr.caption} `, 12)}${picture(foot.qr.caption)}`, true) : p('')) +
     `</w:tr></w:tbl><w:p><w:pPr><w:spacing w:before="0" w:after="0"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`;
-  // Room for the line under the approvals table: the page's bottom margin holds the footer.
-  if (foot.qr) {
+  // Room for the line under the approvals table, and some air above it: the page's bottom margin holds the footer.
+  {
     const doc = strFromU8(files[main]!);
     const at = doc.lastIndexOf('<w:pgMar');
     const tag = at >= 0 ? doc.slice(at, doc.indexOf('>', at) + 1) : '';
     const bottom = Number(/w:bottom="(\d+)"/.exec(tag)?.[1] ?? 0);
     const distance = Number(/w:footer="(\d+)"/.exec(tag)?.[1] ?? 0);
-    const needed = distance + MIN_FOOTER;
+    const needed = distance + (foot.qr ? MIN_FOOTER : 300) + TABLE_AIR;
     if (tag && bottom < needed) files[main] = strToU8(doc.slice(0, at) + tag.replace(/w:bottom="\d+"/, `w:bottom="${needed}"`) + doc.slice(at + tag.length));
   }
   const ftr = strFromU8(files[footer]!);
