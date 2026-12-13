@@ -10,6 +10,7 @@ import { conflict, forbidden, invalid, notFound } from '../../platform/shared/er
 import { parseBody } from '../../platform/shared/http/validation';
 import { CtsWordService } from './cts-word.service';
 import { qrPng, verifyUrl, withMemoFooter } from './cts-qr';
+import { oneSignatureEach } from './cts-signatures';
 import { cleanMap, mappingPreview, MEMO_FIELDS } from './cts-template-map';
 
 export const CTS_PDF_CONVERTER = Symbol('CTS_PDF_CONVERTER');
@@ -75,16 +76,32 @@ export interface MemoView {
   documentDate: string;
   dueAt: string | null;
   tags: string[];
-  from: { unitId: string | null; name: string | null; nameAr: string | null; shortCode: string | null };
+  from: {
+    unitId: string | null;
+    name: string | null;
+    nameAr: string | null;
+    shortCode: string | null;
+  };
   author: { userId: string; name: string };
   recipients: RecipientView[];
   /** May the caller change the details and the Word file now? */
   editable: boolean;
   lock: { userId: string; name: string; mine: boolean; since: string } | null;
-  currentVersion: { versionNo: number; createdAt: string; createdBy: string; createdByName: string; source: string } | null;
+  currentVersion: {
+    versionNo: number;
+    createdAt: string;
+    createdBy: string;
+    createdByName: string;
+    source: string;
+  } | null;
   createdAt: string;
   /** The caller's own delivery task, when they received the memo: for action (To, designated) or information (CC). */
-  myDelivery: { id: string; purpose: 'action' | 'info'; readAt: string | null; doneAt: string | null } | null;
+  myDelivery: {
+    id: string;
+    purpose: 'action' | 'info';
+    readAt: string | null;
+    doneAt: string | null;
+  } | null;
 }
 
 interface LetterRow {
@@ -143,8 +160,7 @@ export class CtsMemoService {
     const [recipients, lock, versions, mine] = await Promise.all([this.recipients(id), this.word.lock(id), this.word.versions(id), this.myDelivery(id)]);
     const names = await this.names([r.opened_by, lock?.userId, versions[0]?.createdBy].filter((x): x is string => !!x));
     // A draft starts with an empty subject (not the service's name the task is titled with until then).
-    const subject =
-      typeof r.form_data.subject === 'string' && r.form_data.subject ? r.form_data.subject : r.cts_state === 'draft' ? '' : r.short_description;
+    const subject = typeof r.form_data.subject === 'string' && r.form_data.subject ? r.form_data.subject : r.cts_state === 'draft' ? '' : r.short_description;
     return {
       id: r.id,
       number: r.number,
@@ -158,11 +174,26 @@ export class CtsMemoService {
       documentDate: r.document_date,
       dueAt: r.due_at?.toISOString() ?? null,
       tags: r.tags,
-      from: { unitId: r.from_unit_id, name: r.unit_name, nameAr: r.unit_name_ar, shortCode: r.unit_short_code },
-      author: { userId: r.opened_by ?? '', name: (r.opened_by && names.get(r.opened_by)) || '' },
+      from: {
+        unitId: r.from_unit_id,
+        name: r.unit_name,
+        nameAr: r.unit_name_ar,
+        shortCode: r.unit_short_code,
+      },
+      author: {
+        userId: r.opened_by ?? '',
+        name: (r.opened_by && names.get(r.opened_by)) || '',
+      },
       recipients,
       editable: r.opened_by === userId && EDITABLE.includes(r.cts_state),
-      lock: lock ? { userId: lock.userId, name: names.get(lock.userId) ?? '', mine: lock.mine, since: lock.since } : null,
+      lock: lock
+        ? {
+            userId: lock.userId,
+            name: names.get(lock.userId) ?? '',
+            mine: lock.mine,
+            since: lock.since,
+          }
+        : null,
       currentVersion: versions[0]
         ? {
             versionNo: versions[0].versionNo,
@@ -174,7 +205,12 @@ export class CtsMemoService {
         : null,
       createdAt: r.created_at.toISOString(),
       myDelivery: mine
-        ? { id: mine.id, purpose: mine.purpose, readAt: mine.read_at?.toISOString() ?? null, doneAt: mine.done_at?.toISOString() ?? null }
+        ? {
+            id: mine.id,
+            purpose: mine.purpose,
+            readAt: mine.read_at?.toISOString() ?? null,
+            doneAt: mine.done_at?.toISOString() ?? null,
+          }
         : null,
     };
   }
@@ -223,7 +259,12 @@ export class CtsMemoService {
 
   private async myDelivery(id: string, lock = false) {
     const { tenantId, userId } = currentDbContext();
-    const { rows } = await currentTx().query<{ id: string; purpose: 'action' | 'info'; read_at: Date | null; done_at: Date | null }>(
+    const { rows } = await currentTx().query<{
+      id: string;
+      purpose: 'action' | 'info';
+      read_at: Date | null;
+      done_at: Date | null;
+    }>(
       `SELECT d.id, d.purpose, d.read_at, d.done_at FROM app.cts_delivery d JOIN app.task t ON t.tenant_id = d.tenant_id AND t.id = d.id
         WHERE d.tenant_id = $1 AND d.correspondence_id = $2 AND t.assigned_to = $3 AND t.deleted_at IS NULL
         ORDER BY d.purpose LIMIT 1${lock ? ' FOR UPDATE OF d' : ''}`,
@@ -300,11 +341,20 @@ export class CtsMemoService {
    * The file as Word opens it for editing: the details set on the memo page are written in (Word
    * shows them read-only above the body); when Word saves, they go back to placeholders.
    */
-  async wordFile(id: string): Promise<{ fileName: string; data: Buffer; sha256: string; createdAt: Date }> {
+  async wordFile(id: string): Promise<{
+    fileName: string;
+    data: Buffer;
+    sha256: string;
+    createdAt: Date;
+  }> {
     const file = await this.word.file(id);
     const values = this.values(await this.view(id), detectLanguage(file.data));
     const data = Buffer.from(renderDocx(file.data, values));
-    return { ...file, data, sha256: createHash('sha256').update(data).digest('hex') };
+    return {
+      ...file,
+      data,
+      sha256: createHash('sha256').update(data).digest('hex'),
+    };
   }
 
   /**
@@ -333,12 +383,25 @@ export class CtsMemoService {
     const preparer = values.author;
     const qr =
       PRINT_VERIFY_QR && code
-        ? { png: await qrPng(verifyUrl(this.portalUrl, code)), caption: ar ? `امسح للتحقق · ${memo.referenceNo}` : `Scan to verify · ${memo.referenceNo}` }
+        ? {
+            png: await qrPng(verifyUrl(this.portalUrl, code)),
+            caption: ar ? `امسح للتحقق · ${memo.referenceNo}` : `Scan to verify · ${memo.referenceNo}`,
+          }
         : undefined;
     const filled = renderDocx(file.data, values, table);
     // A template that prints the preparer itself ({{author}}, e.g. in its footer) gets no second line.
     const ownPreparer = readPlaceholders(file.data).includes('author');
-    const docx = ownPreparer && !qr ? filled : withMemoFooter(filled, { preparedBy: ownPreparer ? '' : `${ar ? 'إعداد' : 'Prepared by'}: ${preparer}`, qr }, ar);
+    const docx =
+      ownPreparer && !qr
+        ? filled
+        : withMemoFooter(
+            filled,
+            {
+              preparedBy: ownPreparer ? '' : `${ar ? 'إعداد' : 'Prepared by'}: ${preparer}`,
+              qr,
+            },
+            ar,
+          );
     const pdf = await this.toPdf(docx);
     if (pdf) {
       this.previews.set(key, pdf);
@@ -388,7 +451,14 @@ export class CtsMemoService {
     const flow = flowId ? await this.approvals.getDefinitionVersion(flowId) : null;
     if (!flow) return [];
     const run = await this.approvals.dryRun(flow.spec, memo.opened_by ?? currentDbContext().userId!, memo.form_data ?? {});
-    return run.stages.filter((s) => s.applies).map((s) => ({ key: s.key, name: s.name, nameAr: s.nameAr ?? null, approvers: s.approvers }));
+    return run.stages
+      .filter((s) => s.applies)
+      .map((s) => ({
+        key: s.key,
+        name: s.name,
+        nameAr: s.nameAr ?? null,
+        approvers: s.approvers,
+      }));
   }
 
   // ------------------------------------------------------------------ internals
@@ -396,9 +466,12 @@ export class CtsMemoService {
   private values(m: MemoView, lang: 'ar' | 'en'): Record<string, string> {
     const ar = lang === 'ar';
     const name = (x: { name: string | null; nameAr: string | null }) => (ar && x.nameAr) || x.name || '';
-    const date = new Intl.DateTimeFormat(ar ? 'ar-AE-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-      new Date(`${m.documentDate}T00:00:00Z`),
-    );
+    const date = new Intl.DateTimeFormat(ar ? 'ar-AE-u-nu-latn' : 'en-GB', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(`${m.documentDate}T00:00:00Z`));
     const to = m.recipients.filter((r) => r.kind === 'to').map(name);
     const designated = m.recipients.find((r) => r.kind === 'designated');
     return {
@@ -412,7 +485,11 @@ export class CtsMemoService {
       author: m.author.name,
       author_department: name(m.from),
       classification:
-        { normal: ar ? 'عادي' : 'Normal', confidential: ar ? 'سري' : 'Confidential', restricted: ar ? 'محدود' : 'Restricted' }[m.classification] ?? '',
+        {
+          normal: ar ? 'عادي' : 'Normal',
+          confidential: ar ? 'سري' : 'Confidential',
+          restricted: ar ? 'محدود' : 'Restricted',
+        }[m.classification] ?? '',
     };
   }
 
@@ -427,17 +504,24 @@ export class CtsMemoService {
   /** The approvals table: only those who approved, in order (the preparer is at the foot, not in it). */
   private async signatures(id: string, lang: 'ar' | 'en'): Promise<SignatureTable | undefined> {
     // Once sent, the approvals frozen on the memo; before that, the approval as it stands.
-    const frozen = await currentTx().query<{ approvals: { userId: string; decidedAt: string }[] | null }>(
-      `SELECT approvals FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2`,
-      [currentDbContext().tenantId, id],
-    );
-    const approved =
+    const frozen = await currentTx().query<{
+      approvals: { userId: string; decidedAt: string }[] | null;
+    }>(`SELECT approvals FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2`, [currentDbContext().tenantId, id]);
+    const approved = oneSignatureEach(
       frozen.rows[0]?.approvals?.map((x) => ({ actor_id: x.userId, decided_at: x.decidedAt })) ??
-      ((await this.approvals.forTask(id).catch(() => null))?.decisions ?? []).filter((d) => d.decision === 'approve');
+        ((await this.approvals.forTask(id).catch(() => null))?.decisions ?? [])
+          .filter((d) => d.decision === 'approve')
+          .map((d) => ({ actor_id: d.actor_id, decided_at: d.decided_at.toISOString() })),
+    );
     if (approved.length === 0) return undefined;
     const ar = lang === 'ar';
     const { tenantId } = currentDbContext();
-    const people = await currentTx().query<{ id: string; display_name: string; unit: string | null; unit_ar: string | null }>(
+    const people = await currentTx().query<{
+      id: string;
+      display_name: string;
+      unit: string | null;
+      unit_ar: string | null;
+    }>(
       `SELECT u.id, u.display_name, o.name AS unit, o.name_ar AS unit_ar FROM app.app_user u
          LEFT JOIN app.org_unit o ON o.tenant_id = u.tenant_id AND o.id = u.org_unit_id
         WHERE u.tenant_id = $1 AND u.id = ANY($2::uuid[])`,
@@ -445,7 +529,11 @@ export class CtsMemoService {
     );
     const by = new Map(people.rows.map((p) => [p.id, p]));
     const tz = 'Asia/Dubai';
-    const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(ar ? 'ar-AE-u-nu-latn' : 'en-GB', { ...o, timeZone: tz }).format(d);
+    const fmt = (d: Date, o: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat(ar ? 'ar-AE-u-nu-latn' : 'en-GB', {
+        ...o,
+        timeZone: tz,
+      }).format(d);
     return {
       rtl: ar,
       title: ar ? 'الاعتمادات' : 'Approvals',
@@ -458,14 +546,88 @@ export class CtsMemoService {
           stage: '',
           name: p?.display_name ?? '',
           department: (ar && p?.unit_ar) || p?.unit || '',
-          date: fmt(new Date(d.decided_at), { day: 'numeric', month: 'short', year: 'numeric' }),
-          time: fmt(new Date(d.decided_at), { hour: '2-digit', minute: '2-digit' }),
+          date: fmt(new Date(d.decided_at), {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          }),
+          time: fmt(new Date(d.decided_at), {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
         };
       }),
       empty: '',
       // About 1 cm between the table and the page's foot, so it does not sit on the footer.
       lift: 567,
     };
+  }
+
+  /**
+   * Transfer without an approval workflow (Transfer, or Sign & transfer): the author sends the
+   * draft straight to the people chosen (and copies), each of whom gets it in their inbox, under
+   * the memo's official reference. The memo is sent at once; the purpose and comment go with it.
+   */
+  async transfer(id: string, input: unknown): Promise<MemoView> {
+    const target = z.union([z.object({ unitId: z.string().uuid() }).strict(), z.object({ userId: z.string().uuid() }).strict()]);
+    const a = parseBody(
+      z
+        .object({
+          people: z.array(z.string().uuid()).min(1).max(50),
+          cc: z.array(target).max(50).default([]),
+          purpose: z.enum(['action', 'info', 'signature', 'review']).default('action'),
+          comment: z.string().trim().max(2000).optional(),
+        })
+        .strict(),
+      input ?? {},
+    );
+    const r = await this.row(id);
+    const { tenantId, userId } = currentDbContext();
+    if (r.opened_by !== userId) throw forbidden('cts_not_author', 'Only the author transfers the memo');
+    if (r.cts_state !== 'draft') throw conflict('cts_not_draft', 'Only a draft is transferred; this memo is already on its way');
+    const subject = typeof r.form_data.subject === 'string' ? r.form_data.subject.trim() : '';
+    if (!subject) throw invalid('cts_subject_required', 'Write the subject first');
+    const tx = currentTx();
+    await tx.query(`UPDATE app.task SET short_description = $3 WHERE tenant_id = $1 AND id = $2`, [tenantId, id, subject.slice(0, 160)]);
+    // Lock the letter: a double click transfers once.
+    await tx.query(`SELECT 1 FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [tenantId, id]);
+    const existing = await tx.query<{
+      kind: string;
+      user_id: string | null;
+      unit_id: string | null;
+      position: number;
+    }>(`SELECT kind, user_id, unit_id, position FROM app.cts_recipient WHERE tenant_id = $1 AND correspondence_id = $2`, [tenantId, id]);
+    let pos = Math.max(0, ...existing.rows.map((x) => x.position));
+    const has = (kind: string, t: { unitId?: string; userId?: string }) =>
+      existing.rows.some((x) => x.kind === kind && ((t.userId && x.user_id === t.userId) || (t.unitId && x.unit_id === t.unitId)));
+    // "For information" goes as a copy; the other purposes ask them to act.
+    const main = a.purpose === 'info' ? 'cc' : 'to';
+    const add = [...a.people.map((u) => [main, { userId: u }] as const), ...a.cc.map((c) => ['cc', c] as const)];
+    for (const [kind, t] of add) {
+      if (has(kind, t) || ('userId' in t && t.userId === userId)) continue;
+      await tx.query(`INSERT INTO app.cts_recipient (tenant_id, correspondence_id, kind, unit_id, user_id, position) VALUES ($1, $2, $3, $4, $5, $6)`, [
+        tenantId,
+        id,
+        kind,
+        'unitId' in t ? t.unitId : null,
+        'userId' in t ? t.userId : null,
+        ++pos,
+      ]);
+      existing.rows.push({
+        kind,
+        user_id: 'userId' in t ? t.userId : null,
+        unit_id: 'unitId' in t ? t.unitId : null,
+        position: pos,
+      });
+    }
+    await tx.query(
+      `UPDATE app.cts_correspondence SET form_data = form_data || jsonb_build_object('transfer', jsonb_build_object('purpose', $3::text, 'comment', $4::text, 'by', $5::text, 'at', now()))
+        WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, id, a.purpose, a.comment ?? '', userId],
+    );
+    // Out of draft without an approval: the memo's lifecycle gives the reference and delivers it now.
+    await tx.query(`UPDATE app.task SET state = 'open' WHERE tenant_id = $1 AND id = $2 AND state = 'draft'`, [tenantId, id]);
+    return this.view(id);
   }
 
   /**
@@ -553,7 +715,7 @@ export class CtsMemoService {
       `DELETE FROM app.cts_link WHERE tenant_id = $1 AND correspondence_id = $2 AND linked_task_id = $3 AND (created_by = $4 OR $5)`,
       [tenantId, id, taskId, userId, r.opened_by === userId],
     );
-    if (!rowCount) throw forbidden('cts_link_not_yours', 'Only who made the link, or the memo\'s author, removes it');
+    if (!rowCount) throw forbidden('cts_link_not_yours', "Only who made the link, or the memo's author, removes it");
     return this.links(id);
   }
 
@@ -576,7 +738,12 @@ export class CtsMemoService {
       [tenantId, id],
     );
     if (!rows[0]) throw notFound('Letter');
-    return { ...rows[0], state: rows[0].state ?? rows[0].cts_state, priority: rows[0].priority ?? 4, short_description: rows[0].short_description ?? '' };
+    return {
+      ...rows[0],
+      state: rows[0].state ?? rows[0].cts_state,
+      priority: rows[0].priority ?? 4,
+      short_description: rows[0].short_description ?? '',
+    };
   }
 
   private async recipients(id: string): Promise<RecipientView[]> {
@@ -614,10 +781,10 @@ export class CtsMemoService {
 
   private async names(ids: string[]): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
-    const { rows } = await currentTx().query<{ id: string; display_name: string }>(
-      `SELECT id, display_name FROM app.app_user WHERE tenant_id = $1 AND id = ANY($2::uuid[])`,
-      [currentDbContext().tenantId, [...new Set(ids)]],
-    );
+    const { rows } = await currentTx().query<{
+      id: string;
+      display_name: string;
+    }>(`SELECT id, display_name FROM app.app_user WHERE tenant_id = $1 AND id = ANY($2::uuid[])`, [currentDbContext().tenantId, [...new Set(ids)]]);
     return new Map(rows.map((r) => [r.id, r.display_name]));
   }
 }

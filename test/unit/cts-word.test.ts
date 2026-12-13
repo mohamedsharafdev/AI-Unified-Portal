@@ -1,6 +1,7 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { blankMemo, keepPrintedDetails, letterheadMemo } from '../../src/modules/cts/cts-word.service';
+import { oneSignatureEach } from '../../src/modules/cts/cts-signatures';
 import { mappingPreview, suggestedMap, templatePlaces, writeMarks } from '../../src/modules/cts/cts-template-map';
 import { detectLanguage, renderDocx } from '../../src/platform/documents/docx';
 
@@ -21,7 +22,13 @@ describe('memo Word file', () => {
   });
 
   it('puts the placeholders back when Word saves the filled-in file, and keeps the body written in Word', () => {
-    const opened = renderDocx(memo, { from: 'Sales', to: 'Finance', date: '13 December 2026', reference: 'SAL/2026/0001', subject: 'Laptops' });
+    const opened = renderDocx(memo, {
+      from: 'Sales',
+      to: 'Finance',
+      date: '13 December 2026',
+      reference: 'SAL/2026/0001',
+      subject: 'Laptops',
+    });
     expect(doc(opened)).toContain('Laptops');
     const files = unzipSync(opened);
     const xml = strFromU8(files['word/document.xml']!);
@@ -34,7 +41,9 @@ describe('memo Word file', () => {
   });
 
   it('keeps a file without the body range as it is', () => {
-    const other = zipSync({ 'word/document.xml': strToU8('<w:document><w:body><w:p/></w:body></w:document>') });
+    const other = zipSync({
+      'word/document.xml': strToU8('<w:document><w:body><w:p/></w:body></w:document>'),
+    });
     expect(keepPrintedDetails(memo, other)).toBe(other);
   });
 });
@@ -55,7 +64,9 @@ describe('memo template with its own layout', () => {
     const xml = strFromU8(out['word/document.xml']!);
     expect(xml).not.toContain('{{bo');
     expect(xml).not.toContain('الموضوع');
-    expect(xml).toMatch(/To: \{\{to\}\}<\/w:t><\/w:r><\/w:p><w:permStart[^>]*\/><w:p><w:pPr><w:jc w:val="both"\/><\/w:pPr><w:r><w:rPr><w:sz w:val="28"\/><\/w:rPr><\/w:r><\/w:p><w:permEnd[^>]*\/><w:p><w:r><w:t>Regards/);
+    expect(xml).toMatch(
+      /To: \{\{to\}\}<\/w:t><\/w:r><\/w:p><w:permStart[^>]*\/><w:p><w:pPr><w:jc w:val="both"\/><\/w:pPr><w:r><w:rPr><w:sz w:val="28"\/><\/w:rPr><\/w:r><\/w:p><w:permEnd[^>]*\/><w:p><w:r><w:t>Regards/,
+    );
     expect(strFromU8(out['word/settings.xml']!)).toBe(
       '<w:settings xmlns:w="w"><w:zoom w:percent="100"/><w:documentProtection w:edit="readOnly" w:enforcement="1"/><w:defaultTabStop w:val="720"/></w:settings>',
     );
@@ -77,7 +88,9 @@ describe('memo template with Word bookmarks (field mapping)', () => {
     'word/_rels/document.xml.rels': strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>'),
     'word/settings.xml': strToU8('<w:settings xmlns:w="w"><w:zoom w:percent="100"/></w:settings>'),
     'word/header1.xml': strToU8(header),
-    'word/footer1.xml': strToU8('<w:ftr xmlns:w="w"><w:p><w:r><w:t xml:space="preserve">Prepared By: </w:t></w:r><w:bookmarkStart w:id="7" w:name="Creator"/><w:bookmarkEnd w:id="7"/></w:p></w:ftr>'),
+    'word/footer1.xml': strToU8(
+      '<w:ftr xmlns:w="w"><w:p><w:r><w:t xml:space="preserve">Prepared By: </w:t></w:r><w:bookmarkStart w:id="7" w:name="Creator"/><w:bookmarkEnd w:id="7"/></w:p></w:ftr>',
+    ),
     'word/document.xml': strToU8(
       '<w:document xmlns:w="w"><w:body><w:p/><w:p><w:bookmarkStart w:id="1" w:name="dynamicSignaturesTable"/><w:bookmarkEnd w:id="1"/></w:p><w:sectPr/></w:body></w:document>',
     ),
@@ -87,18 +100,52 @@ describe('memo template with Word bookmarks (field mapping)', () => {
     expect(templatePlaces(tpl)).toEqual({
       marks: [],
       slots: [
-        { name: 'DocumentSender', part: 'header', label: 'From:', suggested: 'from' },
-        { name: 'DocumentRecepient', part: 'header', label: 'To:', suggested: 'to' },
-        { name: 'DocumentSubject', part: 'header', label: 'Subject:', suggested: 'subject' },
-        { name: 'dynamicSignaturesTable', part: 'body', label: '', suggested: null },
-        { name: 'Creator', part: 'footer', label: 'Prepared By:', suggested: 'author' },
+        {
+          name: 'DocumentSender',
+          part: 'header',
+          label: 'From:',
+          suggested: 'from',
+        },
+        {
+          name: 'DocumentRecepient',
+          part: 'header',
+          label: 'To:',
+          suggested: 'to',
+        },
+        {
+          name: 'DocumentSubject',
+          part: 'header',
+          label: 'Subject:',
+          suggested: 'subject',
+        },
+        {
+          name: 'dynamicSignaturesTable',
+          part: 'body',
+          label: '',
+          suggested: null,
+        },
+        {
+          name: 'Creator',
+          part: 'footer',
+          label: 'Prepared By:',
+          suggested: 'author',
+        },
       ],
     });
-    expect(suggestedMap(tpl)).toEqual({ DocumentSender: 'from', DocumentRecepient: 'to', DocumentSubject: 'subject', Creator: 'author' });
+    expect(suggestedMap(tpl)).toEqual({
+      DocumentSender: 'from',
+      DocumentRecepient: 'to',
+      DocumentSubject: 'subject',
+      Creator: 'author',
+    });
   });
 
   it('writes the mapped fields into their bookmarks, adds no details block, and makes the page the body', () => {
-    const memo = letterheadMemo(tpl, { DocumentSender: 'from', DocumentSubject: 'subject', Creator: 'author' });
+    const memo = letterheadMemo(tpl, {
+      DocumentSender: 'from',
+      DocumentSubject: 'subject',
+      Creator: 'author',
+    });
     const out = unzipSync(memo);
     const head = strFromU8(out['word/header1.xml']!);
     // In the formatting around it: the paragraph's own font, or the label's run before it.
@@ -131,7 +178,12 @@ describe('memo template with Word bookmarks (field mapping)', () => {
 
   it('puts the header back with its marks when Word saves it filled in', () => {
     const stored = letterheadMemo(tpl, suggestedMap(tpl));
-    const saved = renderDocx(stored, { from: 'Finance', to: 'HR', subject: 'Budget', author: 'Omar' });
+    const saved = renderDocx(stored, {
+      from: 'Finance',
+      to: 'HR',
+      subject: 'Budget',
+      author: 'Omar',
+    });
     const kept = unzipSync(keepPrintedDetails(stored, saved));
     expect(strFromU8(kept['word/header1.xml']!)).toContain('{{from}}');
     expect(strFromU8(kept['word/footer1.xml']!)).toContain('{{author}}');
@@ -160,12 +212,28 @@ describe('footer row with the preparer', () => {
     const out = strFromU8(files['word/footer1.xml']);
     const cells = [...out.matchAll(/<w:tc>[\s\S]*?<\/w:tc>/g)].map((m) => m[0]);
     expect(cells[0]).not.toContain('Creator');
-    expect(cells[1]).toContain(`<w:bookmarkStart w:id="7" w:name="Creator"/><w:r>${rPr}<w:t xml:space="preserve">{{author}}</w:t></w:r><w:bookmarkEnd w:id="7"/>`);
+    expect(cells[1]).toContain(
+      `<w:bookmarkStart w:id="7" w:name="Creator"/><w:r>${rPr}<w:t xml:space="preserve">{{author}}</w:t></w:r><w:bookmarkEnd w:id="7"/>`,
+    );
     expect(cells.every((c) => c.includes('<w:vAlign w:val="center"/>'))).toBe(true);
     // "DIGITALLY APPROVE DOCUMENT" (26 letters at 8 pt) gets the room it needs from the wide empty cell.
     const widths = cells.map((c) => Number(/w:tcW w:w="(\d+)"/.exec(c)![1]));
     expect(widths[2]).toBe(26 * 16 * 7 + 200);
     expect(widths.reduce((a, b) => a + b)).toBe(1255 + 5367 + 2520);
     expect(out).toContain(`<w:gridCol w:w="${widths[2]}"/>`);
+  });
+});
+
+describe('signatures printed on the memo', () => {
+  it('shows each person once, with their latest signature, in signing order', () => {
+    const rows = [
+      { actor_id: 'omar', decided_at: '2026-12-13T08:00:00Z' },
+      { actor_id: 'faisal', decided_at: '2026-12-13T09:00:00Z' },
+      { actor_id: 'omar', decided_at: '2026-12-13T10:00:00Z' },
+    ];
+    expect(oneSignatureEach(rows)).toEqual([
+      { actor_id: 'faisal', decided_at: '2026-12-13T09:00:00Z' },
+      { actor_id: 'omar', decided_at: '2026-12-13T10:00:00Z' },
+    ]);
   });
 });

@@ -7,6 +7,7 @@ import { Link } from 'react-router';
 import type { ApprovalView, Page, TaskView } from '../../api/types';
 import { formatDate } from '../../app/format';
 import { useSession } from '../../app/session';
+import { useCtsSummaries } from '../inbox/CtsDirectionChips';
 import classes from './HomePage.module.css';
 import { useQuickOpen } from '../lists/quickOpen';
 
@@ -119,6 +120,8 @@ function MyRequests({ items, returned }: { items: TaskView[]; returned: Set<stri
       staleTime: 30_000,
     })),
   });
+  // Memos read by their official reference and their own state (sent is not "in review").
+  const cts = useCtsSummaries(items.filter((r) => r.sysClassName.startsWith('cts_')).map((r) => r.id));
   if (items.length === 0)
     return (
       <div className={classes.emptyMine}>
@@ -140,10 +143,11 @@ function MyRequests({ items, returned }: { items: TaskView[]; returned: Set<stri
         const stage = stages[at];
         const stageName = stage ? (i18n.language === 'ar' && stage.nameAr) || stage.name : '';
         const lastReturn = isReturned ? [...(a?.decisions ?? [])].reverse().find((x) => x.decision === 'return') : undefined;
+        const memo = cts[r.id];
         return (
           <li key={r.id} className={classes.item}>
             <Link to={`/requests/${r.id}`} className={classes.itemText} onClick={quickOpen(r.id)}>
-              <span className={classes.ref}>{r.number ?? t('lists.unnumbered')}</span>
+              <span className={classes.ref}>{memo ? (memo.referenceNo ?? t('cts.state.draft')) : (r.number ?? t('lists.unnumbered'))}</span>
               <span className={classes.itemTitle}>
                 <bdi>{r.shortDescription}</bdi>
               </span>
@@ -175,7 +179,7 @@ function MyRequests({ items, returned }: { items: TaskView[]; returned: Set<stri
             ) : (
               <span className={classes.chip}>
                 <i aria-hidden />
-                {t('home.inReview')}
+                {memo && memo.ctsState !== 'awaiting_approval' ? t(`cts.state.${memo.ctsState}`) : t('home.inReview')}
               </span>
             )}
           </li>

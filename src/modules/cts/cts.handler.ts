@@ -48,6 +48,14 @@ export class CtsCorrespondenceHandler implements TaskTypeHandler {
         WHERE tenant_id = $1 AND id = $2`,
       [key.tenantId, key.taskId, request.formData],
     );
+    // The memo's subject is its title everywhere (inbox, lists, notifications), also when it comes with the submit.
+    const subject = typeof request.formData.subject === 'string' ? request.formData.subject.trim().slice(0, 160) : '';
+    if (subject)
+      await tx.query(`UPDATE app.task SET short_description = $3 WHERE tenant_id = $1 AND id = $2 AND short_description <> $3`, [
+        key.tenantId,
+        key.taskId,
+        subject,
+      ]);
   }
 
   async loadRequest(tx: PoolClient, key: TaskKey): Promise<RequestData | null> {

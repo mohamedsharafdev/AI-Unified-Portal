@@ -123,6 +123,7 @@ export function TransferModal({
       centered
       radius="lg"
       size="lg"
+      closeButtonProps={{ 'aria-label': t('app.close') }}
     >
       <Stack gap="md">
         <PeoplePicker

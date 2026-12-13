@@ -15,6 +15,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useParams } from 'react-router';
+import { useGoBack } from '../../app/useGoBack';
 import { ApiError } from '../../api/client';
 import type { ApprovalView, AttachmentView, CaseView, DirectoryUser, FieldSpec, InboxItem, TaskDetail } from '../../api/types';
 import { formatDate, formatDateTime, formatNumber, localized } from '../../app/format';
@@ -65,6 +66,7 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
   const Back = rtl ? IconChevronRight : IconChevronLeft;
   const Forward = rtl ? IconChevronLeft : IconChevronRight;
   const qc = useQueryClient();
+  const goBack = useGoBack();
   // A file opened from the answers shows under them; the decision stays in place below.
   const [viewing, setViewing] = useState<AttachmentView | null>(null);
   const [viewList, setViewList] = useState<AttachmentView[]>([]);
@@ -156,10 +158,16 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
     await qc.invalidateQueries({ queryKey: ['counters'] });
   };
 
+  // After a decision, a resubmission, a completed task or a cancel: back where the person came from (on the full page).
+  const acted = async () => {
+    await refresh();
+    if (variant === 'page') goBack();
+  };
+
   const cancel = async () => {
     await api.post(`/tasks/${id}/cancel`);
     notify(t('request.cancelled'));
-    await refresh();
+    await acted();
   };
 
   const canCancel = d && d.openedBy === me.id && !['closed', 'cancelled'].includes(d.state);
@@ -207,9 +215,9 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
   );
   const actions = (
     <>
-      {d.sysClassName === 'case_fulfilment' && <FulfilmentTaskPanel task={d} onDone={refresh} />}
+      {d.sysClassName === 'case_fulfilment' && <FulfilmentTaskPanel task={d} onDone={acted} />}
       {cv && cv.viewer === 'requester' && cv.caseState === 'returned' && d.form && (
-        <ResubmitPanel key={cv.stages.length} view={cv} form={d.form} onDone={refresh} />
+        <ResubmitPanel key={cv.stages.length} view={cv} form={d.form} onDone={acted} />
       )}
       {pending && (
         <DecisionPanel
@@ -219,7 +227,7 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
           stage={a!.instance.stages.find((s) => s.key === pending.stageKey)}
           onBehalfOfName={pending.onBehalfOf ? nameOf(pending.onBehalfOf) : null}
           requesterId={d.openedBy}
-          onDone={refresh}
+          onDone={acted}
           stageFields={stageFields}
           endpoint={isCase ? `/case-workflow/cases/${d.id}/decisions` : undefined}
         />
@@ -487,15 +495,15 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
                 stage={a!.instance.stages.find((s) => s.key === pending.stageKey)}
                 onBehalfOfName={pending.onBehalfOf ? nameOf(pending.onBehalfOf) : null}
                 requesterId={d.openedBy}
-                onDone={refresh}
+                onDone={acted}
                 stageFields={stageFields}
                 endpoint={isCase ? `/case-workflow/cases/${d.id}/decisions` : undefined}
               />
             )}
           </Card>
-          {d.sysClassName === 'case_fulfilment' && <FulfilmentTaskPanel task={d} onDone={refresh} />}
+          {d.sysClassName === 'case_fulfilment' && <FulfilmentTaskPanel task={d} onDone={acted} />}
           {cv && cv.viewer === 'requester' && cv.caseState === 'returned' && d.form && (
-            <ResubmitPanel key={cv.stages.length} view={cv} form={d.form} onDone={refresh} />
+            <ResubmitPanel key={cv.stages.length} view={cv} form={d.form} onDone={acted} />
           )}
           {cv && <FulfilmentPanel view={cv} />}
           <RequestDocuments taskId={d.id} completed={completed} />

@@ -47,6 +47,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
+import { useGoBack } from '../../app/useGoBack';
 import { ApiError } from '../../api/client';
 import type { ApprovalView } from '../../api/types';
 import { formatDate, formatRelative } from '../../app/format';
@@ -159,6 +160,7 @@ function MemoScreen({ m }: { m: MemoView }) {
   const { api, me } = useSession();
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const [saving, setSaving] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [error, setError] = useState<string | null>(null);
   // The whole page shows by default, letterhead to foot; the tool switches to the page's width.
@@ -200,7 +202,8 @@ function MemoScreen({ m }: { m: MemoView }) {
     tags: m.tags,
   }));
   const pending = useRef<Patch>({});
-  const save = useDebouncedCallback(async () => {
+  // Saving the details: a moment after the last change, or at once before an action (send, transfer, sign).
+  const persist = async () => {
     const patch = pending.current;
     pending.current = {};
     if (Object.keys(patch).length === 0) return;
@@ -214,11 +217,17 @@ function MemoScreen({ m }: { m: MemoView }) {
       setSaving('error');
       setError(errorMessage(e, t));
     }
-  }, 600);
+  };
+  const debounced = useDebouncedCallback(persist, 600);
+  // flush() of the debounce does not wait for the request; an action must wait until the details are saved.
+  const flushSave = async () => {
+    debounced.cancel();
+    await persist();
+  };
   const change = (patch: Patch, local: Partial<typeof d> = patch as Partial<typeof d>) => {
     setD((x) => ({ ...x, ...local }));
     pending.current = { ...pending.current, ...patch };
-    void save();
+    debounced();
   };
 
   const approval = useQuery({
@@ -314,7 +323,7 @@ function MemoScreen({ m }: { m: MemoView }) {
   const signMemo = async (): Promise<boolean> => {
     setSigning(true);
     try {
-      await save.flush?.();
+      await flushSave();
       await api.post(`/cts/letters/${m.id}/sign`, {});
       await qc.invalidateQueries({ queryKey: ['cts', 'memo', m.id] });
       return true;
@@ -325,15 +334,15 @@ function MemoScreen({ m }: { m: MemoView }) {
       setSigning(false);
     }
   };
-  // Once the memo moves on from you (sent, transferred, decided), you are back on your home page.
+  // Once the memo moves on from you (sent, transferred, decided), you are back where you came from.
   const handedOn = async () => {
     await refresh();
-    navigate('/tasks/inbox');
+    goBack();
   };
   const send = async () => {
     setSending(true);
     try {
-      await save.flush?.();
+      await flushSave();
       await api.post(`/tasks/${m.id}/submit`, { formData: { subject: d.subject } });
       notify(t('cts.sent'), 'green');
       await handedOn();
@@ -349,7 +358,7 @@ function MemoScreen({ m }: { m: MemoView }) {
   const resend = async () => {
     setSending(true);
     try {
-      await save.flush?.();
+      await flushSave();
       await api.post(`/workflows/${m.id}/resubmit`, {});
       notify(t('cts.sent'), 'green');
       await handedOn();
@@ -504,13 +513,6 @@ function MemoScreen({ m }: { m: MemoView }) {
                 </span>
               </Group>
             </div>
-          </Group>
-          <Group gap="sm" wrap="nowrap" className={classes.barActions}>
-            {returned && editable && (
-              <Button leftSection={<IconSend size={16} />} onClick={() => void resend()} loading={sending}>
-                {t('cts.resend')}
-              </Button>
-            )}
           </Group>
         </Group>
       </Card>
@@ -981,7 +983,7 @@ function MemoScreen({ m }: { m: MemoView }) {
                         variant="default"
                         leftSection={<IconDeviceFloppy size={16} />}
                         onClick={async () => {
-                          await save.flush?.();
+                          await flushSave();
                           notify(t('cts.actions.saved'), 'green');
                         }}
                       >
@@ -989,7 +991,26 @@ function MemoScreen({ m }: { m: MemoView }) {
                       </Button>
                     </>
                   )}
-                  {!draft && (
+                  {returned && editable && (
+                    <>
+                      {/* Returned for changes: once changed, back to the approvers from the bar under the memo. */}
+                      <Button size="sm" leftSection={<IconSend size={16} />} onClick={() => void resend()} loading={sending}>
+                        {t('cts.resend')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="default"
+                        leftSection={<IconDeviceFloppy size={16} />}
+                        onClick={async () => {
+                          await flushSave();
+                          notify(t('cts.actions.saved'), 'green');
+                        }}
+                      >
+                        {t('cts.actions.save')}
+                      </Button>
+                    </>
+                  )}
+                  {!draft && !(returned && editable) && (
                     <>
                       <Button
                         size="sm"
@@ -1035,16 +1056,18 @@ function MemoScreen({ m }: { m: MemoView }) {
           onClose={() => setDirect(null)}
           initial={transfer ?? { people: [], cc: [], purpose: 'action', comment: '' }}
           onSave={async (x) => {
-            if (direct === 'signTransfer' && !(await signMemo())) return;
             setTransfer(x);
-            setActed((a) => [
-              ...a,
-              ...(direct === 'signTransfer' ? [{ kind: 'sign' as const, people: [me.id], at: new Date().toISOString() }] : []),
-              { kind: 'transfer' as const, people: x.people, purpose: x.purpose, at: new Date().toISOString() },
-            ]);
-            notify(t(`cts.workflow.done.${direct}`), 'green');
-            setDirect(null);
-            navigate('/tasks/inbox');
+            try {
+              await flushSave();
+              if (direct === 'signTransfer' && !(await signMemo())) return;
+              // Sent to them now: each has it in their inbox, under the memo's reference.
+              await api.post(`/cts/letters/${m.id}/transfer`, { people: x.people, cc: x.cc, purpose: x.purpose, comment: x.comment.trim() || undefined });
+              notify(t(`cts.workflow.done.${direct}`), 'green');
+              setDirect(null);
+              await handedOn();
+            } catch (e) {
+              notify(errorMessage(e, t), 'red');
+            }
           }}
         />
       )}

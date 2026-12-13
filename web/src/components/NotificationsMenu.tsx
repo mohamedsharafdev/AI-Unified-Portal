@@ -10,13 +10,14 @@ import {
   IconHourglass,
   IconRocket,
 } from '@tabler/icons-react';
-import { useQueries, useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import type { ApprovalView, InboxItem, Page, TaskView } from '../api/types';
 import { formatNumber, formatRelative } from '../app/format';
 import { useSession } from '../app/session';
+import { useCtsSummaries } from '../features/inbox/CtsDirectionChips';
 import { useStudioMaker, useStudioWork } from '../features/inbox/StudioFigures';
 import { changeRef } from '../studio/api';
 import classes from './NotificationsMenu.module.css';
@@ -91,13 +92,39 @@ export function NotificationsMenu() {
   const maker = useStudioMaker();
   const studio = useStudioWork(maker.me, maker.maker, now);
 
+  // Something new waiting for you: the inbox on screen shows it at once, not at its next refresh.
+  const qc = useQueryClient();
+  const waitingIds = [...(approvals.data ?? []).map((i) => i.stepId), ...(todo.data?.items ?? []).map((i) => i.id)].sort().join(',');
+  const loaded = approvals.isSuccess && todo.isSuccess;
+  const lastWaiting = useRef<string | null>(null);
+  useEffect(() => {
+    if (!loaded || waitingIds === lastWaiting.current) return;
+    const first = lastWaiting.current === null;
+    lastWaiting.current = waitingIds;
+    if (first) return;
+    void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'tasks' && q.queryKey[q.queryKey.length - 1] !== 'bell' });
+  }, [loaded, waitingIds, qc]);
+
+  // Memos read by their official number (as in the inbox), or Draft before they have one.
+  const ctsIds = [
+    ...(approvals.data ?? []).map((i) => ({ id: i.taskId, c: i.sysClassName })),
+    ...(todo.data?.items ?? []).map((i) => ({ id: i.id, c: i.sysClassName })),
+  ]
+    .filter((x) => x.c.startsWith('cts_'))
+    .map((x) => x.id);
+  const cts = useCtsSummaries(ctsIds);
+
   const notes = useMemo<Note[]>(() => {
+    const numberOf = (id: string, number: string | null) => {
+      const c = cts[id];
+      return c ? (c.referenceNo ?? t('cts.state.draft')) : (number ?? '');
+    };
     const cutoff = new Date(now - 14 * DAY).toISOString();
     const a: Note[] = (approvals.data ?? []).map((i) => ({
       key: `a:${i.stepId}`,
       kind: 'decide',
       href: `/requests/${i.taskId}`,
-      number: i.number ?? '',
+      number: numberOf(i.taskId, i.number),
       title: i.shortDescription,
       who: i.requestedBy,
       at: i.openedAt,
@@ -106,7 +133,7 @@ export function NotificationsMenu() {
       key: `t:${i.id}`,
       kind: 'assigned',
       href: `/requests/${i.id}`,
-      number: i.number ?? '',
+      number: numberOf(i.id, i.number),
       title: i.shortDescription,
       who: i.openedBy,
       at: i.updatedAt,
@@ -161,7 +188,7 @@ export function NotificationsMenu() {
         })),
     ];
     return [...a, ...b, ...r, ...c, ...s].sort((x, y) => y.at.localeCompare(x.at));
-  }, [approvals.data, todo.data, done.data, endedAs, returnedIds.data, mineOpen.data, now, studio.toReview, studio.back, studio.publishedMine]);
+  }, [approvals.data, todo.data, done.data, endedAs, returnedIds.data, mineOpen.data, now, studio.toReview, studio.back, studio.publishedMine, cts, t]);
 
   const nameOf = useUserNames(notes.map((n) => n.who));
   const unread = notes.filter((n) => n.at > seen).length;

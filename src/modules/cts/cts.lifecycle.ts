@@ -5,6 +5,7 @@ import { ApprovalService } from '../../platform/approval/public-api';
 import type { DomainEvent } from '../../platform/shared/events/domain-event';
 import { SubscriptionRegistry } from '../../platform/shared/events/subscription-registry';
 import { CTS_CORRESPONDENCE, CTS_DELIVERY, CTS_STATES, type CtsState } from './constants';
+import { oneSignatureEach } from './cts-signatures';
 
 export const CTS_LIFECYCLE_CONSUMER = 'cts.lifecycle';
 
@@ -31,7 +32,14 @@ export class CtsLifecycle implements OnModuleInit {
   onModuleInit(): void {
     this.registry.register({
       consumer: CTS_LIFECYCLE_CONSUMER,
-      eventTypes: ['approval.started.v1', 'approval.step_closed.v1', 'approval.returned.v1', 'approval.resubmitted.v1', 'approval.completed.v1', 'task.state_changed.v1'],
+      eventTypes: [
+        'approval.started.v1',
+        'approval.step_closed.v1',
+        'approval.returned.v1',
+        'approval.resubmitted.v1',
+        'approval.completed.v1',
+        'task.state_changed.v1',
+      ],
       concurrency: 1,
       handler: (event, tx) => this.apply(event, tx),
     });
@@ -90,7 +98,13 @@ export class CtsLifecycle implements OnModuleInit {
    * One task per person: a person who is both To and CC gets one task "for action".
    */
   private async send(tx: PoolClient, tenantId: string, taskId: string): Promise<void> {
-    const { rows } = await tx.query<{ cts_state: string; company_id: string; opened_by: string; priority: number; short_description: string }>(
+    const { rows } = await tx.query<{
+      cts_state: string;
+      company_id: string;
+      opened_by: string;
+      priority: number;
+      short_description: string;
+    }>(
       `SELECT c.cts_state, t.company_id, t.opened_by, t.priority, t.short_description
          FROM app.cts_correspondence c JOIN app.task t ON t.tenant_id = c.tenant_id AND t.id = c.id
         WHERE c.tenant_id = $1 AND c.id = $2 FOR UPDATE OF c`,
@@ -101,13 +115,27 @@ export class CtsLifecycle implements OnModuleInit {
     await tx.query(`SELECT app.cts_assign_reference($1, $2)`, [tenantId, taskId]);
     // The approvals printed on the memo, frozen as sent (recipients cannot read the approval itself).
     const a = await this.approvals.forTask(taskId);
-    const approved = (a?.decisions ?? []).filter((d) => d.decision === 'approve').map((d) => ({ userId: d.actor_id, decidedAt: d.decided_at }));
+    // One signature per person: whoever approved twice (after a return, or at two stages) is printed once.
+    const approved = oneSignatureEach((a?.decisions ?? []).filter((d) => d.decision === 'approve')).map((d) => ({
+      userId: d.actor_id,
+      decidedAt: d.decided_at,
+    }));
     await tx.query(
       `UPDATE app.cts_correspondence SET approvals = $3, sent_at = now(), verify_code = coalesce(verify_code, $4) WHERE tenant_id = $1 AND id = $2`,
       [tenantId, taskId, JSON.stringify(approved), randomBytes(16).toString('base64url')],
     );
 
-    const recipients = await tx.query<{ id: string; kind: string; target: string | null }>(
+    // Transferred for signature or review: only the people it went to have it, not the addressees yet.
+    const purpose = await tx.query<{ p: string | null }>(
+      `SELECT form_data #>> '{transfer,purpose}' AS p FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, taskId],
+    );
+    const peopleOnly = ['signature', 'review'].includes(purpose.rows[0]?.p ?? '');
+    const recipients = await tx.query<{
+      id: string;
+      kind: string;
+      target: string | null;
+    }>(
       `SELECT r.id, r.kind,
               coalesce(r.user_id, (
                 WITH RECURSIVE up AS (
@@ -118,9 +146,9 @@ export class CtsLifecycle implements OnModuleInit {
                 SELECT up.head_user_id FROM up JOIN app.app_user h ON h.tenant_id = r.tenant_id AND h.id = up.head_user_id AND h.active
                  ORDER BY up.depth LIMIT 1)) AS target
          FROM app.cts_recipient r
-        WHERE r.tenant_id = $1 AND r.correspondence_id = $2 AND r.party_id IS NULL AND r.delivery_id IS NULL
+        WHERE r.tenant_id = $1 AND r.correspondence_id = $2 AND r.party_id IS NULL AND r.delivery_id IS NULL AND (NOT $3 OR r.user_id IS NOT NULL)
         ORDER BY CASE r.kind WHEN 'cc' THEN 1 ELSE 0 END, r.id`,
-      [tenantId, taskId],
+      [tenantId, taskId, peopleOnly],
     );
     const byPerson = new Map<string, string>();
     const existing = await tx.query<{ id: string; assigned_to: string }>(

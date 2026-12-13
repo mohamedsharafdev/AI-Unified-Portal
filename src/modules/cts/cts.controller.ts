@@ -76,6 +76,13 @@ export class CtsController {
     return this.memos.route(id);
   }
 
+  /** Transfer without an approval workflow: { people, cc, purpose, comment }; the memo is sent to them at once. */
+  @Post('letters/:id/transfer')
+  @HttpCode(200)
+  transfer(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.memos.transfer(id, body);
+  }
+
   /** Memos and cases linked to the memo (both ways); link one; remove a link made here. */
   @Get('letters/:id/links')
   links(@Param('id', ParseUUIDPipe) id: string) {
@@ -96,8 +103,15 @@ export class CtsController {
   @Get('letters/:id/preview')
   async preview(@Param('id', ParseUUIDPipe) id: string, @Query('version') version?: string) {
     const pdf = await this.memos.preview(id, versionNo(version));
-    if (!pdf) throw new ServiceUnavailableException({ code: 'preview_unavailable', message: 'The preview cannot be made right now' });
-    return new StreamableFile(pdf, { type: 'application/pdf', disposition: 'inline' });
+    if (!pdf)
+      throw new ServiceUnavailableException({
+        code: 'preview_unavailable',
+        message: 'The preview cannot be made right now',
+      });
+    return new StreamableFile(pdf, {
+      type: 'application/pdf',
+      disposition: 'inline',
+    });
   }
 
   /** ?ids=a,b,c: for each letter or delivery task the caller can see, what the inbox shows (reference, purpose...). */
@@ -180,7 +194,10 @@ export class CtsController {
   @Get('memo-templates/:tid/file')
   async templateFile(@Param('tid', ParseUUIDPipe) tid: string) {
     const f = await this.word.templateFile(tid);
-    return new StreamableFile(f.data, { type: DOCX_TYPE, disposition: `attachment; filename*=UTF-8''${encodeURIComponent(f.fileName)}` });
+    return new StreamableFile(f.data, {
+      type: DOCX_TYPE,
+      disposition: `attachment; filename*=UTF-8''${encodeURIComponent(f.fileName)}`,
+    });
   }
 
   /** The template's bookmarks (with their labels and likely fields) and marks, and how they are mapped. */
@@ -198,8 +215,16 @@ export class CtsController {
     } catch {
       fieldMap = null;
     }
-    const pdf = await this.memos.templatePreview(tid, { fieldMap, focus: focus || undefined, lang: lang === 'ar' ? 'ar' : 'en' });
-    if (!pdf) throw new ServiceUnavailableException({ code: 'preview_unavailable', message: 'The preview cannot be made right now' });
+    const pdf = await this.memos.templatePreview(tid, {
+      fieldMap,
+      focus: focus || undefined,
+      lang: lang === 'ar' ? 'ar' : 'en',
+    });
+    if (!pdf)
+      throw new ServiceUnavailableException({
+        code: 'preview_unavailable',
+        message: 'The preview cannot be made right now',
+      });
     return new StreamableFile(pdf, { type: 'application/pdf' });
   }
 
