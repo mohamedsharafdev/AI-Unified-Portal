@@ -7,7 +7,7 @@ import { APP_CONFIG, type AppConfig } from '../../platform/shared/config/config'
 import { currentDbContext, currentTx } from '../../platform/shared/database/request-context';
 import { conflict, forbidden, invalid, notFound } from '../../platform/shared/errors/domain-error';
 import { CtsWordService } from './cts-word.service';
-import { qrPng, verifyUrl, withVerifyQr } from './cts-qr';
+import { qrPng, verifyUrl, withPreparedBy, withVerifyQr } from './cts-qr';
 
 export const CTS_PDF_CONVERTER = Symbol('CTS_PDF_CONVERTER');
 
@@ -295,6 +295,9 @@ export class CtsMemoService {
     const cached = this.previews.get(key);
     if (cached) return cached;
     let docx = renderDocx(file.data, values, table);
+    // The preparer at the foot of the memo, under the approvals table.
+    const preparer = [values.author, values.author_department].filter(Boolean).join(' · ');
+    if (preparer) docx = withPreparedBy(docx, `${lang === 'ar' ? 'إعداد' : 'Prepared by'}: ${preparer}`, lang === 'ar');
     if (code) {
       const url = verifyUrl(this.portalUrl, code);
       const caption = lang === 'ar' ? `امسح الرمز للتحقق من صحة المذكرة ${memo.referenceNo}` : `Scan to verify memo ${memo.referenceNo}`;
@@ -340,7 +343,7 @@ export class CtsMemoService {
     return rows[0]?.verify_code ?? null;
   }
 
-  /** The approvals table: only those who approved, in order (the preparer stays under the body). */
+  /** The approvals table: only those who approved, in order (the preparer is at the foot, not in it). */
   private async signatures(id: string, lang: 'ar' | 'en'): Promise<SignatureTable | undefined> {
     // Once sent, the approvals frozen on the memo; before that, the approval as it stands.
     const frozen = await currentTx().query<{ approvals: { userId: string; decidedAt: string }[] | null }>(

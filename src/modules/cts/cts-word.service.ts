@@ -343,7 +343,7 @@ export class CtsWordService {
 /**
  * The starter memo when the template has no Word file of its own: an A4, right-to-left page with
  * the printed details as placeholders ({{from}}, {{to}}, {{date}}, {{reference}}, {{subject}}),
- * filled in by the preview and the final PDF, and the preparer under the body.
+ * filled in by the preview and the final PDF. The approvals table and the preparer are added at the foot.
  */
 export function blankMemo(): Uint8Array {
   const xml = (s: string) => strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>${s}`);
@@ -361,15 +361,13 @@ export function blankMemo(): Uint8Array {
   const label = (l: string, v: string) => run(`${l} `, { bold: true, color: '5B6B85' }) + run(v);
   const body =
     para(run('مذكرة داخلية', { bold: true, size: 36, color: '0F2A5C' }), { border: true, after: 240 }) +
-    para(label('من:', '{{from}}') + run('\t') + label('التاريخ:', '{{date}}'), { tabs: true }) +
-    para(label('إلى:', '{{to}}') + run('\t') + label('الرقم المرجعي:', '{{reference}}'), { tabs: true, after: 240 }) +
+    para(label('من:', '{{from}}') + run('\t') + label('إلى:', '{{to}}'), { tabs: true }) +
+    para(label('التاريخ:', '{{date}}') + run('\t') + label('الرقم المرجعي:', '{{reference}}'), { tabs: true, after: 240 }) +
     para(run('الموضوع: {{subject}}', { bold: true, size: 26 }), { jc: 'center', border: true, after: 320 }) +
     para(run('السادة / {{to}}   المحترمين،')) +
     para(run('تحية طيبة وبعد،'), { after: 240 }) +
     para(run('اكتب نص المذكرة هنا.'), { after: 480 }) +
-    para(run('وتفضلوا بقبول فائق الاحترام،'), { after: 360 }) +
-    para(run('{{author}}', { bold: true }), { jc: 'right', after: 40 }) +
-    para(run('{{author_department}}', { color: '5B6B85' }), { jc: 'right' });
+    para(run('وتفضلوا بقبول فائق الاحترام،'), { after: 360 });
   return zipSync({
     '[Content_Types].xml': xml(
       '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',

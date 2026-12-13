@@ -57,12 +57,78 @@ export function withVerifyQr(docx: Uint8Array, png: Buffer, caption: string, url
     line(caption, rtlRun) +
     line(url, '');
 
-  const xml = strFromU8(files[main]);
+  files[main] = strToU8(appendToBody(strFromU8(files[main]), picture));
+  return zipSync(files, { level: 6 });
+}
+
+/** Puts blocks at the end of the body: after the last paragraph or table, before the page settings. */
+function appendToBody(xml: string, blocks: string): string {
   const close = xml.lastIndexOf('</w:body>');
-  if (close < 0) return docx;
+  if (close < 0) return xml;
   const sect = xml.lastIndexOf('<w:sectPr', close);
   const lastBlock = Math.max(xml.lastIndexOf('</w:p>', close), xml.lastIndexOf('</w:tbl>', close));
   const at = sect > lastBlock ? sect : close;
-  files[main] = strToU8(xml.slice(0, at) + picture + xml.slice(at));
+  return xml.slice(0, at) + blocks + xml.slice(at);
+}
+
+const FOOTER_REL = 'rIdCtsPreparedBy';
+const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
+/**
+ * The preparer at the foot of the page, under the approvals table (which sits at the bottom of
+ * the page), in small grey type: the preparer is not a signatory, so not in the table. Goes into
+ * the memo's own page footer, or a new one when it has none.
+ */
+export function withPreparedBy(docx: Uint8Array, text: string, rtl: boolean): Uint8Array {
+  const files = unzipSync(docx);
+  const main = 'word/document.xml';
+  const relsPath = 'word/_rels/document.xml.rels';
+  const types = '[Content_Types].xml';
+  if (!files[main] || !files[types]) return docx;
+  const para =
+    `<w:p><w:pPr>${rtl ? '<w:bidi/>' : ''}<w:spacing w:before="60" w:after="0"/></w:pPr>` +
+    `<w:r><w:rPr>${rtl ? '<w:rtl/>' : ''}<w:color w:val="8A94A6"/><w:sz w:val="16"/><w:szCs w:val="16"/></w:rPr><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`;
+  const xml = strFromU8(files[main]);
+  const sectAt = xml.lastIndexOf('<w:sectPr');
+  if (sectAt < 0) return docx;
+  const rels = files[relsPath]
+    ? strFromU8(files[relsPath])
+    : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+
+  // The memo's own footer: add the line at its end.
+  const ref = /<w:footerReference\b[^>]*w:type="default"[^>]*>/.exec(xml.slice(sectAt))?.[0];
+  const rid = ref && /r:id="([^"]+)"/.exec(ref)?.[1];
+  const target = rid && new RegExp(`<Relationship\\b[^>]*Id="${rid}"[^>]*>`).exec(rels)?.[0];
+  const part = target && /Target="([^"]+)"/.exec(target)?.[1];
+  const path = part && `word/${part.replace(/^\/?word\//, '').replace(/^\//, '')}`;
+  if (path && files[path]) {
+    const ftr = strFromU8(files[path]);
+    const end = ftr.lastIndexOf('</w:ftr>');
+    if (end < 0) return docx;
+    files[path] = strToU8(ftr.slice(0, end) + para + ftr.slice(end));
+    return zipSync(files, { level: 6 });
+  }
+
+  // None: a footer of its own.
+  files['word/cts-prepared-by.xml'] = strToU8(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="${W}">${para}</w:ftr>`);
+  files[relsPath] = strToU8(
+    rels.replace('</Relationships>', `<Relationship Id="${FOOTER_REL}" Type="${R}/footer" Target="cts-prepared-by.xml"/></Relationships>`),
+  );
+  const ct = strFromU8(files[types]);
+  files[types] = strToU8(
+    ct.replace(
+      '</Types>',
+      '<Override PartName="/word/cts-prepared-by.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>',
+    ),
+  );
+  // References come first in the page settings.
+  const reference = `<w:footerReference xmlns:r="${R}" w:type="default" r:id="${FOOTER_REL}"/>`;
+  const tagEnd = xml.indexOf('>', sectAt);
+  files[main] = strToU8(
+    xml[tagEnd - 1] === '/'
+      ? `${xml.slice(0, tagEnd - 1)}>${reference}</w:sectPr>${xml.slice(tagEnd + 1)}`
+      : xml.slice(0, tagEnd + 1) + reference + xml.slice(tagEnd + 1),
+  );
   return zipSync(files, { level: 6 });
 }
