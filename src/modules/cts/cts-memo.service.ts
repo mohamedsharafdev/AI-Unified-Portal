@@ -93,6 +93,8 @@ interface LetterRow {
 }
 
 const EDITABLE = ['draft', 'returned'];
+/** Whether the sent memo prints its verification QR code (off until a place on the page is chosen). */
+const PRINT_VERIFY_QR = false;
 const CACHE_SIZE = 40;
 
 /**
@@ -294,12 +296,14 @@ export class CtsMemoService {
       .digest('hex');
     const cached = this.previews.get(key);
     if (cached) return cached;
-    // At the foot of the page, under the approvals table: the preparer and, once sent, the QR code.
+    // At the foot of the page, under the approvals table: the preparer's name. The QR code is kept
+    // off the page until a place for it is chosen (the verify page and its code still work).
     const ar = lang === 'ar';
-    const preparer = [values.author, values.author_department].filter(Boolean).join(' · ');
-    const qr = code
-      ? { png: await qrPng(verifyUrl(this.portalUrl, code)), caption: ar ? `امسح للتحقق · ${memo.referenceNo}` : `Scan to verify · ${memo.referenceNo}` }
-      : undefined;
+    const preparer = values.author;
+    const qr =
+      PRINT_VERIFY_QR && code
+        ? { png: await qrPng(verifyUrl(this.portalUrl, code)), caption: ar ? `امسح للتحقق · ${memo.referenceNo}` : `Scan to verify · ${memo.referenceNo}` }
+        : undefined;
     const docx = withMemoFooter(renderDocx(file.data, values, table), { preparedBy: `${ar ? 'إعداد' : 'Prepared by'}: ${preparer}`, qr }, ar);
     const pdf = await this.toPdf(docx);
     if (pdf) {
