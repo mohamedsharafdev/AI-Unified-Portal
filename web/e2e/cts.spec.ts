@@ -8,8 +8,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 /**
  * CTS phase B: an internal memo from the catalog to its recipient. Layla writes it (details on
  * the memo page, the Word file uploaded as the fallback to Edit in Word) and sends it; her manager
- * Omar approves it from the inbox's quick view; it gets its official number and reaches Finance,
- * whose head (Sara) has it "for action" and marks it done.
+ * Omar previews it beside the inbox and approves it on the memo page; it gets its official number
+ * and reaches Finance, whose head (Sara) has it "for action" and marks it done.
  */
 test('Internal memo: write, approve from the inbox, official number, delivered for action', async ({ browser }, info) => {
   test.skip(info.project.name === 'phone', 'the memo page is checked on the desktop');
@@ -34,7 +34,7 @@ test('Internal memo: write, approve from the inbox, official number, delivered f
   await layla.getByRole('button', { name: 'Send for approval' }).click();
   await expect(layla.getByText('Awaiting approval').first()).toBeVisible({ timeout: 15_000 });
 
-  // The approver: one click on the row opens the memo beside the inbox, with the decision.
+  // The approver: one click on the row shows only the memo beside the inbox; the decision is on the memo page.
   const omar = await signIn(browser, 'omar', 'en');
   await expect
     .poll(
@@ -48,7 +48,12 @@ test('Internal memo: write, approve from the inbox, official number, delivered f
   await omar.getByText(subject).first().click();
   const pane = omar.getByRole('complementary');
   await expect(pane.getByText('Draft', { exact: true })).toBeVisible();
-  await pane.getByRole('button', { name: /^Approve$/ }).click();
+  await expect(pane.getByRole('region', { name: 'The memo as it will be sent' })).toBeVisible();
+  await expect(pane.getByRole('button', { name: /^Approve$/ })).toHaveCount(0);
+  await pane.getByRole('link', { name: 'Open the memo' }).click();
+  await omar.waitForURL(/\/memos\//);
+  await omar.getByRole('button', { name: /^Approve$/ }).click();
+  await expect(omar.getByRole('button', { name: /^Approve$/ })).toHaveCount(0);
 
   // Sent: Finance's head has it for action, under its official number.
   const sara = await signIn(browser, 'sara', 'en');
@@ -66,7 +71,10 @@ test('Internal memo: write, approve from the inbox, official number, delivered f
   await expect(row.getByText('For action')).toBeVisible();
   await sara.getByText(subject).first().click();
   const saraPane = sara.getByRole('complementary');
-  await expect(saraPane.getByText('Sent to you for action')).toBeVisible();
-  await saraPane.getByRole('button', { name: 'Mark as done' }).click();
-  await expect(saraPane.getByText(/^Done on /)).toBeVisible();
+  await expect(saraPane.getByText(/^SAL\/\d{4}\/\d{4}$/)).toBeVisible();
+  await saraPane.getByRole('link', { name: 'Open the memo' }).click();
+  await sara.waitForURL(/\/memos\//);
+  await expect(sara.getByText('Sent to you for action')).toBeVisible();
+  await sara.getByRole('button', { name: 'Mark as done' }).click();
+  await expect(sara.getByText(/^Done on /)).toBeVisible();
 });
