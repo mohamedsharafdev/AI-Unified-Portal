@@ -57,4 +57,13 @@ export class CtsService {
       kind: r.kind,
     }));
   }
+
+  /** Departments to send to (everyone signed in picks from these). */
+  async units(): Promise<{ id: string; name: string; nameAr: string | null; shortCode: string | null; parentId: string | null }[]> {
+    const { rows } = await currentTx().query<{ id: string; name: string; name_ar: string | null; short_code: string | null; parent_id: string | null }>(
+      `SELECT id, name, name_ar, short_code, parent_id FROM app.org_unit WHERE tenant_id = $1 AND active ORDER BY name`,
+      [currentDbContext().tenantId],
+    );
+    return rows.map((r) => ({ id: r.id, name: r.name, nameAr: r.name_ar, shortCode: r.short_code, parentId: r.parent_id }));
+  }
 }

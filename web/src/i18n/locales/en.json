@@ -2148,5 +2148,109 @@
       "sampleDept": "Sales",
       "signedAt": "Signed on"
     }
+  },
+  "cts": {
+    "close": "Close",
+    "newMemo": "New internal memo",
+    "notFound": "This memo does not exist or you cannot see it",
+    "startFailed": "The memo could not be started",
+    "saveClose": "Save and close",
+    "saveFailed": "not saved",
+    "savedAuto": "saved automatically",
+    "saving": "saving…",
+    "send": "Send for approval",
+    "sendNeeds": "Add a subject and at least one recipient first",
+    "sent": "Memo sent for approval",
+    "state": {
+      "draft": "Draft",
+      "awaiting_approval": "Awaiting approval",
+      "returned": "Returned to you",
+      "sent": "Sent",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
+    },
+    "details": {
+      "title": "Details",
+      "required": "· Fields marked * are required",
+      "from": "From",
+      "fromHint": "Filled automatically from your department in the Studio employee list",
+      "noDepartment": "No department set for you in the Studio",
+      "to": "Recipient",
+      "designated": "Designated person",
+      "cc": "CC",
+      "ccHint": "Not printed · shown in tracking",
+      "priority": "Priority",
+      "privacy": "Privacy",
+      "date": "Document date",
+      "due": "Due date",
+      "notPrinted": "Not printed",
+      "reference": "Reference number",
+      "referenceHint": "On sending",
+      "subject": "Subject",
+      "tags": "Tags",
+      "tagsHint": "Used to find this memo later",
+      "tagsPlaceholder": "Add a tag and press Enter"
+    },
+    "pick": {
+      "departments": "Departments",
+      "people": "People",
+      "nothing": "No one found",
+      "placeholder": "Add a department or person…"
+    },
+    "priority": {
+      "normal": "Normal",
+      "high": "High",
+      "urgent": "Urgent"
+    },
+    "privacy": {
+      "normal": "Normal",
+      "confidential": "Confidential",
+      "restricted": "Restricted"
+    },
+    "kind": {
+      "to": "To",
+      "cc": "CC",
+      "designated": "Designated"
+    },
+    "preview": {
+      "fitWidth": "Fit width",
+      "wholePage": "Whole page",
+      "pageOf": "Page {{n}} of {{total}}",
+      "pages_one": "{{count}} page",
+      "pages_other": "{{count}} pages",
+      "unavailable": "The preview cannot be shown right now. Download the Word file instead.",
+      "version": "Version"
+    },
+    "track": {
+      "path": "Approval path",
+      "draftYou": "Draft · you",
+      "written": "Written · {{name}}",
+      "afterSend": "The approval stages appear once you send the memo",
+      "visual": "Visual tracking",
+      "recipients": "Recipients",
+      "noRecipients": "No recipients yet",
+      "read": "Read {{date}}",
+      "done": "Done {{date}}",
+      "unread": "Not read yet",
+      "notYet": "Receives it when sent"
+    },
+    "word": {
+      "edit": "Edit in Word",
+      "more": "More file actions",
+      "download": "Download the Word file",
+      "upload": "Upload a Word file as a new version",
+      "uploaded": "New version saved",
+      "done": "Done editing in Word",
+      "lockedBy": "Open in Word by {{name}}",
+      "openNote": "Open in Word on your computer. Each Ctrl S saves a new version here.",
+      "emptyTitle": "Write the memo in Word",
+      "emptyHint": "Greeting and body are written in Word. The details you fill here are printed on the memo automatically.",
+      "source": {
+        "template": "From the template · {{when}}",
+        "word": "Saved from Word · {{name}}, {{when}}",
+        "upload": "Uploaded · {{name}}, {{when}}",
+        "restore": "Older version restored · {{name}}, {{when}}"
+      }
+    }
   }
 }

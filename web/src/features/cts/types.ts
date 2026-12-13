@@ -1,0 +1,55 @@
+export interface MemoRecipient {
+  kind: 'to' | 'cc' | 'designated';
+  unitId: string | null;
+  userId: string | null;
+  partyId: string | null;
+  name: string;
+  nameAr: string | null;
+  readAt: string | null;
+  doneAt: string | null;
+}
+
+export interface MemoView {
+  id: string;
+  number: string | null;
+  referenceNo: string | null;
+  state: string;
+  ctsState: 'draft' | 'awaiting_approval' | 'returned' | 'sent' | 'closed' | 'cancelled';
+  direction: 'internal' | 'incoming' | 'outgoing';
+  subject: string;
+  priority: number;
+  classification: 'normal' | 'confidential' | 'restricted';
+  documentDate: string;
+  dueAt: string | null;
+  tags: string[];
+  from: { unitId: string | null; name: string | null; nameAr: string | null; shortCode: string | null };
+  author: { userId: string; name: string };
+  recipients: MemoRecipient[];
+  editable: boolean;
+  lock: { userId: string; name: string; mine: boolean; since: string } | null;
+  currentVersion: { versionNo: number; createdAt: string; createdBy: string; createdByName: string; source: string } | null;
+  createdAt: string;
+}
+
+export interface FileVersion {
+  id: string;
+  versionNo: number;
+  source: 'template' | 'word' | 'upload' | 'restore';
+  fileName: string;
+  sizeBytes: number;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface CtsUnit {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  shortCode: string | null;
+  parentId: string | null;
+}
+
+/** A recipient as the pickers hold it: a department or a person. */
+export type Target = { unitId: string } | { userId: string };
+
+export const memoPath = (id: string) => `/memos/${id}`;

@@ -75,6 +75,11 @@ export class CtsController {
     );
   }
 
+  @Get('units')
+  units() {
+    return this.cts.units();
+  }
+
   @Get('parties')
   parties() {
     return this.cts.parties();

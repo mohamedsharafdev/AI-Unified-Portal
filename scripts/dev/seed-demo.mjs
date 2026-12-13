@@ -86,11 +86,18 @@ await migrator.query(
   [T, omar, huda, sara],
 );
 // Arabic names of the directory's departments (the directory has English only; the sync keeps these).
-for (const [en, ar] of [['Sales', 'المبيعات'], ['Human resources', 'الموارد البشرية'], ['Procurement', 'المشتريات'], ['Finance', 'المالية'], ['Shared services', 'الخدمات المشتركة']]) {
+// Each department also has its code and the short code used in correspondence numbers (SHORT/YEAR/COUNTER).
+for (const [en, ar, code, shortCode] of [
+  ['Sales', 'المبيعات', '110', 'SAL'],
+  ['Human resources', 'الموارد البشرية', '120', 'HR'],
+  ['Procurement', 'المشتريات', '130', 'PRC'],
+  ['Finance', 'المالية', '140', 'FIN'],
+  ['Shared services', 'الخدمات المشتركة', '150', 'SS'],
+]) {
   await migrator.query(
-    `INSERT INTO app.org_unit (tenant_id, name, name_ar, directory_name) VALUES ($1, $2, $3, $2)
-     ON CONFLICT (tenant_id, directory_name) DO UPDATE SET name_ar = EXCLUDED.name_ar`,
-    [T, en, ar],
+    `INSERT INTO app.org_unit (tenant_id, name, name_ar, directory_name, code, short_code) VALUES ($1, $2, $3, $2, $4, $5)
+     ON CONFLICT (tenant_id, directory_name) DO UPDATE SET name_ar = EXCLUDED.name_ar, code = EXCLUDED.code, short_code = EXCLUDED.short_code`,
+    [T, en, ar, code, shortCode],
   );
 }
 // Two catalog administrators (maker and checker); seed-only accounts that never sign in.
@@ -124,11 +131,11 @@ async function flow(code, name, spec) {
   return v.versionId;
 }
 
-async function service({ code, name, nameAr, category, description, fields, approval, ...meta }) {
+async function service({ code, name, nameAr, category, description, fields, approval, sysClassName = 'workflow_case', ...meta }) {
   const f = await as(adminA, () => catalog.createFormVersion({ code: `${code}-form`, name, schema: { fields } }));
   await as(adminB, () => catalog.publishFormVersion(f.versionId));
   const s = await as(adminA, () =>
-    catalog.createServiceVersion({ code, sysClassName: 'workflow_case', name, nameAr, category, description, ...meta, formVersionId: f.versionId, approvalDefinitionVersionId: approval }),
+    catalog.createServiceVersion({ code, sysClassName, name, nameAr, category, description, ...meta, formVersionId: f.versionId, approvalDefinitionVersionId: approval }),
   );
   await as(adminB, () => catalog.publishServiceVersion(s.versionId));
   await as(adminA, () => catalog.setAudience(code, [{ kind: 'everyone' }]));
@@ -231,6 +238,24 @@ await service({
     },
     { key: 'reason', type: 'textarea', label: L('Reason', 'السبب'), required: true, maxLength: 1000 },
   ],
+});
+
+// Correspondence: an internal memo, approved by the author's line manager before it is numbered and sent.
+const memoFlow = await flow('memo', 'Memo approval', {
+  stages: [{ key: 'manager', name: 'Line manager', nameAr: 'المدير المباشر', approvers: [{ type: 'manager_of_requester' }], slaMinutes: 480 }],
+});
+await service({
+  code: 'internal-memo',
+  sysClassName: 'cts_correspondence',
+  name: 'Internal memo',
+  nameAr: 'مذكرة داخلية',
+  category: 'Memos',
+  categoryAr: 'المراسلات',
+  description: 'Write a memo to another department in Word; your manager approves it before it is numbered and sent.',
+  descriptionAr: 'اكتب مذكرة لإدارة أخرى في Word، ويعتمدها مديرك قبل ترقيمها وإرسالها.',
+  keywords: { en: ['memo', 'letter', 'correspondence'], ar: ['مذكرة', 'مراسلة', 'خطاب'] },
+  approval: memoFlow,
+  fields: [{ key: 'subject', type: 'text', label: L('Subject', 'الموضوع'), maxLength: 160 }],
 });
 
 // Working calendar (UAE week, Monday to Friday) so request and stage SLAs run; Case Workflow requests: 5 working days.

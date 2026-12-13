@@ -2235,5 +2235,113 @@
       "sampleDept": "المبيعات",
       "signedAt": "تاريخ ووقت التوقيع"
     }
+  },
+  "cts": {
+    "close": "إغلاق",
+    "newMemo": "مذكرة داخلية جديدة",
+    "notFound": "المذكرة غير موجودة أو ليس لديك صلاحية لرؤيتها",
+    "startFailed": "تعذّر بدء المذكرة",
+    "saveClose": "حفظ وإغلاق",
+    "saveFailed": "لم يتم الحفظ",
+    "savedAuto": "تم الحفظ تلقائيًا",
+    "saving": "جارٍ الحفظ…",
+    "send": "إرسال للاعتماد",
+    "sendNeeds": "أضف الموضوع ومستلمًا واحدًا على الأقل أولًا",
+    "sent": "أُرسلت المذكرة للاعتماد",
+    "state": {
+      "draft": "مسودة",
+      "awaiting_approval": "بانتظار الاعتماد",
+      "returned": "أُعيدت إليك",
+      "sent": "مُرسلة",
+      "closed": "مغلقة",
+      "cancelled": "ملغاة"
+    },
+    "details": {
+      "title": "التفاصيل",
+      "required": "· الحقول المعلّمة بـ * مطلوبة",
+      "from": "من",
+      "fromHint": "تُملأ تلقائيًا من إدارتك في قائمة الموظفين بالاستوديو",
+      "noDepartment": "لم تُحدد لك إدارة في الاستوديو",
+      "to": "المستلم",
+      "designated": "الشخص المعني",
+      "cc": "نسخة إلى",
+      "ccHint": "لا تُطبع · تظهر في التتبع",
+      "priority": "الأولوية",
+      "privacy": "السرية",
+      "date": "تاريخ المذكرة",
+      "due": "تاريخ الاستحقاق",
+      "notPrinted": "لا يُطبع",
+      "reference": "الرقم المرجعي",
+      "referenceHint": "يُحدد عند الإرسال",
+      "subject": "الموضوع",
+      "tags": "الوسوم",
+      "tagsHint": "تُستخدم للبحث عن المذكرة لاحقًا",
+      "tagsPlaceholder": "أضف وسمًا واضغط Enter"
+    },
+    "pick": {
+      "departments": "الإدارات",
+      "people": "الأشخاص",
+      "nothing": "لا توجد نتائج",
+      "placeholder": "أضف إدارة أو شخصًا…"
+    },
+    "priority": {
+      "normal": "عادية",
+      "high": "عالية",
+      "urgent": "عاجلة"
+    },
+    "privacy": {
+      "normal": "عادي",
+      "confidential": "سري",
+      "restricted": "محدود"
+    },
+    "kind": {
+      "to": "إلى",
+      "cc": "نسخة",
+      "designated": "معني"
+    },
+    "preview": {
+      "fitWidth": "ملء العرض",
+      "wholePage": "الصفحة كاملة",
+      "pageOf": "صفحة {{n}} من {{total}}",
+      "pages_one": "صفحة واحدة",
+      "pages_other": "{{count}} صفحة",
+      "unavailable": "لا يمكن عرض المعاينة الآن. نزّل ملف Word بدلًا منها.",
+      "version": "النسخة",
+      "pages_zero": "لا صفحات",
+      "pages_two": "صفحتان",
+      "pages_few": "{{count}} صفحات",
+      "pages_many": "{{count}} صفحة"
+    },
+    "track": {
+      "path": "مسار الاعتماد",
+      "draftYou": "مسودة · أنت",
+      "written": "كتبها · {{name}}",
+      "afterSend": "تظهر مراحل الاعتماد بعد إرسال المذكرة",
+      "visual": "التتبع المرئي",
+      "recipients": "المستلمون",
+      "noRecipients": "لا يوجد مستلمون بعد",
+      "read": "قُرئت {{date}}",
+      "done": "أُنجزت {{date}}",
+      "unread": "لم تُقرأ بعد",
+      "notYet": "تصله عند الإرسال"
+    },
+    "word": {
+      "edit": "تعديل في Word",
+      "more": "إجراءات أخرى على الملف",
+      "download": "تنزيل ملف Word",
+      "upload": "رفع ملف Word كنسخة جديدة",
+      "uploaded": "تم حفظ نسخة جديدة",
+      "done": "إنهاء التعديل في Word",
+      "lockedBy": "مفتوحة في Word لدى {{name}}",
+      "openNote": "المذكرة مفتوحة في Word على جهازك. كل Ctrl S يحفظ نسخة جديدة هنا.",
+      "emptyTitle": "اكتب المذكرة في Word",
+      "emptyHint": "التحية والنص يُكتبان في Word. التفاصيل التي تملؤها هنا تُطبع على المذكرة تلقائيًا.",
+      "source": {
+        "template": "من النموذج · {{when}}",
+        "word": "محفوظة من Word · {{name}}، {{when}}",
+        "upload": "مرفوعة · {{name}}، {{when}}",
+        "restore": "استُعيدت نسخة سابقة · {{name}}، {{when}}"
+      }
+    }
   }
 }

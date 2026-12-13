@@ -34,6 +34,7 @@ const RequestPage = lazy(() =>
     default: m.RequestPage,
   })),
 );
+const MemoPage = lazy(() => import('../features/cts/MemoPage').then((m) => ({ default: m.MemoPage })));
 const DelegationPage = lazy(() =>
   import('../features/delegation/DelegationPage').then((m) => ({
     default: m.DelegationPage,
@@ -110,6 +111,7 @@ const routes = () =>
             { path: '/services/:code', element: page(<ServicePage />) },
             { path: '/drafts/:id', element: page(<DraftPage />) },
             { path: '/requests/:id', element: page(<RequestPage />) },
+            { path: '/memos/:id', element: page(<MemoPage />) },
             { path: '/tasks/inbox', element: page(<InboxPage />) },
             {
               path: '/tasks/todo',

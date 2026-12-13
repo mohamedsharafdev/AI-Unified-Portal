@@ -136,6 +136,8 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
     staleTime: 10 * 60_000,
   });
   const d = task.data;
+  // Correspondence lives on the memo page (a delivery task opens its letter).
+  const memoId = d?.sysClassName === 'cts_correspondence' ? d.id : d?.sysClassName === 'cts_delivery' ? d.parentId : null;
   const a = approval.data;
   const cv = isCase ? caseView.data : undefined;
   const nameOf = useUserNames([
@@ -351,6 +353,7 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
       </QueryState>
     </ApprovalCard>
   );
+  if (memoId && variant === 'page') return <Navigate to={`/memos/${memoId}`} replace />;
   const about = <AboutCard task={d} email={requester.data?.[0]?.email} />;
   const activity = (
     <ActivityCard

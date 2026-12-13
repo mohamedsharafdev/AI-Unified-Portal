@@ -1,0 +1,302 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  max-width: 1500px;
+  margin-inline: auto;
+}
+
+.bar {
+  border: 1px solid var(--app-card-border);
+}
+
+.titleBox {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+/* On a phone the two actions drop under the title and share the width. */
+.barActions {
+  @media (max-width: 36em) {
+    flex: 1 1 100%;
+
+    & > * {
+      flex: 1;
+    }
+  }
+}
+
+.trackButton {
+  flex: none;
+}
+
+.titleText {
+  min-width: 0;
+}
+
+.number {
+  flex: none;
+  font-family: var(--mantine-font-family-monospace);
+  font-size: rem(12.5px);
+  color: var(--app-navy);
+  background: rgba(15, 42, 92, 0.07);
+  border-radius: 6px;
+  padding: 1px 7px;
+}
+
+.status {
+  font-size: rem(12.5px);
+  color: var(--app-text-muted);
+}
+
+/* Approval stages strip */
+.strip {
+  border: 1px solid var(--app-card-border);
+}
+
+.stripRow {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.stripLabel {
+  flex: none;
+  font-weight: 600;
+  font-size: rem(13.5px);
+  padding-inline-end: 4px;
+}
+
+.stage {
+  flex: none;
+  font-size: rem(13px);
+  border-radius: 999px;
+  padding: 3px 12px;
+  border: 1px dashed var(--app-border-strong);
+  color: var(--app-text-muted);
+  white-space: nowrap;
+
+  &[data-tone='now'] {
+    border: 1.5px solid var(--mantine-color-brand-6);
+    color: var(--mantine-color-brand-7);
+    background: var(--app-row-selected);
+    font-weight: 600;
+  }
+
+  &[data-tone='done'] {
+    border: 1px solid #b9dcc8;
+    color: #1f7a4d;
+    background: #eef8f2;
+  }
+
+  &[data-tone='bad'] {
+    border: 1px solid #f0c4c4;
+    color: var(--app-danger);
+    background: #fdf1f1;
+  }
+}
+
+.stageWho {
+  font-weight: 400;
+}
+
+.stageHint {
+  @media (max-width: 48em) {
+    display: none;
+  }
+
+  font-size: rem(12.5px);
+  color: var(--app-text-muted);
+  white-space: nowrap;
+}
+
+/* Details beside the preview; stacked below the large screen. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(380px, 46fr) 54fr;
+  gap: var(--mantine-spacing-md);
+  align-items: start;
+
+  @media (max-width: 75em) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.details,
+.preview {
+  border: 1px solid var(--app-card-border);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--app-card-border);
+}
+
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--mantine-spacing-sm);
+
+  @media (max-width: 36em) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.three {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr;
+  gap: var(--mantine-spacing-sm);
+
+  @media (max-width: 36em) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.req {
+  color: var(--mantine-color-red-6);
+}
+
+.locked {
+  background: var(--app-canvas);
+  color: var(--mantine-color-text);
+}
+
+/* Preview */
+.preview {
+  container-type: inline-size;
+  position: sticky;
+  top: calc(var(--app-header-height) + 8px);
+  overflow: hidden;
+}
+
+.previewBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--app-card-border);
+  background: var(--app-surface);
+}
+
+.fromWord {
+  white-space: nowrap;
+
+  /* Only when the preview is wide enough to keep the Word button and the menu in view. */
+  @container (max-width: 760px) {
+    display: none;
+  }
+}
+
+.wordNoteText {
+  flex: 1;
+  min-width: 0;
+}
+
+.wordButton {
+  border-color: #2b579a;
+  color: #2b579a;
+  font-weight: 600;
+
+  &:hover {
+    background: #eef3fb;
+  }
+}
+
+.wordMark {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 4px;
+  background: #2b579a;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: Arial, sans-serif;
+}
+
+.wordMarkBig {
+  composes: wordMark;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  font-size: 24px;
+}
+
+.wordNote {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #eef3fb;
+  border-bottom: 1px solid #d4e0f3;
+}
+
+.canvas {
+  position: relative;
+  padding: 20px;
+  background: var(--app-canvas);
+  min-height: 480px;
+  max-height: calc(100vh - 220px);
+  overflow: auto;
+}
+
+.stageNote {
+  min-height: 300px;
+}
+
+.pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.page {
+  background: #fff;
+  box-shadow:
+    0 1px 3px rgba(15, 42, 92, 0.12),
+    0 8px 24px rgba(15, 42, 92, 0.08);
+  border-radius: 2px;
+  height: auto;
+}
+
+[data-fit='width'] .page {
+  width: min(100%, 820px);
+}
+
+[data-fit='page'] .page {
+  width: auto;
+  max-height: calc(100vh - 260px);
+}
+
+.pageCount {
+  position: sticky;
+  bottom: 12px;
+  display: block;
+  width: fit-content;
+  margin: 12px auto 0;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--app-navy);
+  color: #fff;
+  font-size: rem(12.5px);
+  font-weight: 600;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 64px 24px;
+}
+
+.recipientRow {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--app-card-border);
+}

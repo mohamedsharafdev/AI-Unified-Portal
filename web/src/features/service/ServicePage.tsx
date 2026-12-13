@@ -7,6 +7,8 @@ import type { FormValues } from './SmartForm';
 import { useSession } from '../../app/session';
 import { PageHeader } from '../../components/PageHeader';
 import { QueryState } from '../../components/QueryState';
+import { NewMemo } from '../cts/NewMemo';
+import { memoPath } from '../cts/types';
 import { RequestForm } from './RequestForm';
 import { ScanDocument, ScanStart } from './ScanFill';
 import scanClasses from './ScanFill.module.css';
@@ -32,7 +34,8 @@ export function ServicePage() {
   const [scanned, setScanned] = useState<{ file: File; url: string; result: ScanResult } | null>(null);
   return (
     <QueryState isLoading={q.isLoading} error={q.error} retry={() => void q.refetch()} notFound={t('service.notFound')}>
-      {q.data && (
+      {q.data && q.data.sysClassName.startsWith('cts') && <NewMemo serviceCode={code} name={q.data.name} />}
+      {q.data && !q.data.sysClassName.startsWith('cts') && (
         <>
           <PageHeader
             back={{ to: '/services', label: t('newRequest.title') }}
@@ -80,8 +83,9 @@ export function DraftPage() {
   const d = q.data;
   return (
     <QueryState isLoading={q.isLoading} error={q.error} retry={() => void q.refetch()} notFound={t('request.notFound')}>
-      {d && d.state !== 'draft' && <Navigate to={`/requests/${d.id}`} replace />}
-      {d && d.state === 'draft' && d.form && (
+      {d && d.sysClassName.startsWith('cts') && <Navigate to={memoPath(d.id)} replace />}
+      {d && !d.sysClassName.startsWith('cts') && d.state !== 'draft' && <Navigate to={`/requests/${d.id}`} replace />}
+      {d && !d.sysClassName.startsWith('cts') && d.state === 'draft' && d.form && (
         <>
           <PageHeader back={{ to: '/tasks/draft', label: t('nav.draft') }} eyebrow={t('lists.unnumbered')} title={d.service?.name ?? d.shortDescription} />
           <RequestForm key={d.id} target={{ kind: 'draft', taskId: d.id }} form={d.form} initial={d.request?.formData ?? {}} companyId={d.companyId} />
