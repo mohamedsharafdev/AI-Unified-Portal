@@ -158,7 +158,14 @@ function UnitModal({ unit, units, onClose }: { unit?: OrgUnit; units: OrgUnit[];
           useDirectory: backToDirectory,
         });
       } else {
-        await api.post('/studio/departments', { name: name.trim(), nameAr: nameAr.trim() || null, code: code || null, shortCode: shortCode || null, parentId, headUserId });
+        await api.post('/studio/departments', {
+          name: name.trim(),
+          nameAr: nameAr.trim() || null,
+          code: code || null,
+          shortCode: shortCode || null,
+          parentId,
+          headUserId,
+        });
       }
       notify(t('studio.departments.saved'), 'green');
       await qc.invalidateQueries({ queryKey: ['studio'] });
@@ -191,7 +198,14 @@ function UnitModal({ unit, units, onClose }: { unit?: OrgUnit; units: OrgUnit[];
             label={t('studio.departments.shortCode')}
             description={t('studio.departments.shortCodeHint', { example: `\u2066${shortCode || 'IT'}/${new Date().getFullYear()}/0001\u2069` })}
             value={shortCode}
-            onChange={(e) => setShortCode(e.currentTarget.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))}
+            onChange={(e) =>
+              setShortCode(
+                e.currentTarget.value
+                  .toUpperCase()
+                  .replace(/[^A-Z0-9]/g, '')
+                  .slice(0, 10),
+              )
+            }
             error={shortValid ? undefined : t('studio.departments.shortCodeInvalid')}
             dir="ltr"
             styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)', letterSpacing: '0.04em' } }}

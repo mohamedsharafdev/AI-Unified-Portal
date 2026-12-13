@@ -30,7 +30,8 @@ export function OrgTree({ units, hrefOf }: { units: OrgUnit[]; hrefOf: (u: OrgUn
     const p = u.parentId && ids.has(u.parentId) ? u.parentId : null;
     children.set(p, [...(children.get(p) ?? []), u]);
   }
-  const sorted = (p: string | null) => (children.get(p) ?? []).sort((a, b) => unitName(a, i18n.language).localeCompare(unitName(b, i18n.language), i18n.language));
+  const sorted = (p: string | null) =>
+    (children.get(p) ?? []).sort((a, b) => unitName(a, i18n.language).localeCompare(unitName(b, i18n.language), i18n.language));
   const branch = (parent: string | null, depth: number) => {
     const list = sorted(parent);
     if (list.length === 0 || depth > 20) return null;
