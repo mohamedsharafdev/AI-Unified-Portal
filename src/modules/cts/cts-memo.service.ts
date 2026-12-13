@@ -7,7 +7,7 @@ import { APP_CONFIG, type AppConfig } from '../../platform/shared/config/config'
 import { currentDbContext, currentTx } from '../../platform/shared/database/request-context';
 import { conflict, forbidden, invalid, notFound } from '../../platform/shared/errors/domain-error';
 import { CtsWordService } from './cts-word.service';
-import { qrPng, verifyUrl, withPreparedBy, withVerifyQr } from './cts-qr';
+import { qrPng, verifyUrl, withMemoFooter } from './cts-qr';
 
 export const CTS_PDF_CONVERTER = Symbol('CTS_PDF_CONVERTER');
 
@@ -294,15 +294,13 @@ export class CtsMemoService {
       .digest('hex');
     const cached = this.previews.get(key);
     if (cached) return cached;
-    let docx = renderDocx(file.data, values, table);
-    // The preparer at the foot of the memo, under the approvals table.
+    // At the foot of the page, under the approvals table: the preparer and, once sent, the QR code.
+    const ar = lang === 'ar';
     const preparer = [values.author, values.author_department].filter(Boolean).join(' · ');
-    if (preparer) docx = withPreparedBy(docx, `${lang === 'ar' ? 'إعداد' : 'Prepared by'}: ${preparer}`, lang === 'ar');
-    if (code) {
-      const url = verifyUrl(this.portalUrl, code);
-      const caption = lang === 'ar' ? `امسح الرمز للتحقق من صحة المذكرة ${memo.referenceNo}` : `Scan to verify memo ${memo.referenceNo}`;
-      docx = withVerifyQr(docx, await qrPng(url), caption, url, lang === 'ar');
-    }
+    const qr = code
+      ? { png: await qrPng(verifyUrl(this.portalUrl, code)), caption: ar ? `امسح للتحقق · ${memo.referenceNo}` : `Scan to verify · ${memo.referenceNo}` }
+      : undefined;
+    const docx = withMemoFooter(renderDocx(file.data, values, table), { preparedBy: `${ar ? 'إعداد' : 'Prepared by'}: ${preparer}`, qr }, ar);
     const pdf = await this.toPdf(docx);
     if (pdf) {
       this.previews.set(key, pdf);

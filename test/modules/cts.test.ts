@@ -6,8 +6,8 @@ import { CtsMemoService } from '../../src/modules/cts/cts-memo.service';
 import { CtsLifecycle } from '../../src/modules/cts/cts.lifecycle';
 import { EventPump } from '../support/pump';
 import { CtsVerifyService } from '../../src/modules/cts/cts-verify';
-import { qrPng, withPreparedBy, withVerifyQr } from '../../src/modules/cts/cts-qr';
-import { strFromU8, unzipSync } from 'fflate';
+import { qrPng, withMemoFooter } from '../../src/modules/cts/cts-qr';
+import { strFromU8, unzipSync, zipSync } from 'fflate';
 import { writeFileSync } from 'node:fs';
 import { loadConfig } from '../../src/platform/shared/config/config';
 import { pdfAvailable } from '../../src/platform/documents/pdf';
@@ -488,17 +488,19 @@ describe('CTS: correspondence tables and visibility', () => {
       await expect(verifier.verify("x' OR 1=1 --")).rejects.toThrow(/not found/);
       await m().query(`UPDATE app.cts_correspondence SET classification = 'confidential' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, r.id]);
       expect((await verifier.verify(sent.verify_code)).subject).toBeNull();
-      // The QR code goes into the memo's own copy of the Word file.
-      const qr = withVerifyQr(blankMemo(), await qrPng('https://portal.example/verify/x'), 'Verify', 'https://portal.example/verify/x', false);
-      const parts = unzipSync(qr);
+      // At the foot of the page, under the approvals table: the preparer in small grey type and a small QR code,
+      // in a footer of the memo's own copy of the Word file.
+      const png = await qrPng('https://portal.example/verify/x');
+      const parts = unzipSync(withMemoFooter(blankMemo(), { preparedBy: 'إعداد: Layla · Sales', qr: { png, caption: 'Verify' } }, true));
       expect(Object.keys(parts)).toContain('word/media/cts-verify-qr.png');
-      expect(strFromU8(parts['word/document.xml']!)).toContain('r:embed="rIdCtsVerifyQr"');
-      expect(strFromU8(parts['word/_rels/document.xml.rels']!)).toContain('media/cts-verify-qr.png');
-      // The preparer is at the foot of the page, under the approvals table, in small grey type.
-      const footed = unzipSync(withPreparedBy(blankMemo(), 'إعداد: Layla · Sales', true));
-      expect(strFromU8(footed['word/cts-prepared-by.xml']!)).toMatch(/<w:color w:val="8A94A6"\/>.*إعداد: Layla · Sales/);
-      expect(strFromU8(footed['word/document.xml']!)).toMatch(/<w:sectPr><w:footerReference [^>]*r:id="rIdCtsPreparedBy"\/>/);
-      expect(strFromU8(footed['word/_rels/document.xml.rels']!)).toContain('Target="cts-prepared-by.xml"');
+      const footer = strFromU8(parts['word/cts-footer.xml']!);
+      expect(footer).toMatch(/<w:color w:val="8A94A6"\/>.*إعداد: Layla · Sales.*r:embed="rIdCtsVerifyQr"/);
+      expect(strFromU8(parts['word/_rels/cts-footer.xml.rels']!)).toContain('media/cts-verify-qr.png');
+      expect(strFromU8(parts['word/document.xml']!)).toMatch(/<w:sectPr><w:footerReference [^>]*r:id="rIdCtsFooter"\/>/);
+      // A memo with a footer of its own keeps it, with the line added at its end.
+      const again = unzipSync(withMemoFooter(zipSync(parts), { preparedBy: 'Again' }, true));
+      expect(strFromU8(again['word/cts-footer.xml']!)).toMatch(/Layla.*Again/);
+      expect(strFromU8(again['word/document.xml']!).match(/footerReference/g)).toHaveLength(1);
       expect(strFromU8(unzipSync(blankMemo())['word/document.xml']!)).not.toContain('{{author}}');
       // The CC copy ends when read; the copy for action when its holder marks it done.
       const read = await asUser(t, u.outsider!, () => memo.markRead(r.id));
