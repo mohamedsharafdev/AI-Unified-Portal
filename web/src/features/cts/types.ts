@@ -55,3 +55,10 @@ export interface CtsUnit {
 export type Target = { unitId: string } | { userId: string };
 
 export const memoPath = (id: string) => `/memos/${id}`;
+
+/** Priority 1–4 as the memo names it (urgent, high, normal). */
+export const priorityKey = (p: number): 'urgent' | 'high' | 'normal' => (p === 1 ? 'urgent' : p === 2 ? 'high' : 'normal');
+
+/** Changes whenever the preview would: the Word version, the printed details, the approvals so far. */
+export const previewStamp = (m: MemoView, decisions = 0): string =>
+  JSON.stringify([m.currentVersion?.versionNo, m.subject, m.recipients, m.documentDate, m.classification, m.referenceNo, decisions]);

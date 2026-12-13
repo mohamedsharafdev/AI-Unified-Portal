@@ -1,0 +1,47 @@
+.head {
+  padding-bottom: var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--app-border);
+}
+
+/* The viewer's own copy: for action (brand) or for information (neutral). */
+.copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-sm);
+  padding: 10px 12px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-card-border);
+  border-inline-start: 4px solid var(--mantine-color-brand-6);
+  border-radius: var(--mantine-radius-md);
+
+  &[data-purpose='info'] {
+    border-inline-start-color: var(--app-border-strong);
+  }
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px var(--mantine-spacing-md);
+  margin: 0;
+
+  & dt {
+    font-size: rem(12px);
+    color: var(--app-text-muted);
+  }
+
+  & dd {
+    margin: 2px 0 0;
+    font-size: rem(14px);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* The memo itself, a page at the pane's width. */
+.preview {
+  border: 1px solid var(--app-card-border);
+  border-radius: var(--mantine-radius-md);
+  overflow: hidden;
+}

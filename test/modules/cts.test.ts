@@ -436,6 +436,11 @@ describe('CTS: correspondence tables and visibility', () => {
         ['to', d[0]!.id],
         ['to', null],
       ]);
+      // The inbox shows the official reference and why it came, for the letter and each delivery.
+      const seen = await asUser(t, u.outsider!, () => cts.summaries([d[1]!.id, d[0]!.id, r.id]));
+      expect(seen[d[1]!.id]).toEqual({ letterId: r.id, direction: 'internal', referenceNo: row.reference_no, ctsState: 'sent', purpose: 'info' });
+      expect(seen[d[0]!.id]).toBeUndefined();
+      expect((await asUser(t, t.alice, () => cts.summaries([r.id])))[r.id]).toMatchObject({ referenceNo: row.reference_no, purpose: null });
       // Recipients now read the memo.
       const memo = new CtsMemoService(new CtsWordService(database(), loadConfig()), approvals, loadConfig());
       expect(await asUser(t, u.outsider!, () => memo.view(r.id))).toMatchObject({

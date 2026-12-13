@@ -1913,7 +1913,9 @@
       "approval": "قرار",
       "case_fulfilment": "مهمة",
       "workflow_case": "طلب",
-      "other": "عنصر"
+      "other": "عنصر",
+      "cts_correspondence": "مذكرة",
+      "cts_delivery": "مذكرة"
     },
     "tile": {
       "waiting": "بانتظارك",
@@ -2354,6 +2356,15 @@
       "markDone": "تم الإجراء",
       "doneSaved": "تم تسجيل الإجراء",
       "doneOn": "تم الإجراء في {{date}}"
+    },
+    "pane": {
+      "openFull": "فتح المذكرة",
+      "noFile": "لا يوجد ملف Word للمذكرة بعد."
+    },
+    "inbox": {
+      "action": "للإجراء",
+      "info": "للعلم",
+      "approve": "للاعتماد"
     }
   }
 }

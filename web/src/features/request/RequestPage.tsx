@@ -35,6 +35,7 @@ import { AboutCard, ActivityCard, ApprovalCard } from './RequestAside';
 import { DocumentPdfButton, RequestDocuments } from '../documents/RequestDocuments';
 import { FulfilmentInfo, FulfilmentPanel, FulfilmentTaskPanel, ResubmitPanel } from './CasePanels';
 import { DecisionPanel, type StageField } from './DecisionPanel';
+import { MemoPane } from '../cts/MemoPane';
 import classes from './RequestPage.module.css';
 
 /** A request: what was asked, where it is in the approval, and (for an approver) the decision. */
@@ -260,6 +261,8 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
   // Reading order: the request and any open file first, then the decision, then the approval path.
   const viewer = viewing && <AttachmentViewer file={viewing} files={viewList} onMove={setViewing} onClose={() => setViewing(null)} />;
 
+  // Correspondence: the memo's own quick view.
+  if (memoId && variant === 'pane') return <MemoPane id={memoId} onClose={onClose} />;
   if (variant === 'pane') {
     return (
       <AttachmentViewContext value={view}>

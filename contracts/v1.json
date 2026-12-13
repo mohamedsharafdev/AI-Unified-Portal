@@ -24,6 +24,7 @@
     "GET /api/v1/cts/letters/:id/versions",
     "GET /api/v1/cts/letters/:id/word",
     "GET /api/v1/cts/parties",
+    "GET /api/v1/cts/summaries",
     "GET /api/v1/cts/units",
     "GET /api/v1/customer-360/:kind/:id",
     "GET /api/v1/delegations",

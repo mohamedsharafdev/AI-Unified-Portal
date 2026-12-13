@@ -8,26 +8,40 @@ import classes from './InboxPage.module.css';
 export const DIRECTIONS = ['internal', 'incoming', 'outgoing'] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 
+export interface CtsSummary {
+  letterId: string;
+  direction: Direction;
+  referenceNo: string | null;
+  ctsState: string;
+  purpose: 'action' | 'info' | null;
+}
+
 /**
- * The direction of each correspondence item (a letter, or a letter's delivery task) among
- * the given task ids, from CTS. Asked only while the CTS filter is on.
+ * What the inbox and lists show for each correspondence item (a letter, or a letter's delivery
+ * task) among the given task ids: its direction, official reference and why it is here.
  */
-export function useCtsDirections(ids: string[], enabled: boolean): Record<string, Direction> {
+export function useCtsSummaries(ids: string[], enabled = true): Record<string, CtsSummary> {
   const { api } = useSession();
   const sorted = [...new Set(ids)].sort();
   const q = useQuery({
-    queryKey: ['cts', 'directions', sorted],
+    queryKey: ['cts', 'summaries', sorted],
     enabled: enabled && sorted.length > 0,
-    staleTime: 60_000,
+    staleTime: 30_000,
     queryFn: async () => {
-      const out: Record<string, Direction> = {};
+      const out: Record<string, CtsSummary> = {};
       for (let i = 0; i < sorted.length; i += 200) {
-        Object.assign(out, await api.get<Record<string, Direction>>('/cts/directions', { ids: sorted.slice(i, i + 200).join(',') }));
+        Object.assign(out, await api.get<Record<string, CtsSummary>>('/cts/summaries', { ids: sorted.slice(i, i + 200).join(',') }));
       }
       return out;
     },
   });
   return q.data ?? {};
+}
+
+/** The direction of each correspondence item among the given task ids (for the sub-filter). */
+export function useCtsDirections(ids: string[], enabled: boolean): Record<string, Direction> {
+  const s = useCtsSummaries(ids, enabled);
+  return Object.fromEntries(Object.entries(s).map(([id, x]) => [id, x.direction]));
 }
 
 export function directionCounts(ids: string[], directions: Record<string, Direction>): Record<Direction | 'all', number> {

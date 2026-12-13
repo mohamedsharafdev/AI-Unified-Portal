@@ -78,6 +78,17 @@ export class CtsController {
     return new StreamableFile(pdf, { type: 'application/pdf', disposition: 'inline' });
   }
 
+  /** ?ids=a,b,c: for each letter or delivery task the caller can see, what the inbox shows (reference, purpose...). */
+  @Get('summaries')
+  summaries(@Query('ids') ids?: string) {
+    return this.cts.summaries(
+      (ids ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    );
+  }
+
   /** ?ids=a,b,c: the direction of each letter (or delivery task) the caller can see. */
   @Get('directions')
   directions(@Query('ids') ids?: string) {

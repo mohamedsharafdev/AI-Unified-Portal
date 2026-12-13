@@ -34,6 +34,8 @@ export interface Item {
   priority: number;
   state: string | null;
   at: string;
+  /** What the row says is asked, when the module says it better (a memo for action, for information). */
+  note?: string;
   /** The decision's deadline (decisions only). */
   sla?: { slaStartedAt: string | null; slaWarningAt: string | null; slaDueAt: string | null } | null;
 }

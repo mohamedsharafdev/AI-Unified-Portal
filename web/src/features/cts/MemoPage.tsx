@@ -32,7 +32,7 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
@@ -48,7 +48,8 @@ import { UserPicker } from '../service/UserPicker';
 import classes from './MemoPage.module.css';
 import { MemoPreview } from './MemoPreview';
 import { RecipientPicker } from './RecipientPicker';
-import type { FileVersion, MemoView, Target } from './types';
+import { type FileVersion, type MemoView, previewStamp, type Target } from './types';
+import { useRecipientCopy } from './useRecipientCopy';
 
 type Patch = Partial<{
   subject: string;
@@ -80,7 +81,7 @@ export function MemoPage() {
     staleTime: 0,
     // While the file is open in Word, pick up each save (Ctrl S) for the preview.
     // Right after a send or a decision the memo moves on a moment later (number, state): follow it.
-    refetchInterval: (q) => (q.state.data?.lock ? 5_000 : q.state.data && q.state.data.state !== 'draft' && q.state.data.ctsState === 'draft' ? 1_500 : false),
+    refetchInterval: (q) => (q.state.data?.lock ? 5_000 : q.state.data && q.state.data.state !== 'draft' && q.state.data.ctsState === 'draft' ? 1_500 : q.state.data?.ctsState === 'awaiting_approval' ? 10_000 : false),
   });
   return (
     <QueryState isLoading={memo.isLoading} error={memo.error} retry={() => void memo.refetch()} notFound={t('cts.notFound')}>
@@ -159,15 +160,7 @@ function MemoScreen({ m }: { m: MemoView }) {
   const draft = m.state === 'draft';
   const fromName = (lng === 'ar' && m.from.nameAr) || m.from.name;
   // The preview changes with the saved details and the current Word version.
-  const stamp = JSON.stringify([
-    m.currentVersion?.versionNo,
-    m.subject,
-    m.recipients,
-    m.documentDate,
-    m.classification,
-    m.referenceNo,
-    approval.data?.decisions.length,
-  ]);
+  const stamp = previewStamp(m, approval.data?.decisions.length);
 
   const editInWord = async () => {
     setWordBusy(true);
@@ -239,30 +232,11 @@ function MemoScreen({ m }: { m: MemoView }) {
     window.setTimeout(() => void qc.invalidateQueries({ queryKey: ['cts', 'memo', m.id] }), 2_000);
   };
   const pendingStep = approval.data?.myPendingStep ?? null;
-  // A recipient opening the memo has read it (a CC copy ends there).
-  const mine = m.myDelivery;
-  const markedRead = useRef(false);
-  useEffect(() => {
-    if (!mine || mine.readAt || markedRead.current) return;
-    markedRead.current = true;
-    void api
-      .post<MemoView>(`/cts/letters/${m.id}/read`)
-      .then((v) => qc.setQueryData(['cts', 'memo', m.id], v))
-      .then(() => qc.invalidateQueries({ queryKey: ['tasks'] }))
-      .catch(() => undefined);
-  }, [api, m.id, mine, qc]);
-  const [finishing, setFinishing] = useState(false);
+  // A recipient opening the memo has read it (a CC copy ends there); one for action is marked done.
+  const { mine, markDone: markCopyDone, finishing } = useRecipientCopy(m, setError);
   const markDone = async () => {
-    setFinishing(true);
-    try {
-      qc.setQueryData(['cts', 'memo', m.id], await api.post<MemoView>(`/cts/letters/${m.id}/done`));
-      notify(t('cts.received.doneSaved'), 'green');
-      await refresh();
-    } catch (e) {
-      setError(errorMessage(e, t));
-    } finally {
-      setFinishing(false);
-    }
+    await markCopyDone();
+    await refresh();
   };
 
   return (

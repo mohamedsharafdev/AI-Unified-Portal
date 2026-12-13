@@ -41,7 +41,7 @@ import { PriorityBars } from '../../components/PriorityBars';
 import { SlaRing } from '../../components/SlaRing';
 import classes from './InboxPage.module.css';
 import { Done, type Item, type QuickDecision, type QuickProps, moduleOf, QuickActions, typeOf, useQuickDecisions, waited } from './quick';
-import { CtsDirectionChips, directionCounts, useCtsDirections } from './CtsDirectionChips';
+import { CtsDirectionChips, directionCounts, useCtsSummaries } from './CtsDirectionChips';
 import { ModuleChips, moduleCounts } from './ModuleChips';
 
 const PAGE = 25;
@@ -151,10 +151,24 @@ export function InboxPage() {
   const counts = { all: waiting.length };
   const moreWaiting = !!(approvals.hasNextPage || tasks.hasNextPage);
   const needle = query.trim().toLowerCase();
-  const source = waiting;
+  // Correspondence reads as a memo: its official number (or Draft) and why it is here.
+  const ctsIds = waiting.filter((i) => moduleOf(i.sysClassName) === 'cts').map((i) => i.taskId);
+  const cts = useCtsSummaries(ctsIds);
+  const source = useMemo(
+    () =>
+      waiting.map((i) => {
+        const c = cts[i.taskId];
+        if (!c) return i;
+        return {
+          ...i,
+          number: c.referenceNo ?? t('cts.state.draft'),
+          note: i.kind === 'approval' ? undefined : c.purpose ? t(`cts.inbox.${c.purpose}`) : undefined,
+        };
+      }),
+    [waiting, cts, t],
+  );
   // CTS has a second row: internal, incoming and outgoing correspondence.
-  const ctsIds = filter === 'cts' ? source.filter((i) => moduleOf(i.sysClassName) === 'cts').map((i) => i.taskId) : [];
-  const directions = useCtsDirections(ctsIds, filter === 'cts');
+  const directions = Object.fromEntries(Object.entries(cts).map(([id, x]) => [id, x.direction]));
   const direction = filter === 'cts' ? (params.get('dir') ?? 'all') : 'all';
   const shown = source.filter(
     (i) =>
@@ -540,7 +554,7 @@ function InboxTable({
                         {i.kind !== 'approval' && <TypeBadge item={i} />}
                         {i.kind !== 'mine' && (
                           <Text span size="xs" c="var(--app-text-muted)" className={classes.ellipsis}>
-                            {i.kind === 'approval' ? i.ask : t('inbox.assigned')}
+                            {i.kind === 'approval' ? i.ask : (i.note ?? t('inbox.assigned'))}
                           </Text>
                         )}
                       </span>
@@ -654,7 +668,7 @@ function Row({
             <span className={classes.askLine}>
               <VisuallyHidden>{t(`inbox.kind.${item.kind}`)}: </VisuallyHidden>
               <Text span size="sm">
-                {item.kind === 'approval' ? t('inbox.decideAt', { stage: item.ask }) : t('inbox.assigned')}
+                {item.kind === 'approval' ? t('inbox.decideAt', { stage: item.ask }) : (item.note ?? t('inbox.assigned'))}
               </Text>
               {item.onBehalfOf && (
                 <Badge variant="light" color="sand" size="sm">

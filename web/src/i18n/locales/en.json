@@ -1866,7 +1866,9 @@
       "approval": "Decision",
       "case_fulfilment": "Task",
       "workflow_case": "Request",
-      "other": "Item"
+      "other": "Item",
+      "cts_correspondence": "Memo",
+      "cts_delivery": "Memo"
     },
     "tile": {
       "waiting": "Waiting for you",
@@ -2263,6 +2265,15 @@
       "markDone": "Mark as done",
       "doneSaved": "Marked as done",
       "doneOn": "Done on {{date}}"
+    },
+    "pane": {
+      "openFull": "Open the memo",
+      "noFile": "The memo has no Word file yet."
+    },
+    "inbox": {
+      "action": "For action",
+      "info": "For information",
+      "approve": "To approve"
     }
   }
 }
