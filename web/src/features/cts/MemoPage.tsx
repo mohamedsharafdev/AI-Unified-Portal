@@ -578,7 +578,7 @@ function MemoScreen({ m }: { m: MemoView }) {
         </Card>
       )}
 
-      <div className={classes.split} ref={splitRef}>
+      <div className={classes.split} ref={splitRef} data-reading={!editable || undefined}>
         {/* Details */}
         <Card className={classes.details} padding={0} data-readonly={!editable || undefined}>
           <div className={classes.cardHead}>

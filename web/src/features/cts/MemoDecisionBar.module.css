@@ -74,6 +74,19 @@
     & :global(.mantine-Button-root) {
       padding-inline: 12px;
     }
+
+    /* Phone: every label in full, on two rows if need be; the decisions share the width. */
+    @media (max-width: 48em) {
+      flex-wrap: wrap;
+      justify-content: stretch;
+      overflow-x: visible;
+
+      & > *,
+      & > button:not(:last-child) {
+        flex: 1 1 auto;
+        min-width: fit-content;
+      }
+    }
   }
 }
 
