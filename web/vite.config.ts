@@ -14,12 +14,16 @@ export default defineConfig({
   // Libraries loaded on demand (exports, invoice reading): listed so the dev server prepares
   // them at start instead of reloading the page (and signing the user out) on first use.
   optimizeDeps: { include: ['exceljs', 'docx', 'jsqr', 'pdfjs-dist', 'tesseract.js'] },
+  // No CORS handling here: it would answer OPTIONS itself, and Word asks OPTIONS of the memo's
+  // WebDAV address first; without the API's DAV and Allow headers it opens the memo read-only.
   server: {
     port: 5173,
+    cors: false,
     proxy: { '/api': { target: process.env.API_URL ?? 'http://localhost:3000', changeOrigin: false } },
   },
   preview: {
     port: 4173,
+    cors: false,
     proxy: { '/api': { target: process.env.API_URL ?? 'http://localhost:3000', changeOrigin: false } },
   },
   build: {
