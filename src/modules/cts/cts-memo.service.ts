@@ -126,7 +126,9 @@ export class CtsMemoService {
     const r = await this.row(id);
     const [recipients, lock, versions, mine] = await Promise.all([this.recipients(id), this.word.lock(id), this.word.versions(id), this.myDelivery(id)]);
     const names = await this.names([r.opened_by, lock?.userId, versions[0]?.createdBy].filter((x): x is string => !!x));
-    const subject = typeof r.form_data.subject === 'string' && r.form_data.subject ? r.form_data.subject : r.short_description;
+    // A draft starts with an empty subject (not the service's name the task is titled with until then).
+    const subject =
+      typeof r.form_data.subject === 'string' && r.form_data.subject ? r.form_data.subject : r.cts_state === 'draft' ? '' : r.short_description;
     return {
       id: r.id,
       number: r.number,

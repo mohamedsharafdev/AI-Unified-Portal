@@ -412,6 +412,30 @@
   max-height: calc((100vh - 330px) * var(--zoom, 1));
 }
 
+/* Over the pages, not above them: the pages never move while a change is drawn. */
+.updatingRow {
+  position: sticky;
+  top: 56px;
+  z-index: 1;
+  height: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.updating {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--app-surface);
+  color: var(--app-text-muted);
+  font-size: rem(12.5px);
+  box-shadow: 0 2px 8px rgba(15, 42, 92, 0.14);
+  pointer-events: none;
+}
+
 .pageCount {
   position: sticky;
   bottom: 12px;

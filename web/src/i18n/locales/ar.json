@@ -2469,7 +2469,8 @@
       "attachments_two": "مرفقان",
       "attachments_few": "{{count}} مرفقات",
       "attachments_many": "{{count}} مرفقًا",
-      "attachments_other": "{{count}} مرفق"
+      "attachments_other": "{{count}} مرفق",
+      "updating": "جارٍ التحديث…"
     },
     "track": {
       "path": "مسار الاعتماد",

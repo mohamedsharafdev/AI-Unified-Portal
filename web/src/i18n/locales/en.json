@@ -2362,7 +2362,8 @@
       "zoomOut": "Zoom out",
       "latest": "Latest",
       "attachments_one": "{{count}} attachment",
-      "attachments_other": "{{count}} attachments"
+      "attachments_other": "{{count}} attachments",
+      "updating": "Updating…"
     },
     "track": {
       "path": "Approval path",

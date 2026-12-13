@@ -1,5 +1,5 @@
 import { Center, Loader, Text } from '@mantine/core';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../app/session';
@@ -17,20 +17,25 @@ export function MemoPreview({ id, stamp, version, fit, zoom = 1 }: { id: string;
     queryFn: async () => (await api.file(`/cts/letters/${id}/preview${version ? `?version=${version}` : ''}`)).blob.arrayBuffer(),
     staleTime: Infinity,
     retry: 1,
+    // While a change is being filled in, the last pages stay on screen (no blank, no jump).
+    placeholderData: keepPreviousData,
   });
-  return <PdfPages data={pdf.data} loading={pdf.isLoading} error={pdf.isError} fit={fit} zoom={zoom} />;
+  return <PdfPages data={pdf.data} loading={pdf.isLoading} updating={pdf.isPlaceholderData} error={pdf.isError && !pdf.data} fit={fit} zoom={zoom} />;
 }
 
 /** PDF pages drawn with pdf.js in the preview's scrollable region (the memo, or a PDF attachment). */
 export function PdfPages({
   data,
   loading,
+  updating,
   error,
   fit,
   zoom = 1,
 }: {
   data?: ArrayBuffer;
   loading?: boolean;
+  /** New pages are on their way; the ones shown stay until they are drawn. */
+  updating?: boolean;
   error?: boolean;
   fit: 'width' | 'page';
   zoom?: number;
@@ -79,7 +84,7 @@ export function PdfPages({
       role="region"
       aria-label={t('cts.preview.label')}
     >
-      {loading && (
+      {loading && !data && (
         <Center className={classes.stageNote}>
           <Loader size="sm" />
         </Center>
@@ -91,6 +96,15 @@ export function PdfPages({
           </Text>
         </Center>
       )}
+      {/* No height of its own: showing it never moves the pages. */}
+      <div className={classes.updatingRow} role="status">
+        {updating && (
+          <span className={classes.updating}>
+            <Loader size={12} color="currentColor" />
+            {t('cts.preview.updating')}
+          </span>
+        )}
+      </div>
       <div ref={host} className={classes.pages} />
       {pages > 0 && <span className={classes.pageCount}>{t('cts.preview.pages', { count: pages })}</span>}
     </div>
