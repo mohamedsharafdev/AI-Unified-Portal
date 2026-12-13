@@ -1,4 +1,4 @@
-import { Badge, Button, Card, FileButton, Group, Menu, Modal, MultiSelect, Stack, Switch, Text, TextInput } from '@mantine/core';
+import { Badge, Button, Card, Code, FileButton, Group, Menu, Modal, MultiSelect, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { IconDots, IconDownload, IconFilePlus, IconPencil, IconReplace, IconStar, IconTrash, IconUpload } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -34,6 +34,9 @@ const DOCX = '.docx,application/vnd.openxmlformats-officedocument.wordprocessing
  * Memo templates: the organisation's letterheads as Word files. Each has a name in both languages
  * and the departments that may use it; one is the default. Authors pick one when they start a memo.
  */
+/** The marks a template can carry: the printed details, and where the memo is written. */
+const MARKS = ['from', 'to', 'date', 'reference', 'subject', 'body'];
+
 export function MemoTemplatesPage() {
   const { t } = useTranslation();
   const { api } = useSession();
@@ -94,6 +97,24 @@ export function MemoTemplatesPage() {
           {q.data && q.data.length === 0 && (
             <Card className={classes.panel}>
               <EmptyState title={t('studio.memoTemplates.empty')} />
+            </Card>
+          )}
+          {admin && (
+            <Card className={classes.panel} component="section" aria-labelledby="tpl-how" mb="md">
+              <Text fw={600} id="tpl-how" mb={4}>
+                {t('studio.memoTemplates.howTitle')}
+              </Text>
+              <Text size="sm" c="dimmed">
+                {t('studio.memoTemplates.how')}
+              </Text>
+              <Group gap={6} my={8} dir="ltr">
+                {MARKS.map((m) => (
+                  <Code key={m}>{`{{${m}}}`}</Code>
+                ))}
+              </Group>
+              <Text size="sm" c="dimmed">
+                {t('studio.memoTemplates.howBody', { body: '{{body}}' })}
+              </Text>
             </Card>
           )}
           <div className={classes.templateGrid}>

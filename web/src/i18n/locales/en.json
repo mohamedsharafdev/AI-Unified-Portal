@@ -1908,7 +1908,10 @@
       "nameAr": "Name (Arabic)",
       "departments": "Departments",
       "departmentsHint": "Who may use it, with their sub-departments. Leave empty for everyone.",
-      "alwaysActive": "Always in use"
+      "alwaysActive": "Always in use",
+      "howTitle": "Preparing a template in Word",
+      "how": "Write these marks where the details go; the portal fills them in and keeps them read-only in Word:",
+      "howBody": "Put {{body}} in a paragraph of its own where the memo is written: only that part can be changed in Word, and it starts empty. Without {{body}}, the details and an empty body are added under the letterhead."
     }
   },
   "cw": {

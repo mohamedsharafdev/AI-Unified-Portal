@@ -463,7 +463,8 @@ export class CtsWordService {
   async saveFromWord(s: DavSession, data: Buffer): Promise<void> {
     const letter = await this.editable(s.correspondenceId);
     const current = await this.file(s.correspondenceId).catch(() => null);
-    if (!current || current.sha256 !== sha256(data).toString('hex')) await this.addVersion(s.correspondenceId, letter.number, data, 'word');
+    const kept = current ? Buffer.from(keepPrintedDetails(current.data, data)) : data;
+    if (!current || current.sha256 !== sha256(kept).toString('hex')) await this.addVersion(s.correspondenceId, letter.number, kept, 'word');
     await this.refresh(s);
   }
 
@@ -566,6 +567,11 @@ export class CtsWordService {
   }
 }
 
+/** The id of the one range of the memo that can be changed in Word: its body. */
+const BODY_RANGE = '7301';
+/** Read-only except the ranges marked editable (the body); no password, so it is a guide, not a seal. */
+const PROTECTION = '<w:documentProtection w:edit="readOnly" w:enforcement="1"/>';
+
 /**
  * The starter memo when the template has no Word file of its own: an A4, right-to-left page with
  * the printed details as placeholders ({{from}}, {{to}}, {{date}}, {{reference}}, {{subject}}),
@@ -576,14 +582,15 @@ export function blankMemo(): Uint8Array {
   const body = memoBody();
   return zipSync({
     '[Content_Types].xml': xml(
-      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>',
     ),
     '_rels/.rels': xml(
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
     ),
     'word/_rels/document.xml.rels': xml(
-      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>',
     ),
+    'word/settings.xml': xml(`<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${PROTECTION}</w:settings>`),
     'word/styles.xml': xml(
       '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr>' +
         '<w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-GB" w:bidi="ar-AE"/>' +
@@ -616,10 +623,10 @@ function memoBody(o: { title?: boolean } = {}): string {
     para(label('من:', '{{from}}') + run('\t') + label('إلى:', '{{to}}'), { tabs: true }) +
     para(label('التاريخ:', '{{date}}') + run('\t') + label('الرقم المرجعي:', '{{reference}}'), { tabs: true, after: 240 }) +
     para(run('الموضوع: {{subject}}', { bold: true, size: 26 }), { jc: 'center', border: true, after: 320 }) +
-    para(run('السادة / {{to}}   المحترمين،')) +
-    para(run('تحية طيبة وبعد،'), { after: 240 }) +
-    para(run('اكتب نص المذكرة هنا.'), { after: 480 }) +
-    para(run('وتفضلوا بقبول فائق الاحترام،'), { after: 360 })
+    // The body: the only part that can be changed in Word, and empty to start with.
+    `<w:permStart w:id="${BODY_RANGE}" w:edGrp="everyone"/>` +
+    para(run('')) +
+    `<w:permEnd w:id="${BODY_RANGE}"/>`
   );
 }
 
@@ -642,10 +649,82 @@ export function letterheadMemo(template: Uint8Array): Uint8Array {
     const bottom = /w:bottom="(\d+)"/.exec(tag)?.[1];
     return bottom ? tag.replace(/w:footer="\d+"/, `w:footer="${bottom}"`) : tag;
   });
-  const at = xml.lastIndexOf('<w:sectPr');
-  const cut = at > 0 ? at : xml.indexOf('</w:body>');
-  files['word/document.xml'] = strToU8(xml.slice(0, cut) + memoBody({ title: false }) + xml.slice(cut));
+  const own = withBodyRange(xml);
+  if (own) {
+    // The template lays out the memo itself: its {{body}} paragraph is where the memo is written.
+    files['word/document.xml'] = strToU8(own);
+  } else {
+    const at = xml.lastIndexOf('<w:sectPr');
+    const cut = at > 0 ? at : xml.indexOf('</w:body>');
+    files['word/document.xml'] = strToU8(xml.slice(0, cut) + memoBody({ title: false }) + xml.slice(cut));
+  }
+  protectAllButBody(files);
   return zipSync(files);
+}
+
+/**
+ * A template that marks where the memo is written with {{body}} (in a paragraph of its own): that
+ * paragraph becomes the empty, editable body, keeping its formatting. Null when there is no mark.
+ */
+function withBodyRange(xml: string): string | null {
+  const text = (p: string) => [...p.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join('');
+  const para = [...xml.matchAll(/<w:p\b(?:(?!<w:p\b)[\s\S])*?<\/w:p>/g)].find((m) => text(m[0]).includes('{{body}}'));
+  if (!para || para.index === undefined) return null;
+  const pPr = /<w:pPr>[\s\S]*?<\/w:pPr>/.exec(para[0])?.[0] ?? '';
+  const rPr = /<w:r\b[^>]*>\s*(<w:rPr>[\s\S]*?<\/w:rPr>)/.exec(para[0])?.[1] ?? '';
+  const body = `<w:permStart w:id="${BODY_RANGE}" w:edGrp="everyone"/><w:p>${pPr}<w:r>${rPr}</w:r></w:p><w:permEnd w:id="${BODY_RANGE}"/>`;
+  return xml.slice(0, para.index) + body + xml.slice(para.index + para[0].length);
+}
+
+/** Only the body's range can be changed in Word: the letterhead and the printed details are read-only. */
+function protectAllButBody(files: Record<string, Uint8Array>): void {
+  const path = 'word/settings.xml';
+  const settings = files[path] && strFromU8(files[path]);
+  if (!settings) return;
+  const clean = settings.replace(/<w:documentProtection\b[^>]*\/>/g, '');
+  // Word keeps a strict order in w:settings: documentProtection goes before the first of the settings that follow it.
+  const after =
+    'autoFormatOverride|styleLockTheme|styleLockQFSet|defaultTabStop|autoHyphenation|consecutiveHyphenLimit|hyphenationZone|doNotHyphenateCaps|' +
+    'showEnvelope|summaryLength|clickAndTypeStyle|defaultTableStyle|evenAndOddHeaders|bookFoldRevPrinting|bookFoldPrinting|bookFoldPrintingSheets|' +
+    'drawingGridHorizontalSpacing|drawingGridVerticalSpacing|displayHorizontalDrawingGridEvery|displayVerticalDrawingGridEvery|' +
+    'doNotUseMarginsForDrawingGridOrigin|drawingGridHorizontalOrigin|drawingGridVerticalOrigin|doNotShadeFormData|noPunctuationKerning|' +
+    'characterSpacingControl|printTwoOnOne|strictFirstAndLastChars|noLineBreaksAfter|noLineBreaksBefore|savePreviewPicture|' +
+    'doNotValidateAgainstSchema|saveInvalidXml|ignoreMixedContent|alwaysShowPlaceholderText|doNotDemarcateInvalidXml|saveXmlDataOnly|' +
+    'useXSLTWhenSaving|saveThroughXslt|showXMLTags|alwaysMergeEmptyNamespace|updateFields|hdrShapeDefaults|footnotePr|endnotePr|compat|' +
+    'docVars|rsids|attachedSchema|themeFontLang|clrSchemeMapping|doNotIncludeSubdocsInStats|doNotAutoCompressPictures|forceUpgrade|captions|' +
+    'readModeInkLockDown|smartTagType|schemaLibrary|shapeDefaults|doNotEmbedSmartTags|decimalSymbol|listSeparator';
+  const at = clean.search(new RegExp(`<(?:w:(?:${after})\\b|m:mathPr\\b|w1[45]:)`));
+  const close = clean.lastIndexOf('</w:settings>');
+  if (close < 0) return;
+  const pos = at > 0 ? at : close;
+  files[path] = strToU8(clean.slice(0, pos) + PROTECTION + clean.slice(pos));
+}
+
+/**
+ * Word saves the file it was given, with the details filled in: the part before the body's range
+ * goes back to the stored file's (the placeholders), so the details stay those set on the memo page.
+ * Files without the range (written before it existed) are kept as they are.
+ */
+export function keepPrintedDetails(stored: Uint8Array, saved: Uint8Array): Uint8Array {
+  try {
+    const a = unzipSync(stored);
+    const b = unzipSync(saved);
+    const before = a['word/document.xml'] && strFromU8(a['word/document.xml']);
+    const after = b['word/document.xml'] && strFromU8(b['word/document.xml']);
+    if (!before || !after) return saved;
+    const start = (x: string) => x.search(new RegExp(`<w:permStart\\b[^>]*w:id="${BODY_RANGE}"`));
+    const i = start(before);
+    const j = start(after);
+    const bodyOpen = (x: string) => {
+      const m = /<w:body\b[^>]*>/.exec(x);
+      return m ? m.index + m[0].length : -1;
+    };
+    if (i < 0 || j < 0 || bodyOpen(before) < 0 || bodyOpen(after) < 0) return saved;
+    b['word/document.xml'] = strToU8(after.slice(0, bodyOpen(after)) + before.slice(bodyOpen(before), i) + after.slice(j));
+    return zipSync(b);
+  } catch {
+    return saved;
+  }
 }
 
 /**

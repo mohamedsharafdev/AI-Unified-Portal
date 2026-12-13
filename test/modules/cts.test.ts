@@ -7,7 +7,7 @@ import { CtsLifecycle } from '../../src/modules/cts/cts.lifecycle';
 import { EventPump } from '../support/pump';
 import { CtsVerifyService } from '../../src/modules/cts/cts-verify';
 import { qrPng, withMemoFooter } from '../../src/modules/cts/cts-qr';
-import { strFromU8, unzipSync, zipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { writeFileSync } from 'node:fs';
 import { loadConfig } from '../../src/platform/shared/config/config';
 import { pdfAvailable } from '../../src/platform/documents/pdf';
@@ -270,9 +270,13 @@ describe('CTS: correspondence tables and visibility', () => {
       await m().query(`UPDATE app.cts_correspondence SET cts_state = 'draft' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, r.id]);
       return r;
     };
+    /** The memo as Word saves it with `text` written in its body. */
     const docx = (text: string) => {
-      const b = Buffer.from(blankMemo());
-      return Buffer.concat([b, Buffer.from(text)]);
+      const files = unzipSync(blankMemo());
+      const xml = strFromU8(files['word/document.xml']!);
+      const end = xml.indexOf('<w:permEnd');
+      files['word/document.xml'] = strToU8(`${xml.slice(0, end)}<w:p><w:r><w:t>${text}</w:t></w:r></w:p>${xml.slice(end)}`);
+      return Buffer.from(zipSync(files));
     };
 
     it('opens in Word through a WebDAV address with a secret, saves each change as a version, and closes', async () => {

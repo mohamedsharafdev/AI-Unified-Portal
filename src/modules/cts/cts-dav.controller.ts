@@ -1,6 +1,7 @@
 import { All, Controller, HttpException, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { Public } from '../../platform/shared/auth/public.decorator';
+import { CtsMemoService } from './cts-memo.service';
 import { DOCX_MAX_BYTES, DOCX_TYPE, CtsWordService, type DavSession } from './cts-word.service';
 
 const ALLOW = 'OPTIONS, GET, HEAD, PUT, PROPFIND, LOCK, UNLOCK';
@@ -31,7 +32,10 @@ async function readBody(req: Request, max: number): Promise<Buffer | null> {
  */
 @Controller('cts/dav')
 export class CtsDavController {
-  constructor(private readonly word: CtsWordService) {}
+  constructor(
+    private readonly word: CtsWordService,
+    private readonly memos: CtsMemoService,
+  ) {}
 
   @Public()
   @All([':token', ':token/:file'])
@@ -82,7 +86,7 @@ export class CtsDavController {
     switch (req.method) {
       case 'GET':
       case 'HEAD': {
-        const f = await this.word.file(s.correspondenceId);
+        const f = await this.memos.wordFile(s.correspondenceId);
         return {
           status: 200,
           headers: {
@@ -95,7 +99,7 @@ export class CtsDavController {
         };
       }
       case 'PROPFIND': {
-        const f = await this.word.file(s.correspondenceId);
+        const f = await this.memos.wordFile(s.correspondenceId);
         const href = req.originalUrl.split('?')[0]!;
         const fileEntry = (h: string) =>
           `<d:response><d:href>${xmlEscape(h)}</d:href><d:propstat><d:prop>` +

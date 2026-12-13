@@ -281,6 +281,17 @@ export class CtsMemoService {
   }
 
   /**
+   * The file as Word opens it for editing: the details set on the memo page are written in (Word
+   * shows them read-only above the body); when Word saves, they go back to placeholders.
+   */
+  async wordFile(id: string): Promise<{ fileName: string; data: Buffer; sha256: string; createdAt: Date }> {
+    const file = await this.word.file(id);
+    const values = this.values(await this.view(id), detectLanguage(file.data));
+    const data = Buffer.from(renderDocx(file.data, values));
+    return { ...file, data, sha256: createHash('sha256').update(data).digest('hex') };
+  }
+
+  /**
    * The preview (and later the sent PDF): the current Word file, or a given version, with the
    * details filled in and the approvals so far; null when no PDF converter is installed.
    */
