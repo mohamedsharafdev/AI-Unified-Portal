@@ -639,3 +639,128 @@
     text-decoration: underline;
   }
 }
+
+/* Shared library: tabs (approval scenarios, deadlines, notification templates) */
+.libraryTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: var(--mantine-spacing-md);
+}
+
+.libraryTab {
+  height: 36px;
+  border-radius: 18px;
+  border: 1px solid var(--app-border-strong);
+  padding-inline: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: rem(14px);
+  font-weight: 600;
+  color: var(--mantine-color-text);
+  background: var(--app-surface);
+  text-decoration: none;
+
+  @mixin hover {
+    border-color: var(--app-navy);
+  }
+
+  &[data-on] {
+    background: var(--app-navy);
+    border-color: var(--app-navy);
+    color: #fff;
+  }
+}
+
+.libraryCount {
+  font-size: rem(12px);
+  font-weight: 600;
+  border-radius: 9px;
+  padding: 1px 7px;
+  background: var(--app-canvas);
+
+  [data-on] & {
+    background: rgba(255, 255, 255, 0.2);
+  }
+}
+
+/* A named deadline's three facts: time to decide, warning, escalation */
+.slaFacts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--mantine-spacing-sm);
+
+  & > div {
+    background: var(--app-canvas);
+    border-radius: var(--mantine-radius-md);
+    padding: 10px 14px;
+  }
+
+  & dt {
+    font-size: rem(13px);
+    color: var(--app-text-muted);
+  }
+
+  & dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+[data-inactive] .slaFacts {
+  opacity: 0.6;
+}
+
+/* An approval's path as chips: Submitted → stages → Approved */
+.pathChips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  & li {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+.pathChip {
+  display: inline-flex;
+  flex-direction: column;
+  border: 1px solid var(--app-border-strong);
+  border-radius: var(--mantine-radius-md);
+  padding: 6px 14px;
+  font-weight: 600;
+  font-size: rem(14px);
+  background: var(--app-surface);
+
+  &[data-end] {
+    background: var(--app-navy);
+    border-color: var(--app-navy);
+    color: #fff;
+  }
+
+  & small {
+    font-weight: 400;
+    font-size: rem(12px);
+    color: var(--app-text-muted);
+  }
+}
+
+.pickOption {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-md);
+  width: 100%;
+}
+
+.pickWrap {
+  max-width: 35rem;
+}

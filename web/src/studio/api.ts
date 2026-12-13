@@ -111,6 +111,8 @@ export interface StageSpec {
   rule?: 'any' | 'all';
   condition?: string;
   slaMinutes?: number;
+  /** A named deadline from the shared library; its time, warning and escalation apply. */
+  slaPolicyId?: string;
   onReturn?: 'restart' | 'resume';
   pauseSlaOnReturn?: boolean;
   commentRequired?: { approve?: boolean; reject?: boolean; return?: boolean };
@@ -283,8 +285,28 @@ export interface Scenario {
   name: string;
   appCode: string | null;
   shared: boolean;
-  published: { versionId: string; versionNo: number; publishedAt: string | null; stages: { name: string; nameAr?: string }[] } | null;
+  published: {
+    versionId: string;
+    versionNo: number;
+    publishedAt: string | null;
+    stages: { name: string; nameAr?: string; slaMinutes?: number; slaPolicyId?: string }[];
+  } | null;
   draft: { versionId: string; versionNo: number; changeId: string | null } | null;
   usedBy: { appCode: string; code: string; name: string; nameAr: string | null; versionNo: number; latest: boolean }[];
   canEdit: boolean;
+}
+
+/** A named deadline in the shared library (GET /studio/sla-policies). */
+export interface SlaPolicy {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  targetMinutes: number;
+  warningPercent: number;
+  /** Approvers added when the deadline passes; null means a reminder only. */
+  escalation: ApproverRule[] | null;
+  active: boolean;
+  /** Published approvals with a stage that uses it. */
+  usedBy: { code: string; name: string }[];
+  version: number;
 }

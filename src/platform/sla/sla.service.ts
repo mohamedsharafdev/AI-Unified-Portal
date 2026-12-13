@@ -179,7 +179,7 @@ export class SlaService {
   }
 
   /** Starts a stage timer (target from the approval stage) on the tenant's default calendar. */
-  async startStageTimer(p: { taskId: string; stepId: string; targetMinutes: number; startedAt: Date }): Promise<string | null> {
+  async startStageTimer(p: { taskId: string; stepId: string; targetMinutes: number; warningPercent?: number; startedAt: Date }): Promise<string | null> {
     const tx = currentTx();
     const { tenantId } = currentDbContext();
     const cal = await this.defaultCalendarId(tx, tenantId);
@@ -194,7 +194,7 @@ export class SlaService {
       slaDefinitionId: null,
       calendarId: cal,
       targetMinutes: p.targetMinutes,
-      warningPercent: 75,
+      warningPercent: p.warningPercent ?? 75,
       startedAt: p.startedAt,
     });
   }

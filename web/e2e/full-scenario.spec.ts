@@ -131,6 +131,8 @@ test('End to end: add an employee, design the service and flow, request, approve
   await huda.getByRole('button', { name: 'Next: Approval' }).click();
 
   // Flow: the line manager stage exists; add the department head.
+  // The step offers ready approvals by name first; this service gets its own.
+  await huda.getByRole('button', { name: 'This service needs a different approval: design one' }).click();
   await expect(huda.getByRole('region', { name: 'Approval flow diagram' })).toBeVisible();
   await huda.getByRole('button', { name: 'Add stage' }).click();
   await huda.getByLabel('Stage name (English)').fill('Department head');
@@ -162,7 +164,10 @@ test('End to end: add an employee, design the service and flow, request, approve
   // 4. Noura requests it, in Arabic.
   const noura = await signIn(browser, 'noura', 'ar');
   await openServices(noura);
-  await noura.getByRole('main').getByRole('link', { name: new RegExp(`^${SERVICE_AR}`) }).click();
+  await noura
+    .getByRole('main')
+    .getByRole('link', { name: new RegExp(`^${SERVICE_AR}`) })
+    .click();
   await noura.getByLabel(/^التفاصيل/).fill('بطاقات باسمي ومسماي الجديد، فرع جدة.');
   await noura.getByLabel(/عدد العلب/).fill('2');
   await shot(noura, 'e05-noura-request-ar');

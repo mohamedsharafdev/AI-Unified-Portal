@@ -1,9 +1,10 @@
-import { Alert, Badge, Button, Card, Group, Modal, Select, Stack, Text, TextInput, Title } from '@mantine/core';
-import { IconAlertTriangle, IconChevronRight, IconCopy, IconPencil, IconPlus, IconRoute, IconWorld } from '@tabler/icons-react';
+import { Alert, Badge, Button, Card, Group, Modal, Select, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
+import { IconAlertTriangle, IconChevronRight, IconClockHour4, IconCopy, IconPencil, IconPlus, IconRoute, IconWorld } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { formatNumber } from '../app/format';
 import { notify } from '../app/notify';
 import { useSession } from '../app/session';
 import { EmptyState } from '../components/EmptyState';
@@ -11,6 +12,7 @@ import { PageHeader } from '../components/PageHeader';
 import { errorMessage, QueryState } from '../components/QueryState';
 import { can, type ChangeRequest, type Scenario, type StudioApp } from './api';
 import { BLANK_FLOW } from './ChangePage';
+import { SlaPoliciesTab, useSlaPolicies, useStageDeadline } from './SlaLibrary';
 import { useStudioMe } from './StudioHome';
 import classes from './Studio.module.css';
 
@@ -26,14 +28,87 @@ function codeOf(name: string): string {
   return `${/^[a-z]/.test(base) ? base : `scenario-${base}`}-${Date.now().toString(36).slice(-4)}`.replace(/-+/g, '-');
 }
 
+type LibraryTab = 'scenarios' | 'deadlines';
+
+/**
+ * The shared library: what is defined once and picked by name everywhere. Approval scenarios
+ * and named deadlines live here; notification templates have their own page, linked as a tab.
+ */
+export function ScenariosPage() {
+  const { t, i18n } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const tab: LibraryTab = params.get('tab') === 'deadlines' ? 'deadlines' : 'scenarios';
+  const me = useStudioMe();
+  const admin = can(me.data, 'admin');
+  const { api } = useSession();
+  const scenarios = useQuery({ queryKey: ['studio', 'scenarios'], queryFn: () => api.get<Scenario[]>('/studio/scenarios') });
+  const policies = useSlaPolicies();
+  const [newDeadline, setNewDeadline] = useState(false);
+  const [newScenario, setNewScenario] = useState(false);
+  const n = (x: number | undefined) => (x === undefined ? '…' : formatNumber(x, i18n.language));
+  const tabs = [
+    { key: 'scenarios', icon: IconRoute, count: scenarios.data?.length },
+    { key: 'deadlines', icon: IconClockHour4, count: policies.data?.length },
+  ] as const;
+  return (
+    <>
+      <PageHeader
+        back={{ to: '/studio', label: t('studio.title') }}
+        title={t('studio.library.title')}
+        subtitle={t('studio.library.subtitle')}
+        actions={
+          tab === 'deadlines'
+            ? admin && (
+                <Button leftSection={<IconPlus size={18} />} onClick={() => setNewDeadline(true)}>
+                  {t('studio.sla.new')}
+                </Button>
+              )
+            : (admin || me.data?.grants.some((g) => g.role === 'designer')) && (
+                <Button leftSection={<IconPlus size={18} />} onClick={() => setNewScenario(true)}>
+                  {t('studio.scenarios.new')}
+                </Button>
+              )
+        }
+      />
+      <nav className={classes.libraryTabs} aria-label={t('studio.library.title')}>
+        {tabs.map((x) => (
+          <UnstyledButton
+            key={x.key}
+            className={classes.libraryTab}
+            data-on={tab === x.key || undefined}
+            aria-current={tab === x.key ? 'page' : undefined}
+            onClick={() => setParams(x.key === 'scenarios' ? {} : { tab: x.key }, { replace: true })}
+          >
+            <x.icon size={16} aria-hidden />
+            {t(`studio.library.${x.key}`)}
+            <span className={classes.libraryCount}>{n(x.count)}</span>
+          </UnstyledButton>
+        ))}
+        {admin && (
+          <Link to="/studio/notifications" className={classes.libraryTab}>
+            {t('studio.library.notifications')}
+            <IconChevronRight size={14} className={classes.flipRtl} aria-hidden />
+          </Link>
+        )}
+      </nav>
+      {tab === 'deadlines' ? (
+        <SlaPoliciesTab admin={admin} creating={newDeadline} onCreated={() => setNewDeadline(false)} />
+      ) : (
+        <ScenarioList creating={newScenario} onCreated={() => setNewScenario(false)} />
+      )}
+    </>
+  );
+}
+
 /**
  * Approval scenarios: named approvals (stages, approvers, stage SLAs) that services link to.
  * Shared ones serve every module. Each shows where it is used and moves services on an
  * older version to the latest one through a change request, so nothing changes unreviewed.
  */
-export function ScenariosPage() {
+function ScenarioList({ creating: creatingNew, onCreated }: { creating: boolean; onCreated: () => void }) {
   const { t, i18n } = useTranslation();
   const { api } = useSession();
+  const deadline = useStageDeadline();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const me = useStudioMe();
@@ -45,7 +120,8 @@ export function ScenariosPage() {
     const a = apps.data?.find((x) => x.code === code);
     return a ? (i18n.language === 'ar' && a.nameAr) || a.name : (code ?? '');
   };
-  const [creating, setCreating] = useState<{ from?: Scenario } | null>(null);
+  const [creatingFrom, setCreating] = useState<{ from?: Scenario } | null>(null);
+  const creating = creatingNew ? {} : creatingFrom;
   const [busy, setBusy] = useState<string | null>(null);
 
   const run = async (key: string, f: () => Promise<void>) => {
@@ -86,18 +162,6 @@ export function ScenariosPage() {
 
   return (
     <>
-      <PageHeader
-        back={{ to: '/studio', label: t('studio.title') }}
-        title={t('studio.scenarios.title')}
-        subtitle={t('studio.scenarios.subtitle')}
-        actions={
-          (admin || designable.length > 0) && (
-            <Button leftSection={<IconPlus size={18} />} onClick={() => setCreating({})}>
-              {t('studio.scenarios.new')}
-            </Button>
-          )
-        }
-      />
       <QueryState isLoading={list.isLoading} error={list.error} retry={() => void list.refetch()}>
         {list.data?.length === 0 ? (
           <EmptyState title={t('studio.scenarios.empty')} hint={t('studio.scenarios.emptyHint')} />
@@ -159,6 +223,11 @@ export function ScenariosPage() {
                                 {i + 1}
                               </span>
                               <bdi>{(i18n.language === 'ar' && st.nameAr) || st.name}</bdi>
+                              {deadline(st) && (
+                                <Text span size="xs" c="var(--app-text-muted)">
+                                  <IconClockHour4 size={12} aria-hidden /> {deadline(st)}
+                                </Text>
+                              )}
                             </li>
                             {i < s.published!.stages.length - 1 && (
                               <IconChevronRight size={16} className={`${classes.flipRtl} ${classes.scenarioArrow}`} aria-hidden />
@@ -224,7 +293,10 @@ export function ScenariosPage() {
         key={creating?.from?.code ?? 'new'}
         opened={!!creating}
         from={creating?.from}
-        onClose={() => setCreating(null)}
+        onClose={() => {
+          setCreating(null);
+          onCreated();
+        }}
         admin={admin}
         apps={designable.map((a) => ({ value: a.code, label: (i18n.language === 'ar' && a.nameAr) || a.name }))}
       />

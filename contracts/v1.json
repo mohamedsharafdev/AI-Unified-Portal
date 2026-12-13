@@ -79,6 +79,7 @@
     "GET /api/v1/studio/run-roles",
     "GET /api/v1/studio/scenarios",
     "GET /api/v1/studio/settings",
+    "GET /api/v1/studio/sla-policies",
     "GET /api/v1/studio/workflows/:id",
     "GET /api/v1/tasks/:id",
     "GET /api/v1/tasks/:id/ancestors",
@@ -140,6 +141,7 @@
     "POST /api/v1/studio/roles/:id/revoke",
     "POST /api/v1/studio/run-roles",
     "POST /api/v1/studio/settings/domain/verify",
+    "POST /api/v1/studio/sla-policies",
     "POST /api/v1/studio/test-run",
     "POST /api/v1/tasks/:id/cancel",
     "POST /api/v1/tasks/:id/submit",
@@ -169,6 +171,7 @@
     "PUT /api/v1/studio/settings/domain",
     "PUT /api/v1/studio/settings/holidays",
     "PUT /api/v1/studio/settings/logo",
+    "PUT /api/v1/studio/sla-policies/:id",
     "PUT /api/v1/tasks/:id/draft"
   ],
   "events": [
@@ -228,6 +231,7 @@
       "CONTEXT_BUILTINS",
       "DecisionGuardRegistry",
       "approvalSpecSchema",
+      "slaPolicyInput",
       "validateSpec"
     ],
     "src/platform/attachment": [

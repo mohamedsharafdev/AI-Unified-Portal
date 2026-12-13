@@ -76,6 +76,8 @@ test('Studio: build, check, review and publish a new service; it appears under S
   await huda.getByRole('button', { name: 'Next: Approval' }).click();
 
   // Workflow Designer: a second stage for the Procurement group, with a deadline.
+  // The step offers ready approvals by name first; this service gets its own.
+  await huda.getByRole('button', { name: 'This service needs a different approval: design one' }).click();
   await expect(huda.getByRole('region', { name: 'Approval flow diagram' })).toBeVisible();
   await huda.getByRole('button', { name: 'Add stage' }).click();
   await huda.getByLabel('Stage name (English)').fill('Procurement');
@@ -83,6 +85,8 @@ test('Studio: build, check, review and publish a new service; it appears under S
   await huda.getByLabel('Stage key').fill('procurement');
   await pickOption(huda, /^Approver/, /^A group$/);
   await pickOption(huda, /^Group/, /Procurement/);
+  await huda.getByRole('combobox', { name: 'Deadline' }).click();
+  await huda.getByRole('option', { name: 'A time for this stage only' }).click();
   await huda.getByLabel('Time to decide (working hours)').fill('8');
   await shot(huda, 's06-workflow-designer');
   await expectAccessible(huda, 'workflow designer');
@@ -117,7 +121,10 @@ test('Studio: build, check, review and publish a new service; it appears under S
   await layla.getByRole('searchbox', { name: 'البحث في الخدمات' }).fill('كروت');
   await expect(layla.getByRole('main').getByRole('link', { name: new RegExp(`^بطاقات العمل ${stamp}`) })).toBeVisible();
   await shot(layla, 's08-home-search-ar');
-  await layla.getByRole('main').getByRole('link', { name: new RegExp(`^بطاقات العمل ${stamp}`) }).click();
+  await layla
+    .getByRole('main')
+    .getByRole('link', { name: new RegExp(`^بطاقات العمل ${stamp}`) })
+    .click();
   await expect(layla.getByLabel(/عدد العلب/)).toBeVisible();
   await layla.getByLabel(/عدد العلب/).fill('2');
   await layla.getByLabel(/^التفاصيل/).fill('بطاقات باسمي ومسماي الجديد.');
@@ -212,4 +219,45 @@ test('A service not yet published is edited in its own change; New service refus
   await dialog.getByLabel('Category').fill('Administration');
   await expect(dialog.getByText(`A service with the key ${code} already exists.`, { exact: false })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Start designing' })).toBeDisabled();
+});
+
+test('Shared library: a named deadline is made once and picked by name on a stage', async ({ browser }, info) => {
+  test.skip(info.project.name === 'phone', 'one run is enough');
+  const omar = await signIn(browser, 'omar', 'en');
+  const name = `Quick ${Date.now().toString(36)}`;
+  await go(omar, '/studio/scenarios?tab=deadlines');
+  await expect(omar.getByRole('heading', { level: 1, name: 'Shared library' })).toBeVisible();
+  await omar.getByRole('button', { name: 'New deadline' }).click();
+  const dialog = omar.getByRole('dialog');
+  await dialog.getByLabel('Name (English)').fill(name);
+  await dialog.getByLabel('Time to decide').fill('6');
+  await dialog.getByLabel('Warn at').fill('60');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  const card = omar.getByRole('region', { name });
+  await expect(card).toContainText('6 working hours');
+  await expect(card).toContainText('60% of the time');
+  await expect(card).toContainText('Nobody (reminder only)');
+  await expectAccessible(omar, 'library deadlines');
+
+  // A designer picks it by name for a stage of a new service's approval.
+  const huda = await signIn(browser, 'huda', 'en');
+  await openMenuItem(huda, /Studio/);
+  await huda.getByRole('link', { name: /Case Workflow/ }).click();
+  await huda.getByRole('button', { name: 'New service' }).click();
+  const d = huda.getByRole('dialog');
+  await d
+    .getByLabel('Name', { exact: false })
+    .first()
+    .fill(`Badges ${Date.now().toString(36)}`);
+  await d.getByLabel('Category').fill('Administration');
+  await d.getByRole('button', { name: 'Start designing' }).click();
+  await huda.getByLabel(/Reference prefix/).fill('bd');
+  for (const n of ['Next: Who can request', 'Next: Form', 'Next: Approval']) await huda.getByRole('button', { name: n }).click();
+  await expect(huda.getByPlaceholder('Search by name')).toBeVisible();
+  await expectAccessible(huda, 'approval pick by name');
+  await huda.getByRole('button', { name: 'This service needs a different approval: design one' }).click();
+  await huda.getByRole('combobox', { name: 'Deadline' }).click();
+  await huda.getByRole('option', { name: new RegExp(`^${name}`) }).click();
+  await expect(huda.getByText(/From the shared library/)).toBeVisible();
+  await expect(huda.getByLabel('Time to decide (working hours)')).toHaveCount(0);
 });

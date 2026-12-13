@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
-import { ApprovalService, type DefinitionVersionView, validateSpec } from '../approval/public-api';
+import { ApprovalService, type DefinitionVersionView, type SlaPolicyInput, type SlaPolicyView, validateSpec } from '../approval/public-api';
 import { audienceInput, CatalogService, type FormVersionAdmin, serviceKeywords, type ServiceVersionAdmin, serviceVersionInput, TypeSettingsRegistry } from '../catalog/public-api';
 import { RendererService } from '../renderer/public-api';
 import { APP_CONFIG, type AppConfig } from '../shared/config/config';
@@ -30,7 +30,7 @@ export interface ScenarioView {
   name: string;
   appCode: string | null;
   shared: boolean;
-  published: { versionId: string; versionNo: number; publishedAt: string | null; stages: { name: string; nameAr?: string }[] } | null;
+  published: { versionId: string; versionNo: number; publishedAt: string | null; stages: { name: string; nameAr?: string; slaMinutes?: number; slaPolicyId?: string }[] } | null;
   /** The draft being changed, and the change request that holds it. */
   draft: { versionId: string; versionNo: number; changeId: string | null } | null;
   usedBy: { appCode: string; code: string; name: string; nameAr: string | null; versionNo: number; latest: boolean }[];
@@ -197,6 +197,28 @@ export class StudioService {
     };
   }
 
+  // ---------------------------------------------------------------- named deadlines (shared library)
+
+  /** Every Studio user reads the library (stage pickers); only tenant-wide Studio admins change it. */
+  async slaPolicies(): Promise<SlaPolicyView[]> {
+    if (!(await this.isTenantAdmin())) await this.requireSomeRole();
+    return this.approvals.listSlaPolicies();
+  }
+
+  async createSlaPolicy(input: SlaPolicyInput): Promise<SlaPolicyView> {
+    await this.require('admin', null);
+    const p = await this.approvals.createSlaPolicy(input);
+    await this.audit('sla_policy_created', { appCode: null, detail: { id: p.id, name: p.name } });
+    return p;
+  }
+
+  async updateSlaPolicy(id: string, input: SlaPolicyInput): Promise<SlaPolicyView> {
+    await this.require('admin', null);
+    const p = await this.approvals.updateSlaPolicy(id, input);
+    await this.audit('sla_policy_changed', { appCode: null, detail: { id, name: p.name } });
+    return p;
+  }
+
   /** Registered applications the user may work on, with their task classes and service counts. */
   async apps(): Promise<{ code: string; name: string; nameAr: string | null; description: string; defaultStates: unknown; classes: { sysClassName: string; label: string; numberPrefix: string }[]; services: number; openChanges: number }[]> {
     const { tenantId, userId } = user();
@@ -349,7 +371,12 @@ export class StudioService {
           versionId: published.id,
           versionNo: published.versionNo,
           publishedAt: published.publishedAt,
-          stages: published.spec.stages.map((s) => ({ name: s.name, ...(s.nameAr ? { nameAr: s.nameAr } : {}) })),
+          stages: published.spec.stages.map((s) => ({
+            name: s.name,
+            ...(s.nameAr ? { nameAr: s.nameAr } : {}),
+            ...(s.slaMinutes ? { slaMinutes: s.slaMinutes } : {}),
+            ...(s.slaPolicyId ? { slaPolicyId: s.slaPolicyId } : {}),
+          })),
         },
         draft: draft && { versionId: draft.id, versionNo: draft.versionNo, changeId: await this.changeOfItem('approval', draft.id) },
         usedBy: usedBy.sort((a, b) => a.name.localeCompare(b.name)),
@@ -1090,6 +1117,13 @@ export class StudioService {
   private async requireAny(app: string | null, service: string | null = null): Promise<void> {
     for (const r of ['designer', 'publisher', 'auditor'] as const) if (await this.has(r, app, service)) return;
     throw forbidden('studio_access_required', 'You have no Studio access to this app');
+  }
+
+  /** Any Studio grant at all, whatever its scope. */
+  private async requireSomeRole(): Promise<void> {
+    const { tenantId, userId } = user();
+    const { rowCount } = await currentTx().query(`SELECT 1 FROM app.studio_grants($1, $2, now()) LIMIT 1`, [tenantId, userId]);
+    if (!rowCount) throw forbidden('studio_access_required', 'You have no Studio access');
   }
 
   private async requireAuditOrAny(app: string): Promise<void> {

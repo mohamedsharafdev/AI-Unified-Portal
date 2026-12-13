@@ -79,10 +79,10 @@ describe('Approval scenarios', () => {
     const flows = await get('designer', '/studio/apps/cw/workflows');
     const v1 = flows.find((f: { code: string }) => f.code === 'manager-only');
     const c = await post('designer', '/studio/apps/cw/changes', { title: 'Two services' }, 201);
-    let ch = await post('designer', `/studio/changes/${c.id}/forms`, { code: 'item-form', name: 'Item', schema: form }, 201);
+    const ch = await post('designer', `/studio/changes/${c.id}/forms`, { code: 'item-form', name: 'Item', schema: form }, 201);
     const formId = ch.items.find((i: { kind: string }) => i.kind === 'form').versionId;
     for (const code of ['chairs', 'desks']) {
-      ch = await post('designer', `/studio/changes/${c.id}/services`, {
+      await post('designer', `/studio/changes/${c.id}/services`, {
         code, sysClassName: 'workflow_case', name: code === 'chairs' ? 'Chairs' : 'Desks', category: 'Office',
         formVersionId: formId, approvalDefinitionVersionId: v1.id, payload: { audience: [{ kind: 'everyone' }] },
       }, 201);

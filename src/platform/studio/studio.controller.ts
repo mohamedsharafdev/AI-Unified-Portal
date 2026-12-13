@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { parseBody } from '../shared/http/validation';
+import { slaPolicyInput } from '../approval/public-api';
 import { type ItemKind, StudioService } from './studio.service';
 
 const kind = z.enum(['form', 'approval', 'service']);
@@ -59,6 +60,21 @@ export class StudioController {
   @Get('scenarios')
   scenarios() {
     return this.studio.scenarios();
+  }
+
+  @Get('sla-policies')
+  slaPolicies() {
+    return this.studio.slaPolicies();
+  }
+
+  @Post('sla-policies')
+  createSlaPolicy(@Body() body: unknown) {
+    return this.studio.createSlaPolicy(parseBody(slaPolicyInput, body));
+  }
+
+  @Put('sla-policies/:id')
+  updateSlaPolicy(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.studio.updateSlaPolicy(id, parseBody(slaPolicyInput, body));
   }
 
   @Post('apps/:app/scenarios/:code/update-services')

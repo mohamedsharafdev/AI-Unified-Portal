@@ -240,6 +240,31 @@ describe('approval engine (contract: test_dummy class)', () => {
     ).rejects.toMatchObject({ constraint: 'approval_definition_version_frozen' });
   });
 
+  it('takes a named deadline (SLA policy) from the shared library when a request starts, live', async () => {
+    const { rows } = await pool('app_migrator').query<{ id: string }>(
+      `INSERT INTO app.sla_policy (tenant_id, name, name_ar, target_minutes, warning_percent, escalation)
+       VALUES ($1, 'Urgent', 'عاجلة', 240, 50, $2) RETURNING id`,
+      [t.tenantId, JSON.stringify([{ type: 'user', userId: u.director }])],
+    );
+    const policyId = rows[0]!.id;
+    const vp = await publish({ stages: [{ key: 'manager', name: 'Line manager', approvers: [{ type: 'manager_of_requester' }], slaPolicyId: policyId }] }, 'named-sla');
+    const taskId = await newTask();
+    const { stepId } = await start(taskId, 100, vp);
+    const opened = (await lastEvents(taskId, 'approval.step_opened')).at(-1)!;
+    expect(opened.payload).toMatchObject({ sla_minutes: 240, sla_warning_percent: 50 });
+    // The policy's escalation applies to the stage.
+    expect(await asWorker(t, () => approvals.escalateStep(stepId))).toBe(true);
+    expect((await asUser(t, u.director!, () => approvals.inbox())).some((i) => i.stepId === stepId)).toBe(true);
+    // The library lists where it is used.
+    const list = await asUser(t, t.bob, () => approvals.listSlaPolicies());
+    expect(list.find((p) => p.id === policyId)).toMatchObject({ name: 'Urgent', targetMinutes: 240, usedBy: [{ code: 'named-sla', name: 'Purchase' }] });
+    // A change to the policy reaches the next request on the same published version.
+    await pool('app_migrator').query(`UPDATE app.sla_policy SET target_minutes = 120 WHERE tenant_id = $1 AND id = $2`, [t.tenantId, policyId]);
+    const next = await newTask();
+    await start(next, 100, vp);
+    expect((await lastEvents(next, 'approval.step_opened')).at(-1)!.payload).toMatchObject({ sla_minutes: 120 });
+  });
+
   it('lets approvers see the task through RLS only while they are (or were) approvers', async () => {
     const taskId = await newTask();
     await start(taskId, 100);

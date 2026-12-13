@@ -1,10 +1,58 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { z } from 'zod';
 import type { PoolClient } from 'pg';
 import { currentDbContext, currentTx } from '../shared/database/request-context';
 import { emitEvent, isPgError } from '../shared/database/sql';
 import { conflict, forbidden, invalid, notFound } from '../shared/errors/domain-error';
 import { compileCached } from '../shared/expression/expression';
-import { type ApprovalSnapshot, type ApprovalSpec, type ApproverRule, type SnapshotStage, routeFor, type SpecIssue, validateSpec } from './approval-spec';
+import {
+  type ApprovalSnapshot,
+  type ApprovalSpec,
+  type ApproverRule,
+  approverRuleSchema,
+  type SnapshotStage,
+  routeFor,
+  type SpecIssue,
+  validateSpec,
+} from './approval-spec';
+
+/** A named deadline in the Studio's shared library (app.sla_policy). */
+export interface SlaPolicyView {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  targetMinutes: number;
+  warningPercent: number;
+  /** Approver rules added when the deadline passes; null = a reminder only. */
+  escalation: ApproverRule[] | null;
+  active: boolean;
+  /** Published approvals with a stage that uses it. */
+  usedBy: { code: string; name: string }[];
+  version: number;
+}
+
+export const slaPolicyInput = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    nameAr: z.string().trim().min(1).max(100).nullable().optional(),
+    targetMinutes: z.number().int().min(1).max(525_600),
+    warningPercent: z.number().int().min(1).max(99).default(75),
+    escalation: z.array(approverRuleSchema).min(1).max(10).nullable().default(null),
+    active: z.boolean().default(true),
+  })
+  .strict();
+export type SlaPolicyInput = z.infer<typeof slaPolicyInput>;
+
+interface SlaPolicyRow {
+  id: string;
+  name: string;
+  name_ar: string | null;
+  target_minutes: number;
+  warning_percent: number;
+  escalation: ApproverRule[] | null;
+  active: boolean;
+  version: number;
+}
 
 export interface DefinitionVersionView {
   id: string;
@@ -423,6 +471,9 @@ export class ApprovalService {
       const resolve = (rules: ApproverRule[]) =>
         this.resolveApprovers(tx, tenantId, rules, input.requesterId, requester.rows[0]!.manager_id, evalContext);
       const approvers = await resolve(routeFor(s, evalContext).approvers);
+      // A named deadline gives the stage its time, warning and (unless the stage has its own) escalation.
+      const policy = s.slaPolicyId ? await this.slaPolicy(tx, tenantId, s.slaPolicyId) : null;
+      const escalation = s.escalation?.approvers ?? policy?.escalation ?? null;
       if (approvers.length === 0) {
         throw invalid('approval_no_approvers', `Stage '${s.key}' has no eligible approvers (the requester cannot approve their own request)`);
       }
@@ -433,11 +484,12 @@ export class ApprovalService {
         ...(s.nameAr ? { nameAr: s.nameAr } : {}),
         rule: s.rule,
         approvers,
-        escalationApprovers: s.escalation ? await resolve(s.escalation.approvers) : [],
+        escalationApprovers: escalation ? await resolve(escalation) : [],
         commentRequired: s.commentRequired,
         onReturn: s.onReturn,
         pauseSlaOnReturn: s.pauseSlaOnReturn,
-        slaMinutes: s.slaMinutes ?? null,
+        slaMinutes: policy ? policy.target_minutes : (s.slaMinutes ?? null),
+        ...(policy ? { slaWarningPercent: policy.warning_percent, slaPolicyName: policy.name } : {}),
       });
     }
     if (stages.length === 0) throw invalid('approval_no_stages', 'No stage applies to this request');
@@ -933,6 +985,7 @@ export class ApprovalService {
       round,
       approvers: stage.approvers,
       sla_minutes: stage.slaMinutes,
+      sla_warning_percent: stage.slaWarningPercent ?? null,
     });
     return stepId;
   }
@@ -965,6 +1018,77 @@ export class ApprovalService {
   }
 
   /** Resolves approver rules to active user ids, excluding the requester (separation of duties). */
+  // ---------------------------------------------------------------- named deadlines (SLA policies)
+
+  async listSlaPolicies(): Promise<SlaPolicyView[]> {
+    const tx = currentTx();
+    const { tenantId } = currentDbContext();
+    const { rows } = await tx.query<SlaPolicyRow & { used_by: { code: string; name: string }[] }>(
+      `SELECT p.id, p.name, p.name_ar, p.target_minutes, p.warning_percent, p.escalation, p.active, p.version,
+              coalesce((SELECT jsonb_agg(DISTINCT jsonb_build_object('code', d.code, 'name', d.name))
+                          FROM app.approval_definition_version v
+                          JOIN app.approval_definition d ON d.tenant_id = v.tenant_id AND d.id = v.definition_id
+                         WHERE v.tenant_id = p.tenant_id AND v.status = 'published'
+                           AND v.spec -> 'stages' @> jsonb_build_array(jsonb_build_object('slaPolicyId', p.id::text))), '[]'::jsonb) AS used_by
+         FROM app.sla_policy p WHERE p.tenant_id = $1 ORDER BY p.target_minutes, p.name`,
+      [tenantId],
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      nameAr: r.name_ar,
+      targetMinutes: r.target_minutes,
+      warningPercent: r.warning_percent,
+      escalation: r.escalation,
+      active: r.active,
+      usedBy: r.used_by,
+      version: r.version,
+    }));
+  }
+
+  async createSlaPolicy(input: SlaPolicyInput): Promise<SlaPolicyView> {
+    const tx = currentTx();
+    const { tenantId, userId } = currentDbContext();
+    try {
+      const { rows } = await tx.query<{ id: string }>(
+        `INSERT INTO app.sla_policy (tenant_id, name, name_ar, target_minutes, warning_percent, escalation, active, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+        [tenantId, input.name, input.nameAr ?? null, input.targetMinutes, input.warningPercent, input.escalation ? JSON.stringify(input.escalation) : null, input.active, userId],
+      );
+      return (await this.listSlaPolicies()).find((p) => p.id === rows[0]!.id)!;
+    } catch (e) {
+      if (isPgError(e, '23505')) throw conflict('sla_policy_name_taken', 'A deadline with this name already exists');
+      throw e;
+    }
+  }
+
+  async updateSlaPolicy(id: string, input: SlaPolicyInput): Promise<SlaPolicyView> {
+    const tx = currentTx();
+    const { tenantId } = currentDbContext();
+    try {
+      const r = await tx.query(
+        `UPDATE app.sla_policy SET name = $3, name_ar = $4, target_minutes = $5, warning_percent = $6, escalation = $7, active = $8,
+                version = version + 1, updated_at = now()
+          WHERE tenant_id = $1 AND id = $2`,
+        [tenantId, id, input.name, input.nameAr ?? null, input.targetMinutes, input.warningPercent, input.escalation ? JSON.stringify(input.escalation) : null, input.active],
+      );
+      if (!r.rowCount) throw notFound('Deadline');
+    } catch (e) {
+      if (isPgError(e, '23505')) throw conflict('sla_policy_name_taken', 'A deadline with this name already exists');
+      throw e;
+    }
+    return (await this.listSlaPolicies()).find((p) => p.id === id)!;
+  }
+
+  /** The named deadline a stage points at; an unknown or switched-off one gives the stage no deadline. */
+  private async slaPolicy(tx: PoolClient, tenantId: string, id: string): Promise<SlaPolicyRow | null> {
+    const { rows } = await tx.query<SlaPolicyRow>(
+      `SELECT id, name, name_ar, target_minutes, warning_percent, escalation, active, version FROM app.sla_policy WHERE tenant_id = $1 AND id = $2 AND active`,
+      [tenantId, id],
+    );
+    return rows[0] ?? null;
+  }
+
   private async resolveApprovers(
     tx: PoolClient,
     tenantId: string,

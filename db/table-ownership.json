@@ -39,7 +39,8 @@
       "approval_instance",
       "approval_step",
       "approval_step_approver",
-      "approval_decision"
+      "approval_decision",
+      "sla_policy"
     ],
     "platform/delegation": [
       "delegation"
