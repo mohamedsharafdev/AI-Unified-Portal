@@ -336,3 +336,11 @@
     font-weight: 600;
   }
 }
+
+/* The official number in its field: compact, so SHORT/YEAR/0000 fits whole. */
+.referenceNo {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: rem(13px);
+  letter-spacing: 0;
+  padding-inline: 10px;
+}

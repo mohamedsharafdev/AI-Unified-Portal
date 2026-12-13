@@ -508,7 +508,9 @@ function MemoScreen({ m }: { m: MemoView }) {
                 value={m.referenceNo ?? ''}
                 placeholder={t('cts.details.referenceHint')}
                 readOnly
-                classNames={{ input: classes.locked }}
+                // A number reads left to right, whole, in either language.
+                dir={m.referenceNo ? 'ltr' : undefined}
+                classNames={{ input: `${classes.locked} ${m.referenceNo ? classes.referenceNo : ''}` }}
               />
             </div>
             <TextInput
