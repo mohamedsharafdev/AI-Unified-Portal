@@ -1889,7 +1889,7 @@
       "subtitle": "Letterheads as Word files. Memos are written on them: the letterhead stays the same on every page and at every stage, and only the body changes.",
       "add": "Add a template",
       "empty": "No templates yet. Memos start on a plain page until you add one.",
-      "added": "Template added. Give it a name and choose who may use it.",
+      "added": "Template added. Check which memo field goes in each of its places.",
       "saved": "Template saved",
       "replaced": "Word file replaced. New memos start on it.",
       "removed": "Template removed",
@@ -1911,7 +1911,41 @@
       "alwaysActive": "Always in use",
       "howTitle": "Preparing a template in Word",
       "how": "Write these marks where the details go; the portal fills them in and keeps them read-only in Word:",
-      "howBody": "Put {{body}} in a paragraph of its own where the memo is written: only that part can be changed in Word, and it starts empty. Without {{body}}, the details and an empty body are added under the letterhead."
+      "howBody": "Put {{body}} in a paragraph of its own where the memo is written: only that part can be changed in Word, and it starts empty. Without {{body}}, the details and an empty body are added under the letterhead.",
+      "mapping": "Field mapping",
+      "mappingTitle": "Field mapping: {{name}}",
+      "mappingHint": "The places this Word file marks with bookmarks, in page order. Choose the memo field each one holds; the preview shows each place with its number.",
+      "showPlace": "Show place {{n}} in the preview",
+      "fieldFor": "Field for place {{n}} ({{name}})",
+      "beside": "Next to",
+      "part": {
+        "header": "Header",
+        "body": "Page",
+        "footer": "Footer"
+      },
+      "fields": {
+        "from": "From",
+        "to": "To",
+        "date": "Date",
+        "reference": "Reference",
+        "subject": "Subject",
+        "author": "Prepared by",
+        "designated": "Attention of",
+        "body": "Memo text",
+        "none": "Not used"
+      },
+      "twice": "Mapped to more than one place: {{fields}}. Each place gets the same value.",
+      "bodyAt": {
+        "mark": "Memo text: where {{body}} is written in the file.",
+        "bookmark": "Memo text: at the place mapped to \"Memo text\".",
+        "page": "Memo text: the whole page, under the header. Only that part can be changed in Word.",
+        "added": "Nothing is mapped yet: the details and the memo text are added under the letterhead."
+      },
+      "mappedCount": "{{count}} of {{total}} places mapped",
+      "mappingSaved": "Field mapping saved",
+      "marksFound": "Marks typed in the file (filled in as they are):",
+      "noPlaces": "This Word file has no bookmarks yet. In Word, put the cursor where a value goes and choose Insert > Bookmark (or type a mark such as {{mark}}), then replace the file here.",
+      "mappedBadge": "{{count}} fields mapped"
     }
   },
   "cw": {

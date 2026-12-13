@@ -166,6 +166,26 @@ export class CtsController {
     return new StreamableFile(f.data, { type: DOCX_TYPE, disposition: `attachment; filename*=UTF-8''${encodeURIComponent(f.fileName)}` });
   }
 
+  /** The template's bookmarks (with their labels and likely fields) and marks, and how they are mapped. */
+  @Get('memo-templates/:tid/places')
+  templatePlaces(@Param('tid', ParseUUIDPipe) tid: string) {
+    return this.word.templatePlaces(tid);
+  }
+
+  /** The template as a PDF with the mapping being edited written in (?map= the mapping as JSON, &focus= a bookmark, &lang=ar|en). */
+  @Get('memo-templates/:tid/preview')
+  async templatePreview(@Param('tid', ParseUUIDPipe) tid: string, @Query('map') map?: string, @Query('focus') focus?: string, @Query('lang') lang?: string) {
+    let fieldMap: unknown;
+    try {
+      fieldMap = map ? JSON.parse(map) : {};
+    } catch {
+      fieldMap = null;
+    }
+    const pdf = await this.memos.templatePreview(tid, { fieldMap, focus: focus || undefined, lang: lang === 'ar' ? 'ar' : 'en' });
+    if (!pdf) throw new ServiceUnavailableException({ code: 'preview_unavailable', message: 'The preview cannot be made right now' });
+    return new StreamableFile(pdf, { type: 'application/pdf' });
+  }
+
   @Post('memo-templates')
   async createTemplate(@Req() req: Request, @Query('name') name?: string, @Query('nameAr') nameAr?: string, @Query('fileName') fileName?: string) {
     return this.word.createTemplate({ name, nameAr, fileName }, await readBody(req));

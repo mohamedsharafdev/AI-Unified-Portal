@@ -28,6 +28,8 @@
     "GET /api/v1/cts/letters/:id/word",
     "GET /api/v1/cts/memo-templates",
     "GET /api/v1/cts/memo-templates/:tid/file",
+    "GET /api/v1/cts/memo-templates/:tid/places",
+    "GET /api/v1/cts/memo-templates/:tid/preview",
     "GET /api/v1/cts/parties",
     "GET /api/v1/cts/summaries",
     "GET /api/v1/cts/units",

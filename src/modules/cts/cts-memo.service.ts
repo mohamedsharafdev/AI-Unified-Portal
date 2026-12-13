@@ -3,12 +3,14 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { z } from 'zod';
 import { ApprovalService } from '../../platform/approval/public-api';
 import { CatalogService } from '../../platform/catalog/public-api';
-import { detectLanguage, libreOfficePdf, type PdfConverter, renderDocx, type SignatureTable } from '../../platform/documents/public-api';
+import { detectLanguage, libreOfficePdf, type PdfConverter, readPlaceholders, renderDocx, type SignatureTable } from '../../platform/documents/public-api';
 import { APP_CONFIG, type AppConfig } from '../../platform/shared/config/config';
 import { currentDbContext, currentTx } from '../../platform/shared/database/request-context';
 import { conflict, forbidden, invalid, notFound } from '../../platform/shared/errors/domain-error';
+import { parseBody } from '../../platform/shared/http/validation';
 import { CtsWordService } from './cts-word.service';
 import { qrPng, verifyUrl, withMemoFooter } from './cts-qr';
+import { cleanMap, mappingPreview, MEMO_FIELDS } from './cts-template-map';
 
 export const CTS_PDF_CONVERTER = Symbol('CTS_PDF_CONVERTER');
 
@@ -319,8 +321,38 @@ export class CtsMemoService {
       PRINT_VERIFY_QR && code
         ? { png: await qrPng(verifyUrl(this.portalUrl, code)), caption: ar ? `امسح للتحقق · ${memo.referenceNo}` : `Scan to verify · ${memo.referenceNo}` }
         : undefined;
-    const docx = withMemoFooter(renderDocx(file.data, values, table), { preparedBy: `${ar ? 'إعداد' : 'Prepared by'}: ${preparer}`, qr }, ar);
+    const filled = renderDocx(file.data, values, table);
+    // A template that prints the preparer itself ({{author}}, e.g. in its footer) gets no second line.
+    const ownPreparer = readPlaceholders(file.data).includes('author');
+    const docx = ownPreparer && !qr ? filled : withMemoFooter(filled, { preparedBy: ownPreparer ? '' : `${ar ? 'إعداد' : 'Prepared by'}: ${preparer}`, qr }, ar);
     const pdf = await this.toPdf(docx);
+    if (pdf) {
+      this.previews.set(key, pdf);
+      if (this.previews.size > CACHE_SIZE) this.previews.delete(this.previews.keys().next().value!);
+    }
+    return pdf;
+  }
+
+  /**
+   * Studio > Memo templates: the template as a PDF with each bookmark's number and mapped field
+   * written in (the mapping being edited, before it is saved); null when no PDF converter is installed.
+   */
+  async templatePreview(templateId: string, input: unknown): Promise<Buffer | null> {
+    const a = parseBody(
+      z
+        .object({
+          fieldMap: z.record(z.string().min(1).max(80), z.enum(MEMO_FIELDS)).default({}),
+          focus: z.string().max(80).optional(),
+          lang: z.enum(['ar', 'en']).default('en'),
+        })
+        .strict(),
+      input ?? {},
+    );
+    const file = await this.word.templateFile(templateId);
+    const key = createHash('sha256').update(file.data).update(JSON.stringify(a)).digest('hex');
+    const cached = this.previews.get(key);
+    if (cached) return cached;
+    const pdf = await this.toPdf(Buffer.from(mappingPreview(file.data, cleanMap(a.fieldMap), a.lang, a.focus)));
     if (pdf) {
       this.previews.set(key, pdf);
       if (this.previews.size > CACHE_SIZE) this.previews.delete(this.previews.keys().next().value!);
@@ -417,6 +449,8 @@ export class CtsMemoService {
         };
       }),
       empty: '',
+      // About 1 cm between the table and the page's foot, so it does not sit on the footer.
+      lift: 567,
     };
   }
 

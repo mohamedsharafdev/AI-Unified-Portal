@@ -1,5 +1,5 @@
 import { Badge, Button, Card, Code, FileButton, Group, Menu, Modal, MultiSelect, Stack, Switch, Text, TextInput } from '@mantine/core';
-import { IconDots, IconDownload, IconFilePlus, IconPencil, IconReplace, IconStar, IconTrash, IconUpload } from '@tabler/icons-react';
+import { IconBookmark, IconDots, IconDownload, IconFilePlus, IconPencil, IconReplace, IconStar, IconTrash, IconUpload } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +13,7 @@ import { errorMessage, QueryState } from '../../components/QueryState';
 import { useCtsUnits } from '../../features/cts/RecipientPicker';
 import classes from '../Studio.module.css';
 import { Muted, usePeopleAdmin } from './AdminShared';
+import { type FieldMap, MemoTemplateMapping } from './MemoTemplateMapping';
 
 export interface MemoTemplate {
   id: string;
@@ -25,6 +26,8 @@ export interface MemoTemplate {
   updatedAt: string;
   updatedBy: string;
   sizeBytes: number;
+  /** Which memo field each of the Word file's bookmarks holds. */
+  fieldMap: FieldMap;
 }
 
 const KEY = ['cts', 'memo-templates'];
@@ -38,13 +41,14 @@ const DOCX = '.docx,application/vnd.openxmlformats-officedocument.wordprocessing
 const MARKS = ['from', 'to', 'date', 'reference', 'subject', 'body'];
 
 export function MemoTemplatesPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { api } = useSession();
   const qc = useQueryClient();
   const { admin, loading } = usePeopleAdmin();
   const q = useQuery({ queryKey: KEY, queryFn: () => api.get<MemoTemplate[]>('/cts/memo-templates'), enabled: admin });
   const [busy, setBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState<MemoTemplate | null>(null);
+  const [mapping, setMapping] = useState<MemoTemplate | null>(null);
 
   const act = async (k: string, fn: () => Promise<unknown>, done: string) => {
     setBusy(k);
@@ -67,7 +71,8 @@ export function MemoTemplatesPage() {
       () => api.post<MemoTemplate>(`/cts/memo-templates?fileName=${encodeURIComponent(f.name)}&name=${encodeURIComponent(name)}`, f),
       t('studio.memoTemplates.added'),
     )) as MemoTemplate | null;
-    if (made) setEditing(made);
+    // Straight to the field mapping: the likely fields are already chosen, to be checked.
+    if (made) setMapping(made);
   };
 
   return (
@@ -124,6 +129,7 @@ export function MemoTemplatesPage() {
                 tpl={tpl}
                 busy={busy}
                 onEdit={() => setEditing(tpl)}
+                onMap={() => setMapping(tpl)}
                 onDefault={() =>
                   void act(`def-${tpl.id}`, () => api.put(`/cts/memo-templates/${tpl.id}`, { isDefault: true }), t('studio.memoTemplates.defaultSet'))
                 }
@@ -140,6 +146,19 @@ export function MemoTemplatesPage() {
             ))}
           </div>
         </QueryState>
+      )}
+      {mapping && (
+        <MemoTemplateMapping
+          templateId={mapping.id}
+          name={(i18n.language === 'ar' && mapping.nameAr) || mapping.name}
+          onClose={() => setMapping(null)}
+          onSave={(fieldMap) =>
+            void act('map', () => api.put(`/cts/memo-templates/${mapping.id}`, { fieldMap }), t('studio.memoTemplates.mappingSaved')).then(
+              (r) => r && setMapping(null),
+            )
+          }
+          saving={busy === 'map'}
+        />
       )}
       {editing && (
         <EditTemplate
@@ -159,6 +178,7 @@ function TemplateCard({
   tpl,
   busy,
   onEdit,
+  onMap,
   onDefault,
   onReplace,
   onActive,
@@ -167,6 +187,7 @@ function TemplateCard({
   tpl: MemoTemplate;
   busy: string | null;
   onEdit: () => void;
+  onMap: () => void;
   onDefault: () => void;
   onReplace: (f: File) => void;
   onActive: (on: boolean) => void;
@@ -217,6 +238,9 @@ function TemplateCard({
               </Button>
             </Menu.Target>
             <Menu.Dropdown>
+              <Menu.Item leftSection={<IconBookmark size={15} />} onClick={onMap}>
+                {t('studio.memoTemplates.mapping')}
+              </Menu.Item>
               <Menu.Item leftSection={<IconPencil size={15} />} onClick={onEdit}>
                 {t('studio.memoTemplates.edit')}
               </Menu.Item>
@@ -241,6 +265,13 @@ function TemplateCard({
               </Menu.Item>
             </Menu.Dropdown>
           </Menu>
+        </Group>
+        <Group gap={6}>
+          <Button variant="light" size="compact-sm" leftSection={<IconBookmark size={14} />} onClick={onMap}>
+            {Object.keys(tpl.fieldMap ?? {}).length
+              ? t('studio.memoTemplates.mappedBadge', { count: Object.keys(tpl.fieldMap).length })
+              : t('studio.memoTemplates.mapping')}
+          </Button>
         </Group>
         <Group gap={6}>
           <Text size="sm" c="var(--app-text-muted)">

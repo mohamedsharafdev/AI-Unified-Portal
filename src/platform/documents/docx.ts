@@ -166,6 +166,8 @@ export interface SignatureTable {
   rows: SignerRow[];
   /** Shown in one row when nobody signed (e.g. a request approved without approvers). */
   empty: string;
+  /** Space kept under the table, above the page's foot (twips); the table sits on the page's bottom margin without it. */
+  lift?: number;
 }
 
 const NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -210,6 +212,12 @@ function signatureTableXml(t: SignatureTable, fonts = ''): string {
   const title =
     `<w:tr><w:trPr><w:cantSplit/></w:trPr><w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/><w:gridSpan w:val="${cols.length}"/><w:tcBorders>${nil}</w:tcBorders></w:tcPr>` +
     `<w:p>${pPr()}${run(t.title, true, 22)}</w:p></w:tc></w:tr>`;
+  // The space under the table: a last row with no borders but the line above it (the floating table keeps its place at the bottom).
+  const open = ['left', 'right', 'start', 'end', 'bottom'].map((side) => `<w:${side} w:val="nil"/>`).join('');
+  const spacer = t.lift
+    ? `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${Math.round(t.lift)}" w:hRule="exact"/></w:trPr><w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/><w:gridSpan w:val="${cols.length}"/><w:tcBorders>${open}</w:tcBorders></w:tcPr>` +
+      `<w:p>${pPr()}<w:r><w:rPr><w:sz w:val="2"/></w:rPr></w:r></w:p></w:tc></w:tr>`
+    : '';
   // Floats at the bottom of the page, inside the page margins (so the margin is the space under it),
   // whatever the length of the text above; the text flows around it and never under it.
   const float =
@@ -219,7 +227,7 @@ function signatureTableXml(t: SignatureTable, fonts = ''): string {
     `<w:tbl><w:tblPr>${float}${rtl ? '<w:bidiVisual/>' : ''}<w:tblW w:w="${width}" w:type="dxa"/><w:jc w:val="center"/>` +
     `<w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')}</w:tblBorders>` +
     `<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr>` +
-    `<w:tblGrid>${cols.map((c) => `<w:gridCol w:w="${c.w}"/>`).join('')}</w:tblGrid>${title}${head}${rows}</w:tbl>` +
+    `<w:tblGrid>${cols.map((c) => `<w:gridCol w:w="${c.w}"/>`).join('')}</w:tblGrid>${title}${head}${rows}${spacer}</w:tbl>` +
     // A floating table needs a paragraph after it; keep it tiny so it never adds a page.
     `<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>`
   );
@@ -248,9 +256,17 @@ export function renderDocx(template: Uint8Array, values: Record<string, string>,
   return zipSync(files, { level: 6 });
 }
 
-/** The template's language from its text, placeholders left out: Arabic when most letters are Arabic. */
+/** The template's language from its text, placeholders left out: Arabic when most letters are Arabic (header and footer count when the page has no words). */
 export function detectLanguage(docx: Uint8Array): 'ar' | 'en' {
-  const text = bodyText(docx).replace(PLACEHOLDER, '');
+  let text = bodyText(docx).replace(PLACEHOLDER, '');
+  // A page with no words of its own (a letterhead whose text is in its header and footer): those decide.
+  if (!/[\u0600-\u06FFA-Za-z]/.test(text)) {
+    const files = open(docx);
+    text = parts(files)
+      .map((p) => scan(strFromU8(files[p]!)).text)
+      .join('\n')
+      .replace(PLACEHOLDER, '');
+  }
   const ar = (text.match(/[\u0600-\u06FF]/g) ?? []).length;
   const latin = (text.match(/[A-Za-z]/g) ?? []).length;
   return ar >= latin ? 'ar' : 'en';

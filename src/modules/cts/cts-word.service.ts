@@ -7,6 +7,7 @@ import { APP_CONFIG, type AppConfig } from '../../platform/shared/config/config'
 import { DatabaseService } from '../../platform/shared/database/database.service';
 import { currentDbContext, currentTx, type DbContext } from '../../platform/shared/database/request-context';
 import { conflict, forbidden, invalid, notFound } from '../../platform/shared/errors/domain-error';
+import { cleanMap, type FieldMap, marksIn, MEMO_FIELDS, suggestedMap, templatePlaces, type TemplatePlaces, writeMarks } from './cts-template-map';
 
 export const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const DOCX_MAX_BYTES = 10 * 1024 * 1024;
@@ -64,6 +65,8 @@ export interface MemoTemplateView {
   updatedAt: string;
   updatedBy: string;
   sizeBytes: number;
+  /** Which memo field each of the template's Word bookmarks holds. */
+  fieldMap: FieldMap;
 }
 
 interface TemplateRow {
@@ -77,9 +80,10 @@ interface TemplateRow {
   updated_at: Date;
   updated_by: string;
   size: number;
+  field_map: FieldMap;
 }
 
-const TEMPLATE_COLS = 'id, name, name_ar, file_name, is_default, unit_ids, active, updated_at, updated_by, octet_length(data) AS size';
+const TEMPLATE_COLS = 'id, name, name_ar, file_name, is_default, unit_ids, active, updated_at, updated_by, octet_length(data) AS size, field_map';
 
 /** A template is open to a memo (c) when it names no department, or the memo's department or one above it. */
 const OPEN_TO_UNIT = `(t.unit_ids = '{}' OR t.unit_ids && ARRAY(
@@ -91,7 +95,7 @@ const OPEN_TO_UNIT = `(t.unit_ids = '{}' OR t.unit_ids && ARRAY(
 function templateView(r: TemplateRow): MemoTemplateView {
   return {
     id: r.id, name: r.name, nameAr: r.name_ar, fileName: r.file_name, isDefault: r.is_default, unitIds: r.unit_ids, active: r.active,
-    updatedAt: r.updated_at.toISOString(), updatedBy: r.updated_by, sizeBytes: r.size,
+    updatedAt: r.updated_at.toISOString(), updatedBy: r.updated_by, sizeBytes: r.size, fieldMap: r.field_map ?? {},
   };
 }
 
@@ -254,15 +258,15 @@ export class CtsWordService {
    * its department), else the plain starter page.
    */
   private async starter(id: string): Promise<{ data: Buffer; templateId: string | null }> {
-    const { rows } = await currentTx().query<{ id: string; data: Buffer }>(
-      `SELECT t.id, t.data FROM app.cts_correspondence c
+    const { rows } = await currentTx().query<{ id: string; data: Buffer; field_map: FieldMap }>(
+      `SELECT t.id, t.data, t.field_map FROM app.cts_correspondence c
          JOIN app.cts_memo_template t ON t.tenant_id = c.tenant_id AND t.active
           AND (t.id = c.memo_template_id OR (c.memo_template_id IS NULL AND t.is_default AND ${OPEN_TO_UNIT}))
         WHERE c.tenant_id = $1 AND c.id = $2
         ORDER BY (t.id = c.memo_template_id) DESC LIMIT 1`,
       [currentDbContext().tenantId, id],
     );
-    return rows[0] ? { data: Buffer.from(letterheadMemo(rows[0].data)), templateId: rows[0].id } : { data: Buffer.from(blankMemo()), templateId: null };
+    return rows[0] ? { data: Buffer.from(letterheadMemo(rows[0].data, rows[0].field_map)), templateId: rows[0].id } : { data: Buffer.from(blankMemo()), templateId: null };
   }
 
   /** Memo templates: all of them for Studio admins, the active ones for everyone else (never the files). */
@@ -281,7 +285,7 @@ export class CtsWordService {
     await this.readable(id);
     const { tenantId } = currentDbContext();
     const { rows } = await currentTx().query<TemplateRow>(
-      `SELECT t.id, t.name, t.name_ar, t.file_name, t.is_default, t.unit_ids, t.active, t.updated_at, t.updated_by, octet_length(t.data) AS size
+      `SELECT t.id, t.name, t.name_ar, t.file_name, t.is_default, t.unit_ids, t.active, t.updated_at, t.updated_by, octet_length(t.data) AS size, t.field_map
          FROM app.cts_correspondence c
          JOIN app.cts_memo_template t ON t.tenant_id = c.tenant_id AND t.active AND ${OPEN_TO_UNIT}
         WHERE c.tenant_id = $1 AND c.id = $2
@@ -341,6 +345,16 @@ export class CtsWordService {
     return { fileName: rows[0].file_name, data: rows[0].data };
   }
 
+  /** The places a template offers for the memo's fields (its bookmarks and marks), and how they are mapped. */
+  async templatePlaces(templateId: string): Promise<TemplatePlaces & { fieldMap: FieldMap }> {
+    const { rows } = await currentTx().query<{ data: Buffer; field_map: FieldMap }>(`SELECT data, field_map FROM app.cts_memo_template WHERE tenant_id = $1 AND id = $2`, [
+      currentDbContext().tenantId,
+      templateId,
+    ]);
+    if (!rows[0]) throw notFound('Memo template');
+    return { ...templatePlaces(rows[0].data), fieldMap: rows[0].field_map };
+  }
+
   /** Adds a template (tenant-wide Studio admins). The first one becomes the default. */
   async createTemplate(q: { name?: string; nameAr?: string; fileName?: string }, data: Buffer): Promise<MemoTemplateView> {
     await this.requireSettingsAdmin();
@@ -349,10 +363,11 @@ export class CtsWordService {
     const fileName = cleanFileName(q.fileName);
     const name = (q.name?.trim() || fileName.replace(/\.docx$/i, '')).slice(0, 120);
     const { rows } = await currentTx().query<TemplateRow>(
-      `INSERT INTO app.cts_memo_template (tenant_id, name, name_ar, file_name, data, updated_by, is_default)
-       VALUES ($1, $2, $3, $4, $5, $6, NOT EXISTS (SELECT 1 FROM app.cts_memo_template WHERE tenant_id = $1 AND is_default))
+      `INSERT INTO app.cts_memo_template (tenant_id, name, name_ar, file_name, data, updated_by, field_map, is_default)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, NOT EXISTS (SELECT 1 FROM app.cts_memo_template WHERE tenant_id = $1 AND is_default))
        RETURNING ${TEMPLATE_COLS}`,
-      [tenantId, name, q.nameAr?.trim() || null, fileName, data, userId],
+      // The bookmarks' likely fields are filled in; the admin checks them in the Studio.
+      [tenantId, name, q.nameAr?.trim() || null, fileName, data, userId, JSON.stringify(suggestedMap(data))],
     );
     return templateView(rows[0]!);
   }
@@ -367,6 +382,7 @@ export class CtsWordService {
         unitIds: z.array(z.string().uuid()).max(200).optional(),
         isDefault: z.literal(true).optional(),
         active: z.boolean().optional(),
+        fieldMap: z.record(z.string().min(1).max(80), z.enum(MEMO_FIELDS)).optional(),
       })
       .strict();
     const a = parseBody(shape, input ?? {});
@@ -376,10 +392,21 @@ export class CtsWordService {
       `UPDATE app.cts_memo_template
           SET name = coalesce($3, name), name_ar = CASE WHEN $4 THEN nullif($5, '') ELSE name_ar END, unit_ids = coalesce($6, unit_ids),
               is_default = CASE WHEN $7 THEN true WHEN $8 = false THEN false ELSE is_default END, active = coalesce($8, active),
-              updated_by = $9, updated_at = now()
+              field_map = coalesce($10::jsonb, field_map), updated_by = $9, updated_at = now()
         WHERE tenant_id = $1 AND id = $2
         RETURNING ${TEMPLATE_COLS}`,
-      [tenantId, templateId, a.name ?? null, a.nameAr !== undefined, a.nameAr ?? null, a.unitIds ?? null, !!a.isDefault, a.active ?? null, userId],
+      [
+        tenantId,
+        templateId,
+        a.name ?? null,
+        a.nameAr !== undefined,
+        a.nameAr ?? null,
+        a.unitIds ?? null,
+        !!a.isDefault,
+        a.active ?? null,
+        userId,
+        a.fieldMap ? JSON.stringify(cleanMap(a.fieldMap)) : null,
+      ],
     );
     if (!rows[0]) throw notFound('Memo template');
     return templateView(rows[0]);
@@ -390,9 +417,14 @@ export class CtsWordService {
     await this.requireSettingsAdmin();
     checkTemplateFile(data);
     const { tenantId, userId } = currentDbContext();
+    // Mappings of bookmarks the new file still has are kept; its other bookmarks get their likely fields.
+    const old = await currentTx().query<{ field_map: FieldMap }>(`SELECT field_map FROM app.cts_memo_template WHERE tenant_id = $1 AND id = $2`, [tenantId, templateId]);
+    const names = new Set(templatePlaces(data).slots.map((x) => x.name));
+    const kept = Object.fromEntries(Object.entries(old.rows[0]?.field_map ?? {}).filter(([k]) => names.has(k)));
+    const map = { ...suggestedMap(data), ...kept };
     const { rows } = await currentTx().query<TemplateRow>(
-      `UPDATE app.cts_memo_template SET data = $3, file_name = $4, updated_by = $5, updated_at = now() WHERE tenant_id = $1 AND id = $2 RETURNING ${TEMPLATE_COLS}`,
-      [tenantId, templateId, data, cleanFileName(fileName), userId],
+      `UPDATE app.cts_memo_template SET data = $3, file_name = $4, field_map = $6, updated_by = $5, updated_at = now() WHERE tenant_id = $1 AND id = $2 RETURNING ${TEMPLATE_COLS}`,
+      [tenantId, templateId, data, cleanFileName(fileName), userId, JSON.stringify(map)],
     );
     if (!rows[0]) throw notFound('Memo template');
     return templateView(rows[0]);
@@ -635,8 +667,10 @@ function memoBody(o: { title?: boolean } = {}): string {
  * margins, header, footer and background stay; the printed details and the body are added at the
  * start of the page. A file that is not a Word document is refused when it is set, not here.
  */
-export function letterheadMemo(template: Uint8Array): Uint8Array {
+export function letterheadMemo(template: Uint8Array, fieldMap: FieldMap = {}): Uint8Array {
   const files = unzipSync(template);
+  // Bookmarks mapped in the Studio get their field's {{mark}}.
+  writeMarks(files, fieldMap);
   const doc = files['word/document.xml'];
   if (!doc) return blankMemo();
   let xml = strFromU8(doc);
@@ -644,22 +678,70 @@ export function letterheadMemo(template: Uint8Array): Uint8Array {
   if (!open || open.index === undefined) return blankMemo();
   // The letterhead stays on every page: pictures behind the text move into the page header.
   xml = letterheadToHeader(files, xml);
-  // The preparer's line sits at the foot of the text area, above the letterhead's bottom band.
-  xml = xml.replace(/<w:pgMar\b[^>]*>/, (tag) => {
-    const bottom = /w:bottom="(\d+)"/.exec(tag)?.[1];
-    return bottom ? tag.replace(/w:footer="\d+"/, `w:footer="${bottom}"`) : tag;
-  });
   const own = withBodyRange(xml);
+  const marks = marksIn(files);
   if (own) {
     // The template lays out the memo itself: its {{body}} paragraph is where the memo is written.
     files['word/document.xml'] = strToU8(own);
+  } else if (DETAILS.some((k) => marks.has(k)) && ownRange(xml)) {
+    // The template already marks its editable part (Word's "Restrict editing" exceptions): that is the body.
+    files['word/document.xml'] = strToU8(ownRange(xml)!);
+  } else if (DETAILS.some((k) => marks.has(k))) {
+    // The template prints the details itself (in its header, say) but marks no body: the whole page is the body.
+    files['word/document.xml'] = strToU8(wholePageBody(xml));
   } else {
+    // The preparer's line sits at the foot of the text area, above the letterhead's bottom band.
+    xml = xml.replace(/<w:pgMar\b[^>]*>/, (tag) => {
+      const bottom = /w:bottom="(\d+)"/.exec(tag)?.[1];
+      return bottom ? tag.replace(/w:footer="\d+"/, `w:footer="${bottom}"`) : tag;
+    });
     const at = xml.lastIndexOf('<w:sectPr');
     const cut = at > 0 ? at : xml.indexOf('</w:body>');
     files['word/document.xml'] = strToU8(xml.slice(0, cut) + memoBody({ title: false }) + xml.slice(cut));
   }
   protectAllButBody(files);
   return zipSync(files);
+}
+
+/** The details a template may print itself; with any of them, no details block is added. */
+const DETAILS = ['from', 'to', 'date', 'reference', 'subject'];
+
+/**
+ * A template whose page already has an editable range (made in Word with Restrict editing): it
+ * becomes the memo's body range. The empty paragraphs after it are dropped (but the last one), so
+ * they do not push the approvals table onto a page of its own. Null when the page has no range.
+ */
+function ownRange(xml: string): string | null {
+  const start = /<w:permStart\b[^>]*w:id="([^"]+)"[^>]*\/>/.exec(xml);
+  if (!start) return null;
+  const id = start[1]!;
+  const endRe = new RegExp(`<w:permEnd\\b[^>]*w:id="${id.replace(/[^\w-]/g, '')}"[^>]*/>`);
+  const end = endRe.exec(xml.slice(start.index));
+  if (!end) return null;
+  const endAt = start.index + end.index;
+  const mark = (tag: string) => tag.replace(/w:id="[^"]+"/, `w:id="${BODY_RANGE}"`);
+  const after = xml.slice(endAt + end[0].length);
+  const sect = after.lastIndexOf('<w:sectPr');
+  const tail = sect >= 0 ? after.slice(0, sect) : after;
+  const paras = [...tail.matchAll(/<w:p\b(?:(?!<w:p\b)[\s\S])*?<\/w:p>|<w:p\b[^>]*\/>/g)];
+  const empty = (p: string) => !/<w:t\b|<w:drawing\b|<w:pict\b|<w:object\b|<w:fldSimple\b|<w:instrText\b|<w:br\b[^>]*w:type="page"/.test(p);
+  let kept = tail;
+  // Keep the last paragraph (a table needs one after it, and its bookmarks stay); drop the empty ones before it.
+  for (const m of paras.slice(0, -1).reverse()) if (empty(m[0]) && !/<w:bookmarkStart\b/.test(m[0])) kept = kept.slice(0, m.index) + kept.slice(m.index! + m[0].length);
+  return xml.slice(0, start.index) + mark(start[0]) + xml.slice(start.index + start[0].length, endAt) + mark(end[0]) + kept + (sect >= 0 ? after.slice(sect) : '');
+}
+
+/** Everything on the page (before its section settings) becomes the editable body. */
+function wholePageBody(xml: string): string {
+  const open = /<w:body\b[^>]*>/.exec(xml);
+  if (!open) return xml;
+  const start = open.index + open[0].length;
+  const close = xml.lastIndexOf('</w:body>');
+  const sect = xml.lastIndexOf('<w:sectPr', close);
+  const end = sect > start ? sect : close;
+  const inner = xml.slice(start, end);
+  const content = /<w:p\b/.test(inner) ? inner : '<w:p/>';
+  return `${xml.slice(0, start)}<w:permStart w:id="${BODY_RANGE}" w:edGrp="everyone"/>${content}<w:permEnd w:id="${BODY_RANGE}"/>${xml.slice(end)}`;
 }
 
 /**
@@ -703,7 +785,7 @@ function protectAllButBody(files: Record<string, Uint8Array>): void {
 /**
  * Word saves the file it was given, with the details filled in: the part before the body's range
  * goes back to the stored file's (the placeholders), so the details stay those set on the memo page.
- * Files without the range (written before it existed) are kept as they are.
+ * Headers and footers come back whole. Files without the range (written before it existed) keep their page as saved.
  */
 export function keepPrintedDetails(stored: Uint8Array, saved: Uint8Array): Uint8Array {
   try {
@@ -712,6 +794,14 @@ export function keepPrintedDetails(stored: Uint8Array, saved: Uint8Array): Uint8
     const before = a['word/document.xml'] && strFromU8(a['word/document.xml']);
     const after = b['word/document.xml'] && strFromU8(b['word/document.xml']);
     if (!before || !after) return saved;
+    // Headers and footers are read-only: the stored ones (with their {{marks}}) come back as they were.
+    let headers = false;
+    for (const part of Object.keys(a)) {
+      if (/^word\/(header|footer)\d*\.xml$/.test(part) && b[part]) {
+        b[part] = a[part]!;
+        headers = true;
+      }
+    }
     const start = (x: string) => x.search(new RegExp(`<w:permStart\\b[^>]*w:id="${BODY_RANGE}"`));
     const i = start(before);
     const j = start(after);
@@ -719,7 +809,7 @@ export function keepPrintedDetails(stored: Uint8Array, saved: Uint8Array): Uint8
       const m = /<w:body\b[^>]*>/.exec(x);
       return m ? m.index + m[0].length : -1;
     };
-    if (i < 0 || j < 0 || bodyOpen(before) < 0 || bodyOpen(after) < 0) return saved;
+    if (i < 0 || j < 0 || bodyOpen(before) < 0 || bodyOpen(after) < 0) return headers ? zipSync(b) : saved;
     b['word/document.xml'] = strToU8(after.slice(0, bodyOpen(after)) + before.slice(bodyOpen(before), i) + after.slice(j));
     return zipSync(b);
   } catch {
