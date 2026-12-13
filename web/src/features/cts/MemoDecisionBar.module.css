@@ -1,0 +1,52 @@
+/* The decision, in one row at the foot of the memo page; it stays in view while the memo is read. */
+.bar {
+  position: sticky;
+  bottom: var(--mantine-spacing-sm);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding: 10px 12px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-card-border);
+  border-inline-start: 4px solid var(--mantine-color-brand-6);
+  border-radius: var(--mantine-radius-lg);
+  box-shadow: 0 8px 28px rgb(15 42 92 / 14%);
+
+  /* Phone: the note on its own line, the buttons under it. */
+  @media (max-width: 48em) {
+    flex-wrap: wrap;
+  }
+}
+
+.stage {
+  flex: none;
+  max-width: 180px;
+  min-width: 0;
+  padding-inline-end: var(--mantine-spacing-sm);
+  border-inline-end: 1px solid var(--app-border);
+}
+
+.note {
+  flex: 1;
+  min-width: 180px;
+
+  @media (max-width: 48em) {
+    flex-basis: 100%;
+    order: 2;
+  }
+}
+
+.actions {
+  flex: none;
+
+  @media (max-width: 48em) {
+    order: 3;
+    flex: 1;
+    justify-content: stretch;
+
+    & > button:not(:last-child) {
+      flex: 1;
+    }
+  }
+}

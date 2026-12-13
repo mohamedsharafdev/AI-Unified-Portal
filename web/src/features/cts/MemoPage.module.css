@@ -100,6 +100,96 @@
   font-weight: 400;
 }
 
+/* The approval path as connected steps, the current one marked. */
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  --dot: var(--app-border-strong);
+
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 0;
+  font-size: rem(13px);
+  color: var(--app-text-muted);
+  white-space: nowrap;
+
+  /* The line to the next step. */
+  &:not(:last-child)::after {
+    content: '';
+    width: 28px;
+    height: 2px;
+    margin-inline-start: 10px;
+    border-radius: 2px;
+    background: var(--app-border);
+  }
+
+  &[data-tone='done'] {
+    --dot: #1f9d5c;
+
+    color: var(--app-text);
+
+    &::after {
+      background: #9fd3b6;
+    }
+  }
+
+  &[data-tone='now'] {
+    --dot: var(--mantine-color-brand-6);
+
+    color: var(--mantine-color-brand-7);
+    font-weight: 600;
+
+    & .stepText {
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--app-row-selected);
+      box-shadow: inset 0 0 0 1.5px var(--mantine-color-brand-6);
+    }
+  }
+
+  &[data-tone='bad'] {
+    --dot: var(--app-danger);
+
+    color: var(--app-danger);
+  }
+}
+
+.dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: #fff;
+  border: 2px solid var(--dot);
+  background: var(--app-surface);
+
+  .step[data-tone='done'] &,
+  .step[data-tone='bad'] & {
+    background: var(--dot);
+  }
+
+  /* Now: a filled centre in a ring. */
+  .step[data-tone='now'] & {
+    background: radial-gradient(circle, var(--dot) 0 4px, var(--app-surface) 4.5px);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot) 22%, transparent);
+  }
+}
+
+.stepText {
+  display: inline-block;
+}
+
 .stageHint {
   @media (max-width: 48em) {
     display: none;
@@ -219,14 +309,6 @@
   font-family: Arial, sans-serif;
 }
 
-.wordMarkBig {
-  composes: wordMark;
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  font-size: 24px;
-}
-
 .wordNote {
   display: flex;
   align-items: center;
@@ -288,14 +370,6 @@
   font-weight: 600;
 }
 
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 64px 24px;
-}
-
 .recipientRow {
   padding: 6px 0;
   border-bottom: 1px solid var(--app-card-border);
@@ -343,4 +417,21 @@
   font-size: rem(13px);
   letter-spacing: 0;
   padding-inline: 10px;
+}
+
+/* Before the first save in Word: the template, filled live, with a word on where the text goes. */
+.wordHint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: var(--mantine-spacing-sm) var(--mantine-spacing-sm) 0;
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, #2b579a 25%, transparent);
+  border-radius: var(--mantine-radius-md);
+  background: color-mix(in srgb, #2b579a 6%, var(--app-surface));
+}
+
+.wordHintText {
+  flex: 1;
+  min-width: 0;
 }

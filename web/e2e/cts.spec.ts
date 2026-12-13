@@ -8,7 +8,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 /**
  * CTS phase B: an internal memo from the catalog to its recipient. Layla writes it (details on
  * the memo page, the Word file uploaded as the fallback to Edit in Word) and sends it; her manager
- * Omar previews it beside the inbox and approves it on the memo page; it gets its official number
+ * Omar previews it beside the inbox and approves it on the memo page, then the head of Sales; it gets its official number
  * and reaches Finance, whose head (Sara) has it "for action" and marks it done.
  */
 test('Internal memo: write, approve from the inbox, official number, delivered for action', async ({ browser }, info) => {
@@ -52,8 +52,32 @@ test('Internal memo: write, approve from the inbox, official number, delivered f
   await expect(pane.getByRole('button', { name: /^Approve$/ })).toHaveCount(0);
   await pane.getByRole('link', { name: 'Open the memo' }).click();
   await omar.waitForURL(/\/memos\//);
+  // The decision is one bar at the foot of the memo; the path above marks the step it is on.
+  await expect(omar.getByRole('listitem').and(omar.locator('[aria-current="step"]'))).toContainText('Line manager');
   await omar.getByRole('button', { name: /^Approve$/ }).click();
   await expect(omar.getByRole('button', { name: /^Approve$/ })).toHaveCount(0);
+
+  // Then the head of Sales (Faisal), from the memo page.
+  const faisal = await signIn(browser, 'faisal', 'en');
+  await expect
+    .poll(
+      async () => {
+        await openPortal(faisal);
+        return faisal.getByText(subject).count();
+      },
+      { timeout: 30_000 },
+    )
+    .toBeGreaterThan(0);
+  await faisal.getByText(subject).first().dblclick();
+  await faisal.waitForURL(/\/memos\//);
+  await expect(faisal.locator('[aria-current="step"]').first()).toContainText('Head of department');
+  await faisal.getByRole('button', { name: 'Visual tracking' }).click();
+  const tracking = faisal.getByRole('dialog');
+  await expect(tracking.getByText('Approve', { exact: false }).first()).toBeVisible();
+  await expect(tracking.locator('article[aria-current="step"]')).toContainText('Faisal');
+  await faisal.keyboard.press('Escape');
+  await faisal.getByRole('button', { name: /^Approve$/ }).click();
+  await expect(faisal.getByRole('button', { name: /^Approve$/ })).toHaveCount(0);
 
   // Sent: Finance's head has it for action, under its official number.
   const sara = await signIn(browser, 'sara', 'en');

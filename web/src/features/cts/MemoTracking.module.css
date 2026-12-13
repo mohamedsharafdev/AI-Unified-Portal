@@ -1,0 +1,193 @@
+/* The memo's journey as a tree, top to bottom: author, each approval stage, the delivery. */
+.body {
+  padding: var(--mantine-spacing-lg) var(--mantine-spacing-md) var(--mantine-spacing-xl);
+  background:
+    radial-gradient(circle at 1px 1px, rgb(15 42 92 / 7%) 1px, transparent 0) 0 0 / 18px 18px,
+    var(--app-bg, #f6f7fa);
+}
+
+.tree {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.level {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding-top: 34px;
+
+  /* The trunk from the level above. */
+  &:not(:first-child)::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    inset-inline-start: 50%;
+    width: 2px;
+    height: 34px;
+    background: var(--app-border-strong);
+  }
+
+  &:first-child {
+    padding-top: 0;
+  }
+}
+
+.levelLabel {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 14px;
+  padding: 2px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-surface);
+  font-size: rem(12px);
+  font-weight: 600;
+  color: var(--app-text-muted);
+}
+
+/* The cards of one level side by side, joined to the trunk by a bar above them. */
+.row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 28px 20px;
+
+  & > .card {
+    position: relative;
+  }
+
+  & > .card::before {
+    content: '';
+    position: absolute;
+    top: -14px;
+    inset-inline-start: 50%;
+    width: 2px;
+    height: 14px;
+    background: var(--app-border-strong);
+  }
+
+  /* With more than one card: the bar from the first card's centre to the last's. */
+  &:has(> .card + .card)::before {
+    content: '';
+    position: absolute;
+    top: -14px;
+    inset-inline: 130px;
+    height: 2px;
+    background: var(--app-border-strong);
+  }
+
+  @media (max-width: 48em) {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+
+    &:has(> .card + .card)::before {
+      display: none;
+    }
+  }
+}
+
+.card {
+  --tone: var(--app-border-strong);
+
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 260px;
+  padding: 12px 14px;
+  border: 1px solid var(--app-card-border);
+  border-top: 3px solid var(--tone);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-surface);
+  box-shadow: 0 2px 10px rgb(15 42 92 / 6%);
+
+  &[data-tone='done'] {
+    --tone: #1f9d5c;
+  }
+
+  &[data-tone='now'] {
+    --tone: var(--mantine-color-brand-6);
+
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--mantine-color-brand-6) 18%, transparent),
+      0 6px 18px rgb(15 42 92 / 12%);
+  }
+
+  &[data-tone='bad'] {
+    --tone: var(--app-danger);
+  }
+
+  &[data-tone='next'] {
+    border-style: dashed;
+    border-top-style: solid;
+    background: color-mix(in srgb, var(--app-surface) 70%, transparent);
+  }
+
+  @media (max-width: 48em) {
+    width: 100%;
+  }
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.whoText {
+  flex: 1;
+  min-width: 0;
+}
+
+.tag {
+  flex: none;
+  align-self: flex-start;
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--app-border);
+  font-size: rem(12.5px);
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--tone);
+
+  .card[data-tone='next'] & {
+    color: var(--app-text-muted);
+  }
+}
+
+.when {
+  color: var(--app-text-muted);
+  font-size: rem(12px);
+}
+
+.note {
+  padding: 6px 8px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--app-row-hover, #f3f5f9);
+  color: var(--app-text);
+}
+
+.hint {
+  padding-top: 8px;
+}

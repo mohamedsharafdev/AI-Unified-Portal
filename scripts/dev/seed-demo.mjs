@@ -242,7 +242,10 @@ await service({
 
 // Correspondence: an internal memo, approved by the author's line manager before it is numbered and sent.
 const memoFlow = await flow('memo', 'Memo approval', {
-  stages: [{ key: 'manager', name: 'Line manager', nameAr: 'المدير المباشر', approvers: [{ type: 'manager_of_requester' }], slaMinutes: 480 }],
+  stages: [
+    { key: 'manager', name: 'Line manager', nameAr: 'المدير المباشر', approvers: [{ type: 'manager_of_requester' }], slaMinutes: 480 },
+    { key: 'head', name: 'Head of department', nameAr: 'مدير الإدارة', approvers: [{ type: 'department_head' }], slaMinutes: 480 },
+  ],
 });
 await service({
   code: 'internal-memo',
@@ -251,8 +254,8 @@ await service({
   nameAr: 'مذكرة داخلية',
   category: 'Memos',
   categoryAr: 'المراسلات',
-  description: 'Write a memo to another department in Word; your manager approves it before it is numbered and sent.',
-  descriptionAr: 'اكتب مذكرة لإدارة أخرى في Word، ويعتمدها مديرك قبل ترقيمها وإرسالها.',
+  description: 'Write a memo to another department in Word; your manager and your head of department approve it before it is numbered and sent.',
+  descriptionAr: 'اكتب مذكرة لإدارة أخرى في Word، ويعتمدها مديرك ومدير إدارتك قبل ترقيمها وإرسالها.',
   keywords: { en: ['memo', 'letter', 'correspondence'], ar: ['مذكرة', 'مراسلة', 'خطاب'] },
   approval: memoFlow,
   fields: [{ key: 'subject', type: 'text', label: L('Subject', 'الموضوع'), maxLength: 160 }],

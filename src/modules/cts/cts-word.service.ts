@@ -182,6 +182,11 @@ export class CtsWordService {
       [currentDbContext().tenantId, id, versionNo ?? null],
     );
     const r = rows[0];
+    // Before the first save in Word: the memo's template, so the preview shows it from the start.
+    if (!r && versionNo === undefined) {
+      const data = Buffer.from(blankMemo());
+      return { fileName: 'memo.docx', data, sha256: createHash('sha256').update(data).digest('hex'), createdAt: new Date() };
+    }
     if (!r) throw notFound('Word file');
     return {
       fileName: r.file_name,

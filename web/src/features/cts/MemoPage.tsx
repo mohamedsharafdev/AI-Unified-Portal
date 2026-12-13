@@ -1,20 +1,4 @@
-import {
-  ActionIcon,
-  Alert,
-  Badge,
-  Button,
-  Card,
-  Drawer,
-  Group,
-  Menu,
-  SegmentedControl,
-  Select,
-  Stack,
-  TagsInput,
-  Text,
-  TextInput,
-  Tooltip,
-} from '@mantine/core';
+import { ActionIcon, Alert, Badge, Button, Card, Group, Menu, SegmentedControl, Select, Stack, TagsInput, Text, TextInput, Tooltip } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import {
   IconCloudCheck,
@@ -43,9 +27,9 @@ import { notify } from '../../app/notify';
 import { useSession } from '../../app/session';
 import { errorMessage, QueryState } from '../../components/QueryState';
 import { useUserNames } from '../../components/useUserNames';
-import { ApprovalPath } from '../request/ApprovalPath';
-import { DecisionPanel } from '../request/DecisionPanel';
 import { UserPicker } from '../service/UserPicker';
+import { MemoDecisionBar } from './MemoDecisionBar';
+import { MemoTracking } from './MemoTracking';
 import classes from './MemoPage.module.css';
 import { MemoPreview } from './MemoPreview';
 import { RecipientPicker } from './RecipientPicker';
@@ -101,7 +85,7 @@ export function MemoPage() {
 function MemoScreen({ m }: { m: MemoView }) {
   const { t, i18n } = useTranslation();
   const lng = i18n.language;
-  const { api } = useSession();
+  const { api, me } = useSession();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [saving, setSaving] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -147,7 +131,8 @@ function MemoScreen({ m }: { m: MemoView }) {
   };
 
   const approval = useQuery({
-    queryKey: ['tasks', 'approval', m.id],
+    // Keyed by the memo's state too: a move (sent, returned, closed) brings the approval up to date.
+    queryKey: ['tasks', 'approval', m.id, m.ctsState],
     queryFn: async () => {
       try {
         return await api.get<ApprovalView>(`/workflows/${m.id}`);
@@ -157,6 +142,9 @@ function MemoScreen({ m }: { m: MemoView }) {
       }
     },
     enabled: m.state !== 'draft',
+    staleTime: 0,
+    // While it waits on approvers, follow their decisions.
+    refetchInterval: m.ctsState === 'awaiting_approval' ? 10_000 : false,
   });
   const versions = useQuery({
     queryKey: ['cts', 'versions', m.id, m.currentVersion?.versionNo],
@@ -253,6 +241,32 @@ function MemoScreen({ m }: { m: MemoView }) {
     window.setTimeout(() => void qc.invalidateQueries({ queryKey: ['cts', 'memo', m.id] }), 2_000);
   };
   const pendingStep = approval.data?.myPendingStep ?? null;
+  const stageName = (key: string) => {
+    const s = approval.data?.instance.stages.find((x) => x.key === key);
+    return (s && ((lng === 'ar' && s.nameAr) || s.name)) || '';
+  };
+  // The whole approval path, first to last, with the step it is on now; then the delivery.
+  type Tone = 'done' | 'now' | 'next' | 'bad';
+  const toNames = m.recipients
+    .filter((r) => r.kind === 'to')
+    .map((r) => (lng === 'ar' && r.nameAr) || r.name || '')
+    .join(lng === 'ar' ? '، ' : ', ');
+  const sent = ['sent', 'closed'].includes(m.ctsState);
+  const path: { key: string; label: string; who?: string; tone: Tone }[] = [
+    { key: 'author', label: draft ? t('cts.track.draftYou') : t('cts.track.written', { name: nameOf(m.author.userId) }), tone: draft ? 'now' : 'done' },
+    ...(approval.data?.instance.stages ?? []).map((st) => {
+      const step = [...approval.data!.steps].reverse().find((x) => x.stage_key === st.key);
+      const tone: Tone =
+        step?.state === 'approved' ? 'done' : step?.state === 'open' ? 'now' : step?.state === 'rejected' || step?.state === 'returned' ? 'bad' : 'next';
+      // Approvers are known once the stage starts (a manager, a head, a group).
+      const who = (step?.approvers.map((a) => a.user_id) ?? [])
+        .map((u) => nameOf(u))
+        .filter(Boolean)
+        .join(' · ');
+      return { key: `stage-${st.key}`, label: (lng === 'ar' && st.nameAr) || st.name, who, tone };
+    }),
+    ...(approval.data || sent ? [{ key: 'delivery', label: t('cts.track.delivery'), who: toNames || undefined, tone: (sent ? 'done' : 'next') as Tone }] : []),
+  ];
   // A recipient opening the memo has read it (a CC copy ends there); one for action is marked done.
   const { mine, markDone: markCopyDone, finishing } = useRecipientCopy(m, setError);
   const markDone = async () => {
@@ -315,29 +329,20 @@ function MemoScreen({ m }: { m: MemoView }) {
               <IconRoute size={16} aria-hidden />
               {t('cts.track.path')}
             </Group>
-            <span className={classes.stage} data-tone={draft ? 'now' : 'done'}>
-              {draft ? t('cts.track.draftYou') : t('cts.track.written', { name: nameOf(m.author.userId) })}
-            </span>
-            {approval.data
-              ? approval.data.instance.stages.map((s) => {
-                  const step = [...approval.data!.steps].reverse().find((x) => x.stage_key === s.key);
-                  const tone =
-                    step?.state === 'approved'
-                      ? 'done'
-                      : step?.state === 'open'
-                        ? 'now'
-                        : step?.state === 'rejected' || step?.state === 'returned'
-                          ? 'bad'
-                          : 'next';
-                  const who = (step?.approvers.map((a) => a.user_id) ?? s.approvers).map((u) => nameOf(u)).join(' · ');
-                  return (
-                    <span key={s.key} className={classes.stage} data-tone={tone}>
-                      {(lng === 'ar' && s.nameAr) || s.name}
-                      {who && <span className={classes.stageWho}> · {who}</span>}
-                    </span>
-                  );
-                })
-              : draft && <span className={classes.stageHint}>{t('cts.track.afterSend')}</span>}
+            <ol className={classes.steps}>
+              {path.map((n) => (
+                <li key={n.key} className={classes.step} data-tone={n.tone} aria-current={n.tone === 'now' ? 'step' : undefined}>
+                  <span className={classes.dot} aria-hidden>
+                    {n.tone === 'done' ? <IconCheck size={11} stroke={3} /> : n.tone === 'bad' ? <IconX size={11} stroke={3} /> : null}
+                  </span>
+                  <span className={classes.stepText}>
+                    {n.label}
+                    {n.who && <span className={classes.stageWho}> · {n.who}</span>}
+                  </span>
+                </li>
+              ))}
+            </ol>
+            {draft && !approval.data && <span className={classes.stageHint}>{t('cts.track.afterSend')}</span>}
           </Group>
           <Button className={classes.trackButton} variant="default" size="xs" leftSection={<IconTimeline size={15} />} onClick={() => setTracking(true)}>
             {t('cts.track.visual')}
@@ -375,18 +380,6 @@ function MemoScreen({ m }: { m: MemoView }) {
             )}
           </Group>
         </Card>
-      )}
-
-      {pendingStep && approval.data && (
-        <DecisionPanel
-          key={pendingStep.stepId}
-          taskId={m.id}
-          step={pendingStep}
-          stage={approval.data.instance.stages.find((s) => s.key === pendingStep.stageKey)}
-          onBehalfOfName={pendingStep.onBehalfOf ? nameOf(pendingStep.onBehalfOf) : null}
-          requesterId={m.author.userId}
-          onDone={refresh}
-        />
       )}
 
       <div className={classes.split}>
@@ -543,28 +536,26 @@ function MemoScreen({ m }: { m: MemoView }) {
           <div className={classes.previewBar}>
             <Group gap="xs" wrap="nowrap">
               {m.currentVersion && (
-                <>
-                  <Select
-                    size="xs"
-                    w={96}
-                    aria-label={t('cts.preview.version')}
-                    value={version ?? String(m.currentVersion?.versionNo ?? '')}
-                    onChange={(v) => setVersion(v && Number(v) !== m.currentVersion?.versionNo ? v : null)}
-                    data={(versions.data ?? []).map((v) => ({ value: String(v.versionNo), label: `v${v.versionNo}` }))}
-                    allowDeselect={false}
-                  />
-                  <SegmentedControl
-                    size="xs"
-                    value={fit}
-                    onChange={(v) => setFit(v as 'width' | 'page')}
-                    data={[
-                      { value: 'width', label: t('cts.preview.fitWidth') },
-                      { value: 'page', label: t('cts.preview.wholePage') },
-                    ]}
-                    visibleFrom="sm"
-                  />
-                </>
+                <Select
+                  size="xs"
+                  w={96}
+                  aria-label={t('cts.preview.version')}
+                  value={version ?? String(m.currentVersion?.versionNo ?? '')}
+                  onChange={(v) => setVersion(v && Number(v) !== m.currentVersion?.versionNo ? v : null)}
+                  data={(versions.data ?? []).map((v) => ({ value: String(v.versionNo), label: `v${v.versionNo}` }))}
+                  allowDeselect={false}
+                />
               )}
+              <SegmentedControl
+                size="xs"
+                value={fit}
+                onChange={(v) => setFit(v as 'width' | 'page')}
+                data={[
+                  { value: 'width', label: t('cts.preview.fitWidth') },
+                  { value: 'page', label: t('cts.preview.wholePage') },
+                ]}
+                visibleFrom="sm"
+              />
               {m.currentVersion && (
                 <Text size="xs" c="dimmed" className={classes.fromWord}>
                   {t(`cts.word.source.${m.currentVersion.source}`, {
@@ -640,73 +631,32 @@ function MemoScreen({ m }: { m: MemoView }) {
               </Button>
             </div>
           )}
-          {m.currentVersion ? (
-            <MemoPreview id={m.id} stamp={stamp} version={version ? Number(version) : undefined} fit={fit} />
-          ) : (
-            <div className={classes.empty}>
-              <span className={classes.wordMarkBig}>W</span>
-              <Text fw={600}>{t('cts.word.emptyTitle')}</Text>
-              <Text size="sm" c="dimmed" maw={360} ta="center">
+          {!m.currentVersion && editable && (
+            <div className={classes.wordHint}>
+              <span className={classes.wordMark}>W</span>
+              <Text size="sm" className={classes.wordHintText}>
                 {t('cts.word.emptyHint')}
               </Text>
-              {editable && (
-                <Button
-                  mt="xs"
-                  leftSection={<span className={classes.wordMark}>W</span>}
-                  variant="default"
-                  onClick={() => void editInWord()}
-                  loading={wordBusy}
-                >
-                  {t('cts.word.edit')}
-                </Button>
-              )}
             </div>
           )}
+          <MemoPreview id={m.id} stamp={stamp} version={version ? Number(version) : undefined} fit={fit} />
         </Card>
       </div>
 
-      <Drawer opened={tracking} onClose={() => setTracking(false)} position={lng === 'ar' ? 'left' : 'right'} size="md" title={t('cts.track.visual')}>
-        <Stack gap="lg">
-          {approval.data ? (
-            <ApprovalPath approval={approval.data} requester={m.author.userId} submittedAt={m.createdAt} nameOf={nameOf} vertical />
-          ) : (
-            <Text size="sm" c="dimmed">
-              {t('cts.track.afterSend')}
-            </Text>
-          )}
-          <div>
-            <Text fw={600} size="sm" mb={6}>
-              {t('cts.track.recipients')}
-            </Text>
-            <Stack gap={6}>
-              {m.recipients.length === 0 && (
-                <Text size="sm" c="dimmed">
-                  {t('cts.track.noRecipients')}
-                </Text>
-              )}
-              {m.recipients.map((r, i) => (
-                <Group key={i} justify="space-between" className={classes.recipientRow}>
-                  <Group gap={8}>
-                    <Badge size="sm" variant="light" color={r.kind === 'cc' ? 'gray' : 'brand'}>
-                      {t(`cts.kind.${r.kind}`)}
-                    </Badge>
-                    <Text size="sm">{(lng === 'ar' && r.nameAr) || r.name}</Text>
-                  </Group>
-                  <Text size="xs" c="dimmed">
-                    {r.doneAt
-                      ? t('cts.track.done', { date: formatDate(r.doneAt, lng) })
-                      : r.readAt
-                        ? t('cts.track.read', { date: formatDate(r.readAt, lng) })
-                        : m.ctsState === 'sent' || m.ctsState === 'closed'
-                          ? t('cts.track.unread')
-                          : t('cts.track.notYet')}
-                  </Text>
-                </Group>
-              ))}
-            </Stack>
-          </div>
-        </Stack>
-      </Drawer>
+      {pendingStep && approval.data && (
+        <MemoDecisionBar
+          key={pendingStep.stepId}
+          taskId={m.id}
+          stepId={pendingStep.stepId}
+          stage={approval.data.instance.stages.find((s) => s.key === pendingStep.stageKey)}
+          stageName={stageName(pendingStep.stageKey)}
+          onBehalfOfName={pendingStep.onBehalfOf ? nameOf(pendingStep.onBehalfOf) : null}
+          exclude={[me.id, m.author.userId]}
+          onDone={refresh}
+        />
+      )}
+
+      <MemoTracking opened={tracking} onClose={() => setTracking(false)} memo={m} approval={approval.data} nameOf={nameOf} />
     </div>
   );
 }

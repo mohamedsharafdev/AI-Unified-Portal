@@ -2285,7 +2285,8 @@
       "read": "Read {{date}}",
       "done": "Done {{date}}",
       "unread": "Not read yet",
-      "notYet": "Receives it when sent"
+      "notYet": "Receives it when sent",
+      "delivery": "Delivery"
     },
     "word": {
       "edit": "Edit in Word",
@@ -2338,6 +2339,23 @@
       "notFoundHint": "The code may be mistyped, or the document is not a memo issued by the portal.",
       "unavailable": "The check cannot be done right now",
       "unavailableHint": "Try again in a few minutes."
+    },
+    "decide": {
+      "label": "Your decision · {{stage}}",
+      "yourTurn": "Your turn",
+      "for": "On behalf of {{name}}"
+    },
+    "tracking": {
+      "start": "Started",
+      "writing": "Writing it",
+      "wrote": "Wrote it",
+      "waiting": "Waiting for their decision",
+      "notYet": "Not their turn yet",
+      "done": "Done",
+      "read": "Read",
+      "unread": "Not opened yet",
+      "onSend": "Gets it when sent",
+      "whoLater": "Decided when it reaches this stage"
     }
   }
 }
