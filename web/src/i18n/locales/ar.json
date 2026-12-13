@@ -2374,7 +2374,8 @@
       "pages_zero": "لا صفحات",
       "pages_two": "صفحتان",
       "pages_few": "{{count}} صفحات",
-      "pages_many": "{{count}} صفحة"
+      "pages_many": "{{count}} صفحة",
+      "label": "المذكرة كما ستُرسل"
     },
     "track": {
       "path": "مسار الاعتماد",

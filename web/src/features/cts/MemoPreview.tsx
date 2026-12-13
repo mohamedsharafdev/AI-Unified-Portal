@@ -53,7 +53,8 @@ export function MemoPreview({ id, stamp, version, fit }: { id: string; stamp: st
   }, [pdf.data, t]);
 
   return (
-    <div className={classes.canvas} data-fit={fit}>
+    // A scrollable region: reachable from the keyboard so the pages can be scrolled without a mouse.
+    <div className={classes.canvas} data-fit={fit} tabIndex={0} role="region" aria-label={t('cts.preview.label')}>
       {pdf.isLoading && (
         <Center className={classes.stageNote}>
           <Loader size="sm" />

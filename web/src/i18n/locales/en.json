@@ -2271,7 +2271,8 @@
       "pages_one": "{{count}} page",
       "pages_other": "{{count}} pages",
       "unavailable": "The preview cannot be shown right now. Download the Word file instead.",
-      "version": "Version"
+      "version": "Version",
+      "label": "The memo as it will be sent"
     },
     "track": {
       "path": "Approval path",

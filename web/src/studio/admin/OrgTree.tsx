@@ -1,4 +1,4 @@
-import { UnstyledButton } from '@mantine/core';
+import { UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { IconUsers } from '@tabler/icons-react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -53,7 +53,10 @@ export function OrgTree({ units, hrefOf }: { units: OrgUnit[]; hrefOf: (u: OrgUn
                 {u.headName ? (
                   <span className={classes.person}>
                     <PersonAvatar userId={u.headUserId} name={u.headName} size={22} radius="xl" />
-                    <span className={classes.personName}>{u.headName}</span>
+                    <span className={classes.personName}>
+                      {/* Read out as "Head: name", as in the list view. */}
+                      <VisuallyHidden>{t('studio.departments.headIs', { name: '' }).trim()}</VisuallyHidden> {u.headName}
+                    </span>
                   </span>
                 ) : (
                   <span className={classes.noHead}>{t('studio.departments.noHead')}</span>
