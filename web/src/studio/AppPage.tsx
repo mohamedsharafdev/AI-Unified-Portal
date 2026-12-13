@@ -12,7 +12,7 @@ import { PageHeader } from '../components/PageHeader';
 import { errorMessage, QueryState } from '../components/QueryState';
 import { RecordList } from '../components/RecordList';
 import { useUserNames } from '../components/useUserNames';
-import { can, type ChangeRequest, type ServiceSummary, type StudioApp } from './api';
+import { can, changeRef, type ChangeRequest, type ServiceSummary, type StudioApp } from './api';
 import { ChangeBadge, VersionBadge } from './components';
 import { NewServiceModal } from './ServiceDesign';
 import { useStudioMe } from './StudioHome';
@@ -169,4 +169,3 @@ export function AppPage() {
 }
 
 /** Short reference of a change request for lists and headers. */
-export const changeRef = (id: string) => `CR-${id.slice(-6).toUpperCase()}`;

@@ -13,7 +13,7 @@ import { errorMessage, QueryState } from '../components/QueryState';
 import { useUserNames } from '../components/useUserNames';
 import { type Audience, can, type ChangeRequest, type ServiceDetailAdmin } from './api';
 import { useGroups, VersionBadge } from './components';
-import { changeRef } from './AppPage';
+import { changeRef } from './api';
 import { designPath } from './ChangePage';
 import { ScanSettingsCard } from './ScanSettingsCard';
 import { TemplatesCard } from './documents/TemplatesCard';

@@ -10,7 +10,7 @@ import { useSession } from '../app/session';
 import { PageHeader } from '../components/PageHeader';
 import { errorMessage, QueryState } from '../components/QueryState';
 import { can, type ChangeItem, type ChangeRequest, type ItemKind } from './api';
-import { changeRef } from './AppPage';
+import { changeRef } from './api';
 import { useChange } from './ChangePage';
 import { VersionBadge } from './components';
 import { useStudioMe } from './StudioHome';

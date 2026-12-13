@@ -18,7 +18,7 @@ import type { ApprovalView, InboxItem, Page, TaskView } from '../api/types';
 import { formatNumber, formatRelative } from '../app/format';
 import { useSession } from '../app/session';
 import { useStudioMaker, useStudioWork } from '../features/inbox/StudioFigures';
-import { changeRef } from '../studio/AppPage';
+import { changeRef } from '../studio/api';
 import classes from './NotificationsMenu.module.css';
 import { useUserNames } from './useUserNames';
 

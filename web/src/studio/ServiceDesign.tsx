@@ -22,7 +22,7 @@ import {
   type WorkflowSpec,
   type WorkflowVersion,
 } from './api';
-import { changeRef } from './AppPage';
+import { changeRef } from './api';
 import { BLANK_FLOW, createServiceDraft, designPath, TestRunCard, useChange, ValidationCard } from './ChangePage';
 import { type EditorContext, type GuidedEditor, GuidedEditorContext } from './EditorShell';
 import { FormDesigner } from './FormDesigner';

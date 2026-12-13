@@ -1,9 +1,11 @@
 import { useMediaQuery } from '@mantine/hooks';
-import type { ReactNode } from 'react';
+import { lazy, type ReactNode, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
-import { RequestView } from '../request/RequestPage';
 import classes from './TaskListPage.module.css';
+
+// The request itself loads with the first quick view, keeping these lists light on first visit.
+const RequestView = lazy(() => import('../request/RequestPage').then((m) => ({ default: m.RequestView })));
 
 /**
  * Quick view for a list of requests: on a wide screen a click opens the request beside the list
@@ -38,7 +40,9 @@ export function PreviewLayout({ openId, onClose, children }: { openId: string | 
       <div className={classes.listColumn}>{children}</div>
       {openId && (
         <aside className={classes.pane} aria-label={t('inbox.previewLabel')}>
-          <RequestView key={openId} id={openId} variant="pane" onClose={onClose} />
+          <Suspense fallback={null}>
+            <RequestView key={openId} id={openId} variant="pane" onClose={onClose} />
+          </Suspense>
         </aside>
       )}
     </div>

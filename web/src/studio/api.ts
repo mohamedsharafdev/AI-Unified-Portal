@@ -310,3 +310,6 @@ export interface SlaPolicy {
   usedBy: { code: string; name: string }[];
   version: number;
 }
+
+/** A change request's short reference, as people read it (CR-1A2B3C). */
+export const changeRef = (id: string) => `CR-${id.slice(-6).toUpperCase()}`;

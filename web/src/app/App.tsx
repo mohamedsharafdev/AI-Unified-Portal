@@ -4,9 +4,6 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router';
 import { ApiError } from '../api/client';
-import { NewRequestPage } from '../features/home/NewRequestPage';
-import { MyActionsPage } from '../features/lists/MyActionsPage';
-import { TaskListPage } from '../features/lists/TaskListPage';
 import { dirOf, initialLanguage } from '../i18n/i18n';
 import { cssVariablesResolver, themeFor } from '../theme/theme';
 import { accentOf, type Branding, BrandingContext, DocumentTitle } from './branding';
@@ -28,6 +25,10 @@ const DraftPage = lazy(() =>
   })),
 );
 // The inbox carries the request view (preview pane), so it loads on first visit to it, not with the portal.
+// Lists load on first visit to them, keeping the first screen light.
+const NewRequestPage = lazy(() => import('../features/home/NewRequestPage').then((m) => ({ default: m.NewRequestPage })));
+const TaskListPage = lazy(() => import('../features/lists/TaskListPage').then((m) => ({ default: m.TaskListPage })));
+const MyActionsPage = lazy(() => import('../features/lists/MyActionsPage').then((m) => ({ default: m.MyActionsPage })));
 const InboxPage = lazy(() => import('../features/inbox/InboxPage').then((m) => ({ default: m.InboxPage })));
 const RequestPage = lazy(() =>
   import('../features/request/RequestPage').then((m) => ({
