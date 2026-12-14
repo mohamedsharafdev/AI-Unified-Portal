@@ -45,6 +45,7 @@ export const EVENT_FIELDS: Record<(typeof NOTIFIABLE_EVENTS)[number], string[]> 
   'approval.completed.v1': ['outcome'],
   'sla.warning.v1': [],
   'sla.breached.v1': [],
+  'sla.reminder.v1': ['reminder', 'of'],
 };
 
 export interface TemplateView {

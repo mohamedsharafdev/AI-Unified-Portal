@@ -40,7 +40,8 @@
       "approval_step",
       "approval_step_approver",
       "approval_decision",
-      "sla_policy"
+      "sla_policy",
+      "priority_deadline"
     ],
     "platform/delegation": [
       "delegation"

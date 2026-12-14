@@ -1,12 +1,14 @@
 import { Injectable, Module, type OnModuleInit } from '@nestjs/common';
+import { allowDeadlinesByPriority } from '../../platform/sla/public-api';
 import { TaskTypeRegistry } from '../../platform/task/public-api';
+import { CTS_DELIVERY } from './constants';
 import { CtsDavController } from './cts-dav.controller';
 import { CtsController } from './cts.controller';
 import { CtsCorrespondenceHandler, CtsDeliveryHandler } from './cts.handler';
 import { CtsService } from './cts.service';
 import { CtsWordService } from './cts-word.service';
 import { CtsMemoService } from './cts-memo.service';
-import { CtsLifecycle } from './cts.lifecycle';
+import { CtsLifecycle, deliveryTakesPriorityDeadline } from './cts.lifecycle';
 import { CtsVerifyController, CtsVerifyService } from './cts-verify';
 
 @Injectable()
@@ -19,6 +21,8 @@ class CtsRegistrar implements OnModuleInit {
   onModuleInit(): void {
     this.types.register(this.correspondence);
     this.types.register(this.delivery);
+    // A copy sent for action takes the deadline set for the memo's priority, unless the author gave a due date.
+    allowDeadlinesByPriority(CTS_DELIVERY, deliveryTakesPriorityDeadline);
   }
 }
 

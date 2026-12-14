@@ -1,5 +1,5 @@
 export { SlaModule, SlaWorkerModule } from './sla.module';
-export { SlaService, type TimerView } from './sla.service';
+export { SlaService, type TimerView, type PriorityDeadlineGate, allowDeadlinesByPriority } from './sla.service';
 export { SlaScannerService } from './sla-scanner.service';
 export { BusinessCalendar, type WorkingHours } from './business-time';
 export { overdueTasks, type OverdueTask } from './sla-overdue';

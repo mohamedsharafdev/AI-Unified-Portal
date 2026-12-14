@@ -190,6 +190,50 @@ describe('SLA engine (contract: test_dummy class)', () => {
     expect(all.find((x) => x.stageRef === step2)!.state).toBe('running');
   });
 
+  it('gives a stage with no time of its own the deadline set for the priority, and reminds again while late', async () => {
+    const m = pool('app_migrator');
+    const pol = (
+      await m.query<{ id: string }>(
+        `INSERT INTO app.sla_policy (tenant_id, name, target_minutes, warning_percent, remind_every_minutes, max_reminders)
+         VALUES ($1, 'High 45m', 45, 80, 60, 2) RETURNING id`,
+        [t.tenantId],
+      )
+    ).rows[0]!.id;
+    await m.query(`INSERT INTO app.priority_deadline (tenant_id, priority, sla_policy_id) VALUES ($1, 2, $2)`, [t.tenantId, pol]);
+    const def = await asUser(t, t.bob, () =>
+      approvals.createDefinitionVersion('prio-flow', 'Priority flow', {
+        stages: [{ key: 'manager', name: 'Manager', approvers: [{ type: 'manager_of_requester' }] }],
+      }), admin);
+    await asUser(t, u.admin2!, () => approvals.publishDefinitionVersion(def.versionId), admin);
+    const start = async (priority: number) => {
+      const id = await newTask({ priority });
+      await asUser(t, t.alice, () => approvals.start({ taskId: id, definitionVersionId: def.versionId, requesterId: t.alice, context: {} }));
+      await pump.drain(t.tenantId);
+      return id;
+    };
+    // Priority 2 has a deadline: 45 minutes, warned at 80%.
+    const high = await start(2);
+    const stage = (await timers(high)).find((x) => x.scope === 'stage')!;
+    expect((Date.parse(stage.dueAt) - Date.parse(stage.startedAt)) / MIN).toBe(45);
+    // Priority 3 has none: the stage runs without a deadline.
+    const moderate = await start(3);
+    expect((await timers(moderate)).filter((x) => x.scope === 'stage')).toEqual([]);
+
+    // Late: the breach, then one reminder an hour, twice, and no more.
+    await forceDue(high, 'stage');
+    await scanner.scanAll();
+    const row = async () =>
+      (await m.query(`SELECT reminders_sent, next_reminder_at FROM app.task_sla WHERE task_id = $1 AND scope = 'stage'`, [high])).rows[0];
+    expect((await row()).next_reminder_at).toEqual(expect.any(Date));
+    for (let i = 0; i < 3; i++) {
+      await m.query(`UPDATE app.task_sla SET next_reminder_at = now() - interval '1 second' WHERE task_id = $1 AND scope = 'stage' AND next_reminder_at IS NOT NULL`, [high]);
+      await scanner.scanAll();
+    }
+    const reminders = (await lastEvents(high, 'sla.reminder')).length;
+    expect(reminders).toBe(2);
+    expect(await row()).toMatchObject({ reminders_sent: 2, next_reminder_at: null });
+  });
+
   it('skips classes whose SLA is disabled for the tenant', async () => {
     await pool('app_migrator').query(
       `INSERT INTO app.class_config (tenant_id, sys_class_name, sla_enabled) VALUES ($1, 'test_dummy', false)`,

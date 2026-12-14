@@ -102,6 +102,15 @@ export function InboxPage() {
     }
   }, [navKey, refetchApprovals, refetchTasks]);
 
+  // Work given to you (a memo sent for action...) shows its own running deadline, when it has one.
+  const workIds = (tasks.data?.pages.flatMap((p) => p.items) ?? []).map((i) => i.id).sort();
+  const deadlines = useQuery({
+    queryKey: ['tasks', 'deadlines', workIds],
+    queryFn: () =>
+      api.get<Record<string, { startedAt: string; warningAt: string; dueAt: string }>>('/tasks/deadlines', { ids: workIds.slice(0, 200).join(',') }),
+    enabled: workIds.length > 0,
+    staleTime: 60_000,
+  });
   const waiting = useMemo<Item[]>(() => {
     const a: Item[] = (approvals.data?.pages.flat() ?? []).map((i) => ({
       key: `a:${i.stepId}`,
@@ -132,12 +141,15 @@ export function InboxPage() {
       priority: i.priority,
       state: i.state,
       at: i.createdAt,
+      sla: deadlines.data?.[i.id]
+        ? { slaStartedAt: deadlines.data[i.id]!.startedAt, slaWarningAt: deadlines.data[i.id]!.warningAt, slaDueAt: deadlines.data[i.id]!.dueAt }
+        : null,
     }));
     // Most urgent first: past the deadline, then near it, then the rest; within each, the nearest deadline, then the longest waiting.
     const rank = (i: Item) => (i.sla ? { overdue: 0, near: 1, onTime: 2 }[urgencyOf(i.sla, now)] : 2);
     const due = (i: Item) => (i.sla?.slaDueAt ? Date.parse(i.sla.slaDueAt) : Infinity);
     return [...a, ...w].sort((x, y) => rank(x) - rank(y) || due(x) - due(y) || x.at.localeCompare(y.at));
-  }, [approvals.data, tasks.data, language, now]);
+  }, [approvals.data, tasks.data, deadlines.data, language, now]);
   const nameOf = useUserNames(waiting.flatMap((i) => [i.requestedBy, i.onBehalfOf]));
   const counts = { all: waiting.length };
   const moreWaiting = !!(approvals.hasNextPage || tasks.hasNextPage);

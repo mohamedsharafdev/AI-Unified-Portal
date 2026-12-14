@@ -42,6 +42,7 @@ export const NOTIFIABLE_EVENTS = [
   'approval.completed.v1',
   'sla.warning.v1',
   'sla.breached.v1',
+  'sla.reminder.v1',
 ] as const;
 
 interface TemplateRow {

@@ -238,12 +238,31 @@ test('Shared library: a named deadline is made once and picked by name on a stag
   await dialog.getByLabel('Name (English)').fill(name);
   await dialog.getByLabel('Time to decide').fill('6');
   await dialog.getByLabel('Warn at').fill('60');
+  await dialog.getByRole('switch', { name: /Remind again while it is late/ }).click();
+  await dialog.getByLabel('Every').fill('2');
+  await dialog.getByLabel('How many times').fill('3');
   await dialog.getByRole('button', { name: 'Save' }).click();
   const card = omar.getByRole('region', { name });
   await expect(card).toContainText('6 working hours');
   await expect(card).toContainText('60% of the time');
   await expect(card).toContainText('Nobody (reminder only)');
+  await expect(card).toContainText('Every 2 h, up to 3 times');
+
+  // Deadlines by priority: Critical takes it; then back to none, so other tests keep their timing.
+  const byPriority = omar.getByRole('region', { name: 'Deadlines by priority' });
+  await byPriority.getByRole('combobox', { name: '1 · Critical' }).click();
+  await omar.getByRole('option', { name: new RegExp(name) }).click();
+  await byPriority.getByRole('button', { name: 'Save' }).click();
+  await expect(omar.getByText('Deadlines by priority saved')).toBeVisible();
+  await go(omar, '/studio');
+  await go(omar, '/studio/scenarios?tab=deadlines');
+  await expect(byPriority.getByRole('combobox', { name: '1 · Critical' })).toHaveValue(new RegExp(name));
   await expectAccessible(omar, 'library deadlines');
+  await byPriority.getByRole('combobox', { name: '1 · Critical' }).click();
+  await omar.getByRole('option', { name: 'No deadline' }).click();
+  await byPriority.getByRole('button', { name: 'Save' }).click();
+  await expect(omar.getByText('Deadlines by priority saved').last()).toBeVisible();
+  await expect(byPriority.getByRole('combobox', { name: '1 · Critical' })).toHaveValue('No deadline');
 
   // A designer picks it by name for a stage of a new service's approval.
   const huda = await signIn(browser, 'huda', 'en');

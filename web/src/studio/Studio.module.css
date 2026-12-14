@@ -951,3 +951,19 @@
     height: 70vh;
   }
 }
+
+/* Deadlines by priority: one picker per priority, in a row on wide screens. */
+.priorityRows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--mantine-spacing-sm);
+}
+
+.priorityRead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-row-hover);
+}

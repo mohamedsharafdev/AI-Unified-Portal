@@ -93,6 +93,7 @@
     "GET /api/v1/studio/scenarios",
     "GET /api/v1/studio/settings",
     "GET /api/v1/studio/sla-policies",
+    "GET /api/v1/studio/sla-policies/by-priority",
     "GET /api/v1/studio/workflows/:id",
     "GET /api/v1/tasks/:id",
     "GET /api/v1/tasks/:id/ancestors",
@@ -100,6 +101,7 @@
     "GET /api/v1/tasks/:id/sla",
     "GET /api/v1/tasks/:taskId/attachments",
     "GET /api/v1/tasks/counters",
+    "GET /api/v1/tasks/deadlines",
     "GET /api/v1/tasks/mine",
     "GET /api/v1/tasks/todo",
     "GET /api/v1/workflows/:taskId",
@@ -195,6 +197,7 @@
     "PUT /api/v1/studio/settings/holidays",
     "PUT /api/v1/studio/settings/logo",
     "PUT /api/v1/studio/sla-policies/:id",
+    "PUT /api/v1/studio/sla-policies/by-priority",
     "PUT /api/v1/tasks/:id/draft"
   ],
   "events": [
@@ -210,6 +213,7 @@
     "attachment.uploaded.v1",
     "delegation.changed.v1",
     "sla.breached.v1",
+    "sla.reminder.v1",
     "sla.warning.v1",
     "studio.change_reviewed.v1",
     "studio.change_submitted.v1",
@@ -254,6 +258,7 @@
       "CONTEXT_BUILTINS",
       "DecisionGuardRegistry",
       "approvalSpecSchema",
+      "priorityDeadlinesInput",
       "slaPolicyInput",
       "validateSpec"
     ],
@@ -340,6 +345,7 @@
       "SlaScannerService",
       "SlaService",
       "SlaWorkerModule",
+      "allowDeadlinesByPriority",
       "overdueTasks"
     ],
     "src/platform/studio": [

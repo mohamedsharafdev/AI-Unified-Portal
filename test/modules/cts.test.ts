@@ -3,7 +3,10 @@ import { CtsCorrespondenceHandler, CtsDeliveryHandler } from '../../src/modules/
 import { CtsService } from '../../src/modules/cts/cts.service';
 import { blankMemo, CtsWordService } from '../../src/modules/cts/cts-word.service';
 import { CtsMemoService } from '../../src/modules/cts/cts-memo.service';
-import { CtsLifecycle } from '../../src/modules/cts/cts.lifecycle';
+import { CtsLifecycle, deliveryTakesPriorityDeadline } from '../../src/modules/cts/cts.lifecycle';
+import { CTS_DELIVERY } from '../../src/modules/cts/constants';
+import { SlaConsumer } from '../../src/platform/sla/sla.consumer';
+import { allowDeadlinesByPriority, SlaService } from '../../src/platform/sla/sla.service';
 import { EventPump } from '../support/pump';
 import { CtsVerifyService } from '../../src/modules/cts/cts-verify';
 import { qrPng, withMemoFooter } from '../../src/modules/cts/cts-qr';
@@ -570,6 +573,44 @@ describe('CTS: correspondence tables and visibility', () => {
       expect(done.recipients.find((x) => x.kind === 'designated')).toMatchObject({ readAt: expect.any(String), doneAt: expect.any(String) });
       await pump.drain(t.tenantId);
       expect((await letterRow(r.id)).cts_state).toBe('closed');
+    }, 30_000);
+
+    it('gives a copy sent for action the deadline of the memo priority, unless the author set a due date', async () => {
+      const sla = new SlaService();
+      new SlaConsumer(pump.registry, sla).onModuleInit();
+      allowDeadlinesByPriority(CTS_DELIVERY, deliveryTakesPriorityDeadline);
+      const all = [['00:00', '24:00']];
+      await m().query(
+        `INSERT INTO app.business_calendar (tenant_id, code, name, timezone, working_hours, is_default)
+         VALUES ($1, 'always', '24x7', 'UTC', $2, true) ON CONFLICT DO NOTHING`,
+        [t.tenantId, JSON.stringify({ mon: all, tue: all, wed: all, thu: all, fri: all, sat: all, sun: all })],
+      );
+      const pol = (
+        await m().query<{ id: string }>(`INSERT INTO app.sla_policy (tenant_id, name, target_minutes) VALUES ($1, 'Memo 3h', 180) RETURNING id`, [t.tenantId])
+      ).rows[0]!.id;
+      const send = async (subject: string, dueAt: string | null) => {
+        const r = await write(subject);
+        const prio = (await m().query<{ priority: number }>(`SELECT priority FROM app.task WHERE id = $1`, [r.id])).rows[0]!.priority;
+        await m().query(
+          `INSERT INTO app.priority_deadline (tenant_id, priority, sla_policy_id) VALUES ($1, $2, $3) ON CONFLICT (tenant_id, priority) DO NOTHING`,
+          [t.tenantId, prio, pol],
+        );
+        if (dueAt) await m().query(`UPDATE app.cts_correspondence SET due_at = $2 WHERE id = $1`, [r.id, dueAt]);
+        await recipient(r.id, 'designated', 'user_id', u.reader!, 1);
+        await recipient(r.id, 'to', 'user_id', u.reader!, 1);
+        await recipient(r.id, 'cc', 'user_id', u.outsider!, 1);
+        await pump.drain(t.tenantId);
+        const a = await asUser(t, u.manager!, () => approvals.forTask(r.id));
+        await asUser(t, u.manager!, () => approvals.decide({ taskId: r.id, stepId: a!.steps.find((x) => x.state === 'open')!.id, decision: 'approve' }));
+        await pump.drain(t.tenantId);
+        await pump.drain(t.tenantId);
+        const d = await deliveries(r.id);
+        const timer = async (id: string) =>
+          (await m().query<{ target_minutes: number }>(`SELECT target_minutes FROM app.task_sla WHERE task_id = $1 AND scope = 'task'`, [id])).rows[0];
+        return { action: await timer(d.find((x) => x.purpose === 'action')!.id), info: await timer(d.find((x) => x.purpose === 'info')!.id) };
+      };
+      expect(await send('Deadline from priority', null)).toEqual({ action: { target_minutes: 180 }, info: undefined });
+      expect(await send('Author set a due date', new Date(Date.now() + 86_400_000).toISOString())).toEqual({ action: undefined, info: undefined });
     }, 30_000);
 
     it('marks a returned memo and closes a rejected one without a reference', async () => {

@@ -1264,7 +1264,8 @@
         "approval.returned.v1": "A request is returned for changes",
         "approval.completed.v1": "Approval is decided",
         "sla.warning.v1": "A deadline is near",
-        "sla.breached.v1": "A deadline is missed"
+        "sla.breached.v1": "A deadline is missed",
+        "sla.reminder.v1": "Still late: a reminder"
       },
       "all": "All",
       "status": {
@@ -1906,7 +1907,19 @@
       "stepHint": "Pick a ready approval by its name. Approvals and their deadlines are set once in the Studio library.",
       "openLibrary": "Open the library",
       "designOne": "This service needs a different approval: design one",
-      "editHere": "Change this approval"
+      "editHere": "Change this approval",
+      "remindAgain": "Reminders after the deadline",
+      "remindEvery_one": "Every {{every}}, once",
+      "remindEvery_other": "Every {{every}}, up to {{count}} times",
+      "noReminders": "None",
+      "remindAgainLabel": "Remind again while it is late",
+      "remindAgainHelp": "After the deadline passes, the approver (or the person a memo was sent to) is reminded again, through the notification templates for “Still late: a reminder”.",
+      "every": "Every",
+      "hoursPlain": "hours",
+      "times": "How many times",
+      "byPriority": "Deadlines by priority",
+      "byPriorityHint": "An approval stage with no deadline of its own takes the one for the request's priority, and so does a memo sent to someone for action when the author set no due date. Memos: Urgent is 1, High is 2, Normal is 4.",
+      "byPrioritySaved": "Deadlines by priority saved"
     },
     "canvas": {
       "empty": "No fields yet. Add one from the list on the side.",

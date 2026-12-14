@@ -166,6 +166,9 @@ export interface SnapshotStage {
   slaWarningPercent?: number;
   /** The named deadline the stage used, for display. */
   slaPolicyName?: string;
+  /** After the deadline: remind again every N minutes, up to slaMaxReminders times. */
+  slaRemindEveryMinutes?: number;
+  slaMaxReminders?: number;
 }
 
 export interface ApprovalSnapshot {

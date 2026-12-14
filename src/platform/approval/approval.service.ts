@@ -25,6 +25,9 @@ export interface SlaPolicyView {
   warningPercent: number;
   /** Approver rules added when the deadline passes; null = a reminder only. */
   escalation: ApproverRule[] | null;
+  /** After the deadline passes: remind again every N minutes, up to maxReminders times (null and 0: no reminders). */
+  remindEveryMinutes: number | null;
+  maxReminders: number;
   active: boolean;
   /** Published approvals with a stage that uses it. */
   usedBy: { code: string; name: string }[];
@@ -38,9 +41,15 @@ export const slaPolicyInput = z
     targetMinutes: z.number().int().min(1).max(525_600),
     warningPercent: z.number().int().min(1).max(99).default(75),
     escalation: z.array(approverRuleSchema).min(1).max(10).nullable().default(null),
+    remindEveryMinutes: z.number().int().min(15).max(10_080).nullable().default(null),
+    maxReminders: z.number().int().min(0).max(10).default(0),
     active: z.boolean().default(true),
   })
-  .strict();
+  .strict()
+  .refine((p) => (p.remindEveryMinutes === null) === (p.maxReminders === 0), {
+    message: 'Give both how often to remind and how many times, or neither',
+    path: ['maxReminders'],
+  });
 export type SlaPolicyInput = z.infer<typeof slaPolicyInput>;
 
 interface SlaPolicyRow {
@@ -50,9 +59,17 @@ interface SlaPolicyRow {
   target_minutes: number;
   warning_percent: number;
   escalation: ApproverRule[] | null;
+  remind_every_minutes: number | null;
+  max_reminders: number;
   active: boolean;
   version: number;
 }
+
+/** Which named deadline each priority takes when a stage has no time of its own. */
+export const priorityDeadlinesInput = z
+  .array(z.object({ priority: z.number().int().min(1).max(5), slaPolicyId: z.string().uuid().nullable() }).strict())
+  .max(5);
+export type PriorityDeadlinesInput = z.infer<typeof priorityDeadlinesInput>;
 
 export interface DefinitionVersionView {
   id: string;
@@ -596,6 +613,8 @@ export class ApprovalService {
     const evalContext = { ...input.context, requester: { id: input.requesterId, ...(input.context.requester as object | undefined) } };
     const stages: SnapshotStage[] = [];
     const skipped: string[] = [];
+    // Stages with no time of their own take the deadline set for the request's priority (if any).
+    let byPriority: SlaPolicyRow | null | undefined;
     for (const s of check.spec.stages) {
       if (s.condition && !compileCached(s.condition).test(evalContext)) {
         skipped.push(s.key);
@@ -605,7 +624,11 @@ export class ApprovalService {
         this.resolveApprovers(tx, tenantId, rules, input.requesterId, requester.rows[0]!.manager_id, evalContext);
       const approvers = await resolve(routeFor(s, evalContext).approvers);
       // A named deadline gives the stage its time, warning and (unless the stage has its own) escalation.
-      const policy = s.slaPolicyId ? await this.slaPolicy(tx, tenantId, s.slaPolicyId) : null;
+      const policy = s.slaPolicyId
+        ? await this.slaPolicy(tx, tenantId, s.slaPolicyId)
+        : s.slaMinutes == null
+          ? (byPriority ??= await this.priorityPolicy(tx, tenantId, input.taskId))
+          : null;
       const escalation = s.escalation?.approvers ?? policy?.escalation ?? null;
       if (approvers.length === 0) {
         throw invalid('approval_no_approvers', `Stage '${s.key}' has no eligible approvers (the requester cannot approve their own request)`);
@@ -623,6 +646,7 @@ export class ApprovalService {
         pauseSlaOnReturn: s.pauseSlaOnReturn,
         slaMinutes: policy ? policy.target_minutes : (s.slaMinutes ?? null),
         ...(policy ? { slaWarningPercent: policy.warning_percent, slaPolicyName: policy.name } : {}),
+        ...(policy?.remind_every_minutes ? { slaRemindEveryMinutes: policy.remind_every_minutes, slaMaxReminders: policy.max_reminders } : {}),
       });
     }
     if (stages.length === 0) throw invalid('approval_no_stages', 'No stage applies to this request');
@@ -1119,6 +1143,8 @@ export class ApprovalService {
       approvers: stage.approvers,
       sla_minutes: stage.slaMinutes,
       sla_warning_percent: stage.slaWarningPercent ?? null,
+      sla_remind_every_minutes: stage.slaRemindEveryMinutes ?? null,
+      sla_max_reminders: stage.slaMaxReminders ?? 0,
     });
     return stepId;
   }
@@ -1157,7 +1183,8 @@ export class ApprovalService {
     const tx = currentTx();
     const { tenantId } = currentDbContext();
     const { rows } = await tx.query<SlaPolicyRow & { used_by: { code: string; name: string }[] }>(
-      `SELECT p.id, p.name, p.name_ar, p.target_minutes, p.warning_percent, p.escalation, p.active, p.version,
+      `SELECT p.id, p.name, p.name_ar, p.target_minutes, p.warning_percent, p.escalation, p.remind_every_minutes, p.max_reminders,
+              p.active, p.version,
               coalesce((SELECT jsonb_agg(DISTINCT jsonb_build_object('code', d.code, 'name', d.name))
                           FROM app.approval_definition_version v
                           JOIN app.approval_definition d ON d.tenant_id = v.tenant_id AND d.id = v.definition_id
@@ -1173,6 +1200,8 @@ export class ApprovalService {
       targetMinutes: r.target_minutes,
       warningPercent: r.warning_percent,
       escalation: r.escalation,
+      remindEveryMinutes: r.remind_every_minutes,
+      maxReminders: r.max_reminders,
       active: r.active,
       usedBy: r.used_by,
       version: r.version,
@@ -1184,9 +1213,20 @@ export class ApprovalService {
     const { tenantId, userId } = currentDbContext();
     try {
       const { rows } = await tx.query<{ id: string }>(
-        `INSERT INTO app.sla_policy (tenant_id, name, name_ar, target_minutes, warning_percent, escalation, active, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-        [tenantId, input.name, input.nameAr ?? null, input.targetMinutes, input.warningPercent, input.escalation ? JSON.stringify(input.escalation) : null, input.active, userId],
+        `INSERT INTO app.sla_policy (tenant_id, name, name_ar, target_minutes, warning_percent, escalation, active, created_by, remind_every_minutes, max_reminders)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+        [
+          tenantId,
+          input.name,
+          input.nameAr ?? null,
+          input.targetMinutes,
+          input.warningPercent,
+          input.escalation ? JSON.stringify(input.escalation) : null,
+          input.active,
+          userId,
+          input.remindEveryMinutes,
+          input.maxReminders,
+        ],
       );
       return (await this.listSlaPolicies()).find((p) => p.id === rows[0]!.id)!;
     } catch (e) {
@@ -1201,9 +1241,20 @@ export class ApprovalService {
     try {
       const r = await tx.query(
         `UPDATE app.sla_policy SET name = $3, name_ar = $4, target_minutes = $5, warning_percent = $6, escalation = $7, active = $8,
-                version = version + 1, updated_at = now()
+                remind_every_minutes = $9, max_reminders = $10, version = version + 1, updated_at = now()
           WHERE tenant_id = $1 AND id = $2`,
-        [tenantId, id, input.name, input.nameAr ?? null, input.targetMinutes, input.warningPercent, input.escalation ? JSON.stringify(input.escalation) : null, input.active],
+        [
+          tenantId,
+          id,
+          input.name,
+          input.nameAr ?? null,
+          input.targetMinutes,
+          input.warningPercent,
+          input.escalation ? JSON.stringify(input.escalation) : null,
+          input.active,
+          input.remindEveryMinutes,
+          input.maxReminders,
+        ],
       );
       if (!r.rowCount) throw notFound('Deadline');
     } catch (e) {
@@ -1213,11 +1264,54 @@ export class ApprovalService {
     return (await this.listSlaPolicies()).find((p) => p.id === id)!;
   }
 
+  /** The named deadline each priority takes (priorities without one are left out). */
+  async priorityDeadlines(): Promise<{ priority: number; slaPolicyId: string }[]> {
+    const { rows } = await currentTx().query<{ priority: number; sla_policy_id: string }>(
+      `SELECT priority, sla_policy_id FROM app.priority_deadline WHERE tenant_id = $1 ORDER BY priority`,
+      [currentDbContext().tenantId],
+    );
+    return rows.map((r) => ({ priority: r.priority, slaPolicyId: r.sla_policy_id }));
+  }
+
+  /** Sets (or clears, with null) the named deadline of each priority given; others stay as they are. */
+  async setPriorityDeadlines(input: PriorityDeadlinesInput): Promise<{ priority: number; slaPolicyId: string }[]> {
+    const tx = currentTx();
+    const { tenantId } = currentDbContext();
+    for (const x of input) {
+      if (x.slaPolicyId === null) {
+        await tx.query(`DELETE FROM app.priority_deadline WHERE tenant_id = $1 AND priority = $2`, [tenantId, x.priority]);
+        continue;
+      }
+      const ok = await tx.query(`SELECT 1 FROM app.sla_policy WHERE tenant_id = $1 AND id = $2 AND active`, [tenantId, x.slaPolicyId]);
+      if (!ok.rowCount) throw invalid('sla_policy_unknown', 'Pick a deadline from the library that is in use');
+      await tx.query(
+        `INSERT INTO app.priority_deadline (tenant_id, priority, sla_policy_id) VALUES ($1, $2, $3)
+         ON CONFLICT (tenant_id, priority) DO UPDATE SET sla_policy_id = EXCLUDED.sla_policy_id, updated_at = now()`,
+        [tenantId, x.priority, x.slaPolicyId],
+      );
+    }
+    return this.priorityDeadlines();
+  }
+
   /** The named deadline a stage points at; an unknown or switched-off one gives the stage no deadline. */
   private async slaPolicy(tx: PoolClient, tenantId: string, id: string): Promise<SlaPolicyRow | null> {
     const { rows } = await tx.query<SlaPolicyRow>(
-      `SELECT id, name, name_ar, target_minutes, warning_percent, escalation, active, version FROM app.sla_policy WHERE tenant_id = $1 AND id = $2 AND active`,
+      `SELECT id, name, name_ar, target_minutes, warning_percent, escalation, remind_every_minutes, max_reminders, active, version
+         FROM app.sla_policy WHERE tenant_id = $1 AND id = $2 AND active`,
       [tenantId, id],
+    );
+    return rows[0] ?? null;
+  }
+
+  /** The named deadline set for a priority, for stages with no time of their own. */
+  private async priorityPolicy(tx: PoolClient, tenantId: string, taskId: string): Promise<SlaPolicyRow | null> {
+    const { rows } = await tx.query<SlaPolicyRow>(
+      `SELECT p.id, p.name, p.name_ar, p.target_minutes, p.warning_percent, p.escalation, p.remind_every_minutes, p.max_reminders, p.active, p.version
+         FROM app.task t
+         JOIN app.priority_deadline d ON d.tenant_id = t.tenant_id AND d.priority = t.priority
+         JOIN app.sla_policy p ON p.tenant_id = d.tenant_id AND p.id = d.sla_policy_id AND p.active
+        WHERE t.tenant_id = $1 AND t.id = $2`,
+      [tenantId, taskId],
     );
     return rows[0] ?? null;
   }

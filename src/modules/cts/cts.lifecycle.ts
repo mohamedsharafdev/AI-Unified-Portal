@@ -22,6 +22,16 @@ export const CTS_LIFECYCLE_CONSUMER = 'cts.lifecycle';
  * Events of other task types touch no CTS row and are ignored. Runs with concurrency 1 so a
  * letter's events are applied in order; every step is idempotent (a redelivered event does nothing).
  */
+/** A memo copy takes the deadline set for its priority when it was sent for action and the author gave no due date. */
+export async function deliveryTakesPriorityDeadline(tx: PoolClient, tenantId: string, taskId: string): Promise<boolean> {
+  const { rows } = await tx.query(
+    `SELECT 1 FROM app.cts_delivery d JOIN app.cts_correspondence c ON c.tenant_id = d.tenant_id AND c.id = d.correspondence_id
+      WHERE d.tenant_id = $1 AND d.id = $2 AND d.purpose = 'action' AND c.due_at IS NULL`,
+    [tenantId, taskId],
+  );
+  return rows.length > 0;
+}
+
 @Injectable()
 export class CtsLifecycle implements OnModuleInit {
   constructor(

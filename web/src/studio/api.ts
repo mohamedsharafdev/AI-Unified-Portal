@@ -309,6 +309,9 @@ export interface SlaPolicy {
   warningPercent: number;
   /** Approvers added when the deadline passes; null means a reminder only. */
   escalation: ApproverRule[] | null;
+  /** After the deadline: remind again every N minutes, up to maxReminders times (null and 0: none). */
+  remindEveryMinutes: number | null;
+  maxReminders: number;
   active: boolean;
   /** Published approvals with a stage that uses it. */
   usedBy: { code: string; name: string }[];

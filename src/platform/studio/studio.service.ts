@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
-import { ApprovalService, type DefinitionVersionView, type SlaPolicyInput, type SlaPolicyView, validateSpec } from '../approval/public-api';
+import { ApprovalService, type DefinitionVersionView, type PriorityDeadlinesInput, type SlaPolicyInput, type SlaPolicyView, validateSpec } from '../approval/public-api';
 import { audienceInput, CatalogService, type FormVersionAdmin, serviceKeywords, type ServiceVersionAdmin, serviceVersionInput, TypeSettingsRegistry } from '../catalog/public-api';
 import { RendererService } from '../renderer/public-api';
 import { APP_CONFIG, type AppConfig } from '../shared/config/config';
@@ -220,6 +220,19 @@ export class StudioService {
     const p = await this.approvals.updateSlaPolicy(id, input);
     await this.audit('sla_policy_changed', { appCode: null, detail: { id, name: p.name } });
     return p;
+  }
+
+  /** Which named deadline each priority takes (stages and items with no time of their own). */
+  async priorityDeadlines(): Promise<{ priority: number; slaPolicyId: string }[]> {
+    if (!(await this.isTenantAdmin())) await this.requireSomeRole();
+    return this.approvals.priorityDeadlines();
+  }
+
+  async setPriorityDeadlines(input: PriorityDeadlinesInput): Promise<{ priority: number; slaPolicyId: string }[]> {
+    await this.require('admin', null);
+    const r = await this.approvals.setPriorityDeadlines(input);
+    await this.audit('priority_deadlines_changed', { appCode: null, detail: { set: input } });
+    return r;
   }
 
   /** Registered applications the user may work on, with their task classes and service counts. */

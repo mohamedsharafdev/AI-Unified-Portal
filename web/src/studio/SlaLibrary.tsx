@@ -1,5 +1,21 @@
-import { Alert, Badge, Button, Card, Group, Modal, NumberInput, SegmentedControl, SimpleGrid, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
-import { IconClockHour4, IconCopy, IconPencil } from '@tabler/icons-react';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Group,
+  Modal,
+  NumberInput,
+  SegmentedControl,
+  Select,
+  SimpleGrid,
+  Stack,
+  Switch,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core';
+import { IconClockHour4, IconCopy, IconFlag, IconPencil } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { type TFunction } from 'i18next';
@@ -57,6 +73,7 @@ export function SlaPoliciesTab({ admin, creating, onCreated }: { admin: boolean;
 
   return (
     <QueryState isLoading={list.isLoading} error={list.error} retry={() => void list.refetch()}>
+      {!!list.data?.length && <ByPriority admin={admin} policies={list.data} />}
       {list.data?.length === 0 ? (
         <EmptyState title={t('studio.sla.empty')} hint={t('studio.sla.emptyHint')} />
       ) : (
@@ -107,6 +124,14 @@ export function SlaPoliciesTab({ admin, creating, onCreated }: { admin: boolean;
                       <dt>{t('studio.sla.escalateTo')}</dt>
                       <dd>{p.escalation ? ruleText(p.escalation, nameOf) : t('studio.sla.reminderOnly')}</dd>
                     </div>
+                    <div>
+                      <dt>{t('studio.sla.remindAgain')}</dt>
+                      <dd>
+                        {p.remindEveryMinutes
+                          ? t('studio.sla.remindEvery', { every: hoursText(p.remindEveryMinutes, t), count: p.maxReminders })
+                          : t('studio.sla.noReminders')}
+                      </dd>
+                    </div>
                   </dl>
                   {p.usedBy.length > 0 && (
                     <Text size="sm" c="var(--app-text-muted)">
@@ -147,16 +172,30 @@ function SlaPolicyModal({ opened, policy, copy, onClose }: { opened: boolean; po
   const [warn, setWarn] = useState<number | string>(policy?.warningPercent ?? 75);
   const [escalation, setEscalation] = useState<ApproverRule[] | null>(policy?.escalation ?? null);
   const [active, setActive] = useState(policy?.active ?? true);
+  const [remind, setRemind] = useState(!!policy?.remindEveryMinutes);
+  const [every, setEvery] = useState<number | string>(policy?.remindEveryMinutes ? policy.remindEveryMinutes / 60 : 4);
+  const [times, setTimes] = useState<number | string>(policy?.maxReminders || 3);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const minutes = Math.round(Number(hours) * 60);
-  const valid = !!name.trim() && minutes >= 1 && Number(warn) >= 1 && Number(warn) <= 99;
+  const everyMinutes = Math.round(Number(every) * 60);
+  const remindOk = !remind || (everyMinutes >= 15 && everyMinutes <= 10_080 && Number(times) >= 1 && Number(times) <= 10);
+  const valid = !!name.trim() && minutes >= 1 && Number(warn) >= 1 && Number(warn) <= 99 && remindOk;
 
   const save = async () => {
     if (!valid) return;
     setBusy(true);
     setError(null);
-    const body = { name: name.trim(), nameAr: nameAr.trim() || null, targetMinutes: minutes, warningPercent: Math.round(Number(warn)), escalation, active };
+    const body = {
+      name: name.trim(),
+      nameAr: nameAr.trim() || null,
+      targetMinutes: minutes,
+      warningPercent: Math.round(Number(warn)),
+      escalation,
+      remindEveryMinutes: remind ? everyMinutes : null,
+      maxReminders: remind ? Math.round(Number(times)) : 0,
+      active,
+    };
     try {
       if (editing) await api.put(`/studio/sla-policies/${policy.id}`, body);
       else await api.post('/studio/sla-policies', body);
@@ -231,6 +270,30 @@ function SlaPolicyModal({ opened, policy, copy, onClose }: { opened: boolean; po
           />
           {escalation && <ApproverRulesEditor label={t('studio.flow.escalateTo')} value={escalation} onChange={setEscalation} />}
         </Stack>
+        <Stack gap="xs">
+          <Switch
+            label={t('studio.sla.remindAgainLabel')}
+            description={t('studio.sla.remindAgainHelp')}
+            checked={remind}
+            onChange={(e) => setRemind(e.currentTarget.checked)}
+          />
+          {remind && (
+            <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+              <NumberInput
+                label={t('studio.sla.every')}
+                value={every}
+                onChange={setEvery}
+                min={0.25}
+                max={168}
+                step={1}
+                decimalScale={2}
+                suffix={` ${t('studio.sla.hoursPlain')}`}
+                required
+              />
+              <NumberInput label={t('studio.sla.times')} value={times} onChange={setTimes} min={1} max={10} step={1} required />
+            </SimpleGrid>
+          )}
+        </Stack>
         {editing && (
           <Switch
             label={t('studio.sla.active')}
@@ -255,5 +318,100 @@ function SlaPolicyModal({ opened, policy, copy, onClose }: { opened: boolean; po
         </Group>
       </Stack>
     </Modal>
+  );
+}
+
+const PRIORITIES = [1, 2, 3, 4, 5] as const;
+const NONE = 'none';
+
+/**
+ * "By priority": the deadline each priority takes when an approval stage (or a memo copy sent
+ * for action) has no time of its own. Admins pick one per priority; others read the table.
+ */
+function ByPriority({ admin, policies }: { admin: boolean; policies: SlaPolicy[] }) {
+  const { t, i18n } = useTranslation();
+  const { api } = useSession();
+  const qc = useQueryClient();
+  const current = useQuery({
+    queryKey: ['studio', 'sla-policies', 'by-priority'],
+    queryFn: () => api.get<{ priority: number; slaPolicyId: string }[]>('/studio/sla-policies/by-priority'),
+  });
+  const saved = Object.fromEntries((current.data ?? []).map((x) => [x.priority, x.slaPolicyId])) as Record<number, string | undefined>;
+  const [draft, setDraft] = useState<Record<number, string | null>>({});
+  const [busy, setBusy] = useState(false);
+  const value = (p: number) => (p in draft ? draft[p] : (saved[p] ?? null));
+  const changed = PRIORITIES.filter((p) => p in draft && draft[p] !== (saved[p] ?? null));
+  const nameOf = (p?: SlaPolicy) => (p ? `${(i18n.language === 'ar' && p.nameAr) || p.name} · ${hoursText(p.targetMinutes, t)}` : '');
+  const options = policies.filter((p) => p.active).map((p) => ({ value: p.id, label: nameOf(p) }));
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await api.put(
+        '/studio/sla-policies/by-priority',
+        changed.map((p) => ({ priority: p, slaPolicyId: draft[p] ?? null })),
+      );
+      await qc.invalidateQueries({ queryKey: ['studio', 'sla-policies', 'by-priority'] });
+      setDraft({});
+      notify(t('studio.sla.byPrioritySaved'));
+    } catch (e) {
+      notify(errorMessage(e, t), 'red');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className={classes.panel} component="section" aria-labelledby="sla-by-priority" mb="md">
+      <Stack gap="md">
+        <Group gap="sm" wrap="nowrap" align="flex-start">
+          <span className={classes.appIcon} aria-hidden>
+            <IconFlag size={22} stroke={1.7} />
+          </span>
+          <Stack gap={2} miw={0}>
+            <Title order={2} size="h4" id="sla-by-priority">
+              {t('studio.sla.byPriority')}
+            </Title>
+            <Text size="sm" c="var(--app-text-muted)">
+              {t('studio.sla.byPriorityHint')}
+            </Text>
+          </Stack>
+        </Group>
+        <QueryState isLoading={current.isLoading} error={current.error} retry={() => void current.refetch()}>
+          <div className={classes.priorityRows}>
+            {PRIORITIES.map((p) => {
+              const label = t(`studio.priority.${p}`);
+              return admin ? (
+                <Select
+                  key={p}
+                  label={label}
+                  data={[{ value: NONE, label: t('studio.sla.noneShort') }, ...options]}
+                  value={value(p) ?? NONE}
+                  onChange={(v) => setDraft((d) => ({ ...d, [p]: v && v !== NONE ? v : null }))}
+                  allowDeselect={false}
+                  comboboxProps={{ withinPortal: true }}
+                />
+              ) : (
+                <div key={p} className={classes.priorityRead}>
+                  <Text size="sm" fw={600}>
+                    {label}
+                  </Text>
+                  <Text size="sm" c="var(--app-text-muted)">
+                    {nameOf(policies.find((x) => x.id === saved[p])) || t('studio.sla.noneShort')}
+                  </Text>
+                </div>
+              );
+            })}
+          </div>
+          {admin && (
+            <Group justify="flex-end">
+              <Button onClick={() => void save()} loading={busy} disabled={!changed.length}>
+                {t('studio.sla.save')}
+              </Button>
+            </Group>
+          )}
+        </QueryState>
+      </Stack>
+    </Card>
   );
 }

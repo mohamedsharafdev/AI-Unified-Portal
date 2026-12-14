@@ -75,6 +75,8 @@ export class SlaConsumer implements OnModuleInit {
             stepId: p.step_id as string,
             targetMinutes: p.sla_minutes,
             warningPercent: typeof p.sla_warning_percent === 'number' ? p.sla_warning_percent : undefined,
+            remindEveryMinutes: typeof p.sla_remind_every_minutes === 'number' ? p.sla_remind_every_minutes : null,
+            maxReminders: typeof p.sla_max_reminders === 'number' ? p.sla_max_reminders : 0,
             startedAt: at,
           });
         }

@@ -33,6 +33,18 @@ export interface TimerView {
 }
 
 /**
+ * A module's say on whether one of its items takes the deadline set for its priority when no
+ * SLA rule covers it (for example only memo copies sent for action, and only without a due date).
+ */
+export type PriorityDeadlineGate = (tx: PoolClient, tenantId: string, taskId: string) => Promise<boolean>;
+const priorityGates = new Map<string, PriorityDeadlineGate>();
+
+/** Lets items of a class take the deadline set for their priority (Studio > Library > Deadlines). */
+export function allowDeadlinesByPriority(sysClassName: string, gate: PriorityDeadlineGate): void {
+  priorityGates.set(sysClassName, gate);
+}
+
+/**
  * SLA engine. Attaches to task_id only. Timers run on business time of a
  * calendar; pauses store the remaining business seconds and resume recomputes
  * the deadline, so a pause never "uses up" SLA time. Breaches and warnings are
@@ -165,7 +177,7 @@ export class SlaService {
       [tenantId, p.sysClassName, p.priority, p.companyId],
     );
     const d = rule.rows[0];
-    if (!d) return null;
+    if (!d) return this.startPriorityTimer(tx, tenantId, p);
     return this.insertTimer(tx, tenantId, {
       taskId: p.taskId,
       scope: 'task',
@@ -178,8 +190,41 @@ export class SlaService {
     });
   }
 
+  /** No SLA rule covers the item: the deadline set for its priority, when its module opted in and agrees. */
+  private async startPriorityTimer(tx: PoolClient, tenantId: string, p: { taskId: string; sysClassName: string; priority: number; startedAt: Date }): Promise<string | null> {
+    const gate = priorityGates.get(p.sysClassName);
+    if (!gate || !(await gate(tx, tenantId, p.taskId))) return null;
+    const pol = await tx.query<{ target_minutes: number; warning_percent: number; remind_every_minutes: number | null; max_reminders: number }>(
+      `SELECT target_minutes, warning_percent, remind_every_minutes, max_reminders FROM app.priority_deadline_for($1, $2::smallint)`,
+      [tenantId, p.priority],
+    );
+    const d = pol.rows[0];
+    const cal = d ? await this.defaultCalendarId(tx, tenantId) : null;
+    if (!d || !cal) return null;
+    return this.insertTimer(tx, tenantId, {
+      taskId: p.taskId,
+      scope: 'task',
+      stageRef: null,
+      slaDefinitionId: null,
+      calendarId: cal,
+      targetMinutes: d.target_minutes,
+      warningPercent: d.warning_percent,
+      remindEveryMinutes: d.remind_every_minutes,
+      maxReminders: d.max_reminders,
+      startedAt: p.startedAt,
+    });
+  }
+
   /** Starts a stage timer (target from the approval stage) on the tenant's default calendar. */
-  async startStageTimer(p: { taskId: string; stepId: string; targetMinutes: number; warningPercent?: number; startedAt: Date }): Promise<string | null> {
+  async startStageTimer(p: {
+    taskId: string;
+    stepId: string;
+    targetMinutes: number;
+    warningPercent?: number;
+    remindEveryMinutes?: number | null;
+    maxReminders?: number;
+    startedAt: Date;
+  }): Promise<string | null> {
     const tx = currentTx();
     const { tenantId } = currentDbContext();
     const cal = await this.defaultCalendarId(tx, tenantId);
@@ -195,6 +240,8 @@ export class SlaService {
       calendarId: cal,
       targetMinutes: p.targetMinutes,
       warningPercent: p.warningPercent ?? 75,
+      remindEveryMinutes: p.remindEveryMinutes ?? null,
+      maxReminders: p.maxReminders ?? 0,
       startedAt: p.startedAt,
     });
   }
@@ -317,12 +364,37 @@ export class SlaService {
     }));
   }
 
+  /** The running deadline of each item asked for (scope task), for lists such as the inbox. At most 200 ids. */
+  async liveDeadlines(ids: string[]): Promise<Record<string, { startedAt: string; warningAt: string; dueAt: string }>> {
+    const unique = [...new Set(ids)].filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 200);
+    if (!unique.length) return {};
+    const { rows } = await currentTx().query<{ task_id: string; started_at: Date; warning_at: Date; due_at: Date }>(
+      `SELECT task_id, started_at, warning_at, due_at FROM app.task_sla
+        WHERE tenant_id = $1 AND task_id = ANY ($2::uuid[]) AND scope = 'task' AND state = 'running'`,
+      [currentDbContext().tenantId, unique],
+    );
+    return Object.fromEntries(
+      rows.map((r) => [r.task_id, { startedAt: r.started_at.toISOString(), warningAt: r.warning_at.toISOString(), dueAt: r.due_at.toISOString() }]),
+    );
+  }
+
   // ---------------------------------------------------------------- internals
 
   private async insertTimer(
     tx: PoolClient,
     tenantId: string,
-    p: { taskId: string; scope: 'task' | 'stage'; stageRef: string | null; slaDefinitionId: string | null; calendarId: string; targetMinutes: number; warningPercent: number; startedAt: Date },
+    p: {
+      taskId: string;
+      scope: 'task' | 'stage';
+      stageRef: string | null;
+      slaDefinitionId: string | null;
+      calendarId: string;
+      targetMinutes: number;
+      warningPercent: number;
+      remindEveryMinutes?: number | null;
+      maxReminders?: number;
+      startedAt: Date;
+    },
   ): Promise<string | null> {
     const cal = await this.calendar(tx, tenantId, p.calendarId);
     const due = cal.addBusinessSeconds(p.startedAt, p.targetMinutes * 60);
@@ -330,10 +402,24 @@ export class SlaService {
     const conflictTarget = p.scope === 'task' ? `(tenant_id, task_id) WHERE scope = 'task' AND state IN ('running', 'paused')` : `(tenant_id, stage_ref) WHERE scope = 'stage'`;
     const { rows } = await tx.query<{ id: string }>(
       `INSERT INTO app.task_sla (tenant_id, task_id, scope, stage_ref, sla_definition_id, calendar_id, target_minutes, warning_percent,
-                                 started_at, due_at, warning_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                                 started_at, due_at, warning_at, remind_every_minutes, max_reminders)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        ON CONFLICT ${conflictTarget} DO NOTHING RETURNING id`,
-      [tenantId, p.taskId, p.scope, p.stageRef, p.slaDefinitionId, p.calendarId, p.targetMinutes, p.warningPercent, p.startedAt, due, warning],
+      [
+        tenantId,
+        p.taskId,
+        p.scope,
+        p.stageRef,
+        p.slaDefinitionId,
+        p.calendarId,
+        p.targetMinutes,
+        p.warningPercent,
+        p.startedAt,
+        due,
+        warning,
+        p.maxReminders ? (p.remindEveryMinutes ?? null) : null,
+        p.maxReminders && p.remindEveryMinutes ? p.maxReminders : 0,
+      ],
     );
     return rows[0]?.id ?? null;
   }
