@@ -21,7 +21,7 @@ import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useMemo, u
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import type { InboxItem, MyDecisions, Page, TaskView } from '../../api/types';
-import { formatDateTime, formatNumber } from '../../app/format';
+import { formatDateTime } from '../../app/format';
 import { useSession } from '../../app/session';
 import { useGreeting } from '../../app/greeting';
 import { EmptyState } from '../../components/EmptyState';
@@ -34,7 +34,7 @@ import { RequestView } from '../request/RequestPage';
 import { InboxFigures, urgencyOf } from './InboxFigures';
 import { QuickOpenContext } from '../lists/quickOpen';
 import { RequesterFigures } from './RequesterFigures';
-import { StudioFigures, useStudioMaker, useStudioWork } from './StudioFigures';
+import { StudioFigures, useStudioMaker } from './StudioFigures';
 
 type FigSet = 'approvals' | 'studio' | 'requests';
 import { PriorityBars } from '../../components/PriorityBars';
@@ -279,14 +279,6 @@ export function InboxPage() {
   const sets: FigSet[] = [...(approver ? (['approvals'] as const) : []), ...(studio.maker ? (['studio'] as const) : []), 'requests'];
   const [picked, setFigSet] = useLocalStorage<FigSet | null>({ key: 'portal.home.figures', defaultValue: null });
   const figSet: FigSet = picked && sets.includes(picked) ? picked : sets[0]!;
-  // What waits in each set, so a number on the switch says where to look.
-  const studioWork = useStudioWork(studio.me, studio.maker, now);
-  const returnedToMe = useQuery({ queryKey: ['tasks', 'returned'], queryFn: () => api.get<string[]>('/workflows/returned-to-me') });
-  const pendingIn: Record<FigSet, number> = {
-    approvals: waiting.length,
-    studio: studioWork.toReview.length + studioWork.back.length,
-    requests: returnedToMe.data?.length ?? 0,
-  };
   const mine = <MyRequestsCard rows={MINE_ROWS} viewAll="/tasks/open" id="mine-requests" />;
 
   return (
@@ -305,16 +297,7 @@ export function InboxPage() {
               onChange={(v) => setFigSet(v as FigSet)}
               data={sets.map((v) => ({
                 value: v,
-                label: (
-                  <span className={classes.figSwitchLabel}>
-                    {t(`home.sets.${v}`)}
-                    {pendingIn[v] > 0 && (
-                      <span className={classes.figSwitchCount} aria-label={t('home.sets.waiting', { count: pendingIn[v] })}>
-                        {formatNumber(pendingIn[v], language)}
-                      </span>
-                    )}
-                  </span>
-                ),
+                label: t(`home.sets.${v}`),
               }))}
               aria-label={t('home.sets.label')}
             />

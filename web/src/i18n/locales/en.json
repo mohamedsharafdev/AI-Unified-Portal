@@ -166,9 +166,7 @@
       "label": "Figures to show",
       "approvals": "Approvals",
       "studio": "Studio",
-      "requests": "My requests",
-      "waiting_one": "{{count}} waits for you",
-      "waiting_other": "{{count}} wait for you"
+      "requests": "My requests"
     }
   },
   "service": {
@@ -2038,7 +2036,7 @@
       "created": "Sent",
       "quick": "Quick action",
       "request": "Request",
-      "decide": "Decide"
+      "decide": "Action"
     },
     "priority": {
       "1": "Critical",

@@ -205,26 +205,6 @@
   margin-inline-start: auto;
 }
 
-.figSwitchLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.figSwitchCount {
-  min-width: 18px;
-  height: 18px;
-  padding-inline: 5px;
-  border-radius: 9px;
-  display: inline-grid;
-  place-items: center;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--mantine-color-white);
-  background: var(--mantine-color-brand-6);
-}
-
 /* The four figures; on a phone they scroll sideways. */
 .figures {
   display: grid;

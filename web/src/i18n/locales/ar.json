@@ -160,9 +160,7 @@
       "label": "الأرقام المعروضة",
       "approvals": "الموافقات",
       "studio": "الاستوديو",
-      "requests": "طلباتي",
-      "waiting_one": "عنصر واحد بانتظارك",
-      "waiting_other": "{{count}} بانتظارك"
+      "requests": "طلباتي"
     }
   },
   "service": {
@@ -2105,7 +2103,7 @@
       "created": "أُرسل",
       "quick": "إجراء سريع",
       "request": "الطلب",
-      "decide": "القرار"
+      "decide": "الإجراء"
     },
     "priority": {
       "1": "حرجة",
