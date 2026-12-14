@@ -2021,7 +2021,7 @@
       "approval": "To decide",
       "task": "Assigned to me"
     },
-    "searchPlaceholder": "Number, title or name",
+    "searchPlaceholder": "Number, memo number, title or name",
     "searchLabel": "Filter Self portal",
     "empty": "Nothing is waiting for you.",
     "noMatch": "Nothing here matches. Clear the filter to see everything.",
@@ -2155,7 +2155,42 @@
       "active": "Filters on the list",
       "remove": "Remove filter: {{name}}",
       "showing_one": "{{count}} shown",
-      "showing_other": "{{count}} shown"
+      "showing_other": "{{count}} shown",
+      "button": "Filters",
+      "title": "Filter the inbox",
+      "due": "Deadline",
+      "any": "Any",
+      "priority": "Priority",
+      "stage": "Stage",
+      "anyStage": "Any stage",
+      "from": "Requested by",
+      "anyone": "Anyone",
+      "fromName": "From {{name}}",
+      "since": "Arrived",
+      "sinceOption": {
+        "any": "Any time",
+        "today": "Today",
+        "7d": "Last 7 days",
+        "30d": "Last 30 days"
+      },
+      "sort": "Order",
+      "sortOption": {
+        "urgent": "Most urgent first",
+        "oldest": "Oldest first",
+        "newest": "Newest first",
+        "priority": "Highest priority first"
+      },
+      "clearAll": "Clear all",
+      "done": "Done"
+    },
+    "views": {
+      "title": "Saved views",
+      "none": "No saved views yet. Filter the list, then save it here.",
+      "delete": "Delete view {{name}}",
+      "saveCurrent": "Save the current filters",
+      "name": "View name",
+      "save": "Save",
+      "saved": "View \"{{name}}\" saved"
     }
   },
   "newRequest": {

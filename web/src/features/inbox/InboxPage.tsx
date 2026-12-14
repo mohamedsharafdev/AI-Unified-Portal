@@ -16,7 +16,9 @@ import { StateBadge } from '../../components/StateBadge';
 import { useUserNames } from '../../components/useUserNames';
 import { CompletedCard, MyRequestsCard } from '../home/RequestCards';
 import { RequestView } from '../request/RequestPage';
-import { InboxFigures, type Urgency, urgencyOf } from './InboxFigures';
+import { InboxFigures, urgencyOf } from './InboxFigures';
+import { ActiveFilters, InboxFilterButton } from './InboxFilterBar';
+import { activeCount, matches, ordered, useInboxFilter } from './inboxFilters';
 import { QuickOpenContext } from '../lists/quickOpen';
 import { RequesterFigures } from './RequesterFigures';
 import { StudioFigures, useStudioMaker } from './StudioFigures';
@@ -56,11 +58,12 @@ export function InboxPage() {
     if (hash === '#mine-requests') document.getElementById('mine-requests')?.scrollIntoView({ block: 'start' });
   }, [hash]);
   const filter = params.get('show') ?? 'all';
-  // The deadline filter, set from the figures above the list (overdue, near the deadline, on time).
-  const dueParam = params.get('due');
-  const due: Urgency | null = dueParam === 'overdue' || dueParam === 'near' || dueParam === 'onTime' ? dueParam : null;
+  // Filters and order (deadline, priority, stage, who asked, when, search) live in the address.
+  const { filter: listFilter, set: setFilter } = useInboxFilter();
+  const due = listFilter.due;
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [query, setQuery] = useState('');
+  const query = params.get('q') ?? '';
+  const setQuery = (v: string) => setFilter({ q: v || null });
   const wide = useMediaQuery('(min-width: 75em)', false, { getInitialValueInEffect: false });
   const listRef = useRef<HTMLDivElement>(null);
   // Ages are measured from when the list was opened (rows refresh with the data).
@@ -158,13 +161,23 @@ export function InboxPage() {
   // CTS has a second row: internal, incoming and outgoing correspondence.
   const directions = Object.fromEntries(Object.entries(cts).map(([id, x]) => [id, x.direction]));
   const direction = filter === 'cts' ? (params.get('dir') ?? 'all') : 'all';
-  const shown = source.filter(
-    (i) =>
-      (filter === 'all' || moduleOf(i.sysClassName) === filter) &&
-      (direction === 'all' || directions[i.taskId] === direction) &&
-      (!due || (i.sla ? urgencyOf(i.sla, now) : 'onTime') === due) &&
-      (!needle || i.number.toLowerCase().includes(needle) || i.title.toLowerCase().includes(needle) || nameOf(i.requestedBy).toLowerCase().includes(needle)),
+  const shown = ordered(
+    source.filter(
+      (i) =>
+        (filter === 'all' || moduleOf(i.sysClassName) === filter) &&
+        (direction === 'all' || directions[i.taskId] === direction) &&
+        matches(i, listFilter, now) &&
+        (!needle || i.number.toLowerCase().includes(needle) || i.title.toLowerCase().includes(needle) || nameOf(i.requestedBy).toLowerCase().includes(needle)),
+    ),
+    listFilter.sort,
   );
+
+  // A search or filter looks at everything waiting, not just the pages loaded so far (up to 20 pages).
+  const narrowing = !!needle || activeCount(listFilter) > 0 || listFilter.sort !== 'urgent';
+  useEffect(() => {
+    if (!narrowing) return;
+    for (const q of [approvals, tasks]) if (q.hasNextPage && !q.isFetchingNextPage && (q.data?.pages.length ?? 0) < 20) void q.fetchNextPage();
+  }, [narrowing, approvals, tasks]);
 
   const setParam = (key: string, value: string | null) =>
     setParams(
@@ -331,25 +344,10 @@ export function InboxPage() {
                   leftSection={<IconSearch size={16} />}
                   size="sm"
                 />
+                <InboxFilterButton items={source} nameOf={nameOf} />
                 {filter === 'cts' && <CtsDirectionChips counts={directionCounts(ctsIds, directions)} value={direction} onChange={(v) => setParam('dir', v)} />}
               </Group>
-              {due && (
-                <Group gap="xs" className={classes.activeFilters} aria-label={t('inbox.filters.active')} role="group">
-                  <Button
-                    size="compact-sm"
-                    variant="light"
-                    radius="xl"
-                    rightSection={<IconX size={14} aria-hidden />}
-                    onClick={() => setParam('due', null)}
-                    aria-label={t('inbox.filters.remove', { name: t(`inbox.due.${due}`) })}
-                  >
-                    {t(`inbox.due.${due}`)}
-                  </Button>
-                  <Text size="sm" c="var(--app-text-muted)" aria-live="polite">
-                    {t('inbox.filters.showing', { count: shown.length })}
-                  </Text>
-                </Group>
-              )}
+              <ActiveFilters filter={listFilter} shown={shown.length} nameOf={nameOf} />
               {/* Choosing several only helps when there are several. */}
               {selectable.length > 1 && (
                 <Group gap="sm" className={classes.bulk} wrap="nowrap">
@@ -380,7 +378,15 @@ export function InboxPage() {
                 ) : (
                   <div ref={listRef} onKeyDown={onListKey}>
                     {wide ? (
-                      <InboxTable items={shown} now={now} openId={paneOpen ? openId : null} nameOf={nameOf} onOpen={open} quick={quick} />
+                      <InboxTable
+                        items={shown}
+                        banded={listFilter.sort === 'urgent'}
+                        now={now}
+                        openId={paneOpen ? openId : null}
+                        nameOf={nameOf}
+                        onOpen={open}
+                        quick={quick}
+                      />
                     ) : (
                       <ul className={classes.list}>
                         {shown.map((i) => (
@@ -450,6 +456,7 @@ const opener = (item: Item, onOpen: (i: Item, full?: boolean) => void) => (e: Mo
 
 function InboxTable({
   items,
+  banded,
   now,
   openId,
   nameOf,
@@ -457,6 +464,8 @@ function InboxTable({
   quick,
 }: {
   items: Item[];
+  /** In deadline order, with a band for what is overdue or near (not when sorted otherwise). */
+  banded: boolean;
   now: number;
   openId: string | null;
   nameOf: (id: string) => string;
@@ -466,7 +475,7 @@ function InboxTable({
   const { t, i18n } = useTranslation();
   const cols = 6;
   // Decisions past or near their deadline get a band of their own at the top.
-  const urgent = items.filter((i) => i.sla && urgencyOf(i.sla, now) !== 'onTime').length;
+  const urgent = banded ? items.filter((i) => i.sla && urgencyOf(i.sla, now) !== 'onTime').length : 0;
   return (
     <div className={classes.tableWrap}>
       <Table className={classes.table} verticalSpacing="sm" horizontalSpacing="sm" highlightOnHover stickyHeader>
