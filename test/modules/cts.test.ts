@@ -499,6 +499,20 @@ describe('CTS: correspondence tables and visibility', () => {
         author: { userId: t.alice },
         editable: false,
       });
+      // Search finds the memo and each delivered copy by its official reference, whole or in part,
+      // and by the departments it went to, within what each person may see (0537).
+      const find = (who: string, q: string, byNumber: boolean) =>
+        asUser(t, who, async () =>
+          (await currentTx().query<{ task_id: string }>(`SELECT task_id FROM app.search_task_ids($1, $2, NULL, NULL, 50, false)`, [q, byNumber])).rows.map(
+            (x) => x.task_id,
+          ),
+        );
+      const ref = row.reference_no as string;
+      expect(await find(u.outsider!, ref, true)).toEqual([d[1]!.id]);
+      expect(await find(u.outsider!, ref.slice(4).toLowerCase(), true)).toEqual([d[1]!.id]);
+      expect(await find(t.alice, ref, true)).toContain(r.id);
+      expect(await find(t.alice, 'Legal', false)).toContain(r.id);
+      expect(await find(u.reader!, 'Archive', false)).toEqual([d[0]!.id]);
       // A redelivered event changes nothing.
       await m().query(`DELETE FROM app.processed_event WHERE tenant_id = $1 AND consumer = 'cts.lifecycle'`, [t.tenantId]);
       await pump.drain(t.tenantId);

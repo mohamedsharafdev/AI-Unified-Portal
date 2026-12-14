@@ -77,7 +77,7 @@ export class AskService {
     let ids: string[] | null = null;
     if (f.words?.trim()) {
       const w = f.words.trim();
-      const looksLikeNumber = /^[A-Za-z0-9-]{3,30}$/.test(w) && (w.match(/\d/g)?.length ?? 0) >= 3;
+      const looksLikeNumber = /^[A-Za-z0-9/-]{3,30}$/.test(w) && (w.match(/\d/g)?.length ?? 0) >= 3;
       const hits = await tx.query<{ task_id: string }>(`SELECT task_id FROM app.search_task_ids($1, $2, NULL, NULL, 101, false)`, [w, looksLikeNumber]);
       ids = hits.rows.map((h) => h.task_id);
       if (!ids.length) {

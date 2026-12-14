@@ -9,6 +9,7 @@ import type { AiStatus, SearchResult } from '../../api/types';
 import { formatNumber } from '../../app/format';
 import { useSession } from '../../app/session';
 import { StateBadge } from '../../components/StateBadge';
+import { useCtsSummaries } from '../inbox/CtsDirectionChips';
 import classes from './QuickSearch.module.css';
 
 type Kind = 'all' | 'requests' | 'services' | 'people';
@@ -52,6 +53,7 @@ export function QuickSearch({ inputRef }: { inputRef?: Ref<HTMLInputElement> }) 
   const aiOn = !!ai.data?.ready;
   const d = debounced.length >= 2 ? result.data : undefined;
   const tasks = d?.tasks.items ?? [];
+  const memoRefs = useCtsSummaries(tasks.filter((r) => r.sysClassName.startsWith('cts')).map((r) => r.id));
   const services = d?.services ?? [];
   const people = d?.people ?? [];
   const total = tasks.length + services.length + people.length;
@@ -160,6 +162,14 @@ export function QuickSearch({ inputRef }: { inputRef?: Ref<HTMLInputElement> }) 
                   <IconFileText size={18} className={classes.icon} aria-hidden />
                   <span className={classes.body}>
                     <span className={classes.num}>
+                      {memoRefs[r.id]?.referenceNo && (
+                        <>
+                          <span data-ltr-number>
+                            <Highlight text={memoRefs[r.id]!.referenceNo!} q={debounced} />
+                          </span>
+                          {' · '}
+                        </>
+                      )}
                       <Highlight text={r.number ?? t('lists.unnumbered')} q={debounced} />
                     </span>
                     <span className={classes.title}>

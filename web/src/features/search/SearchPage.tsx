@@ -12,6 +12,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { QueryState } from '../../components/QueryState';
 import { RecordList } from '../../components/RecordList';
 import { StateBadge } from '../../components/StateBadge';
+import { useCtsSummaries } from '../inbox/CtsDirectionChips';
 import classes from './SearchPage.module.css';
 
 /** One box for services and requests. Requests: newest first, only those the user may see. */
@@ -53,6 +54,8 @@ export function SearchPage() {
     state === 'any' ? true : state === 'closed' ? !!r.closedAt : !r.closedAt,
   );
 
+  // Memos are known by their official reference: show it beside the number.
+  const memoRefs = useCtsSummaries(tasks.filter((r) => r.sysClassName.startsWith('cts')).map((r) => r.id));
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setParams(text.trim() ? { q: text.trim() } : {});
@@ -64,8 +67,9 @@ export function SearchPage() {
     items.map((r) => ({
       id: r.id,
       href: r.state === 'draft' ? `/drafts/${r.id}` : `/requests/${r.id}`,
-      number: r.number ?? t('lists.unnumbered'),
+      number: memoRefs[r.id]?.referenceNo ?? r.number ?? t('lists.unnumbered'),
       title: r.shortDescription,
+      meta: memoRefs[r.id]?.referenceNo ? r.number : undefined,
       status: <StateBadge state={r.state} />,
       date: formatDate(r.createdAt, language),
     }));

@@ -18,7 +18,7 @@ export interface SearchResult {
 }
 
 /** Part of a request number: letters, digits and dashes with at least 3 digits ("0012", "REQ00012", "HR-LV-2026-001"). */
-const NUMBER_LIKE = /^[A-Za-z0-9-]{3,30}$/;
+const NUMBER_LIKE = /^[A-Za-z0-9/-]{3,30}$/;
 const MAX_QUERY = 200;
 
 /**

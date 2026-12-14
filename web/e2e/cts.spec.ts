@@ -98,6 +98,11 @@ test('Internal memo: write, approve from the inbox, official number, delivered f
   const row = sara.getByRole('row').filter({ hasText: subject });
   await expect(row.getByText(/^SAL\/\d{4}\/\d{4}$/)).toBeVisible();
   await expect(row.getByText('For action')).toBeVisible();
+  // Search finds the memo by its official reference, part of it being enough.
+  const reference = (await row.getByText(/^SAL\/\d{4}\/\d{4}$/).textContent())!;
+  await go(sara, `/search?q=${encodeURIComponent(reference.slice(4))}`);
+  await expect(sara.getByRole('main').getByRole('link', { name: reference }).first()).toBeVisible();
+  await openPortal(sara);
   await sara.getByText(subject).first().click();
   const saraPane = sara.getByRole('complementary');
   await expect(saraPane.getByText(/^SAL\/\d{4}\/\d{4}$/)).toBeVisible();
