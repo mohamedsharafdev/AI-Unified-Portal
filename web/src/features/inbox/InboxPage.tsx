@@ -1,20 +1,5 @@
-import {
-  Avatar,
-  Badge,
-  Button,
-  Card,
-  Checkbox,
-  Group,
-  Popover,
-  SegmentedControl,
-  Table,
-  Text,
-  Textarea,
-  TextInput,
-  UnstyledButton,
-  VisuallyHidden,
-} from '@mantine/core';
-import { useLocalStorage, useMediaQuery } from '@mantine/hooks';
+import { Avatar, Badge, Button, Card, Checkbox, Group, Popover, Table, Text, Textarea, TextInput, UnstyledButton, VisuallyHidden } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { IconCheck, IconChecklist, IconClipboardText, IconSearch, IconSend, IconX } from '@tabler/icons-react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -274,11 +259,9 @@ export function InboxPage() {
   const roleKnown = !loading && !decided.isLoading && studio.known;
   const approver = waiting.length > 0 || (decided.data?.month.decided ?? 0) > 0;
   const waitingFirst = !roleKnown || waiting.length > 0;
-  // The figures follow the role: decisions for an approver, the Studio for someone who builds
-  // services, their own requests for everyone. With more than one, a switch picks; it is remembered.
-  const sets: FigSet[] = [...(approver ? (['approvals'] as const) : []), ...(studio.maker ? (['studio'] as const) : []), 'requests'];
-  const [picked, setFigSet] = useLocalStorage<FigSet | null>({ key: 'portal.home.figures', defaultValue: null });
-  const figSet: FigSet = picked && sets.includes(picked) ? picked : sets[0]!;
+  // The figures follow the role: decisions for an approver, else the Studio for someone who
+  // builds services, else their own requests. The bell carries what waits elsewhere.
+  const figSet: FigSet = approver ? 'approvals' : studio.maker ? 'studio' : 'requests';
   const mine = <MyRequestsCard rows={MINE_ROWS} viewAll="/tasks/open" id="mine-requests" />;
 
   return (
@@ -288,20 +271,6 @@ export function InboxPage() {
       </div>
       {roleKnown && (
         <>
-          {sets.length > 1 && (
-            <SegmentedControl
-              className={classes.figSwitch}
-              size="xs"
-              radius="xl"
-              value={figSet}
-              onChange={(v) => setFigSet(v as FigSet)}
-              data={sets.map((v) => ({
-                value: v,
-                label: t(`home.sets.${v}`),
-              }))}
-              aria-label={t('home.sets.label')}
-            />
-          )}
           {figSet === 'approvals' ? (
             <InboxFigures approvals={approvals.data?.pages.flat() ?? []} assigned={tasks.data?.pages.flatMap((p) => p.items).length ?? 0} now={now} />
           ) : figSet === 'studio' ? (

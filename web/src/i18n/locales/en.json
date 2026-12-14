@@ -161,12 +161,6 @@
       "live": "Live services",
       "publishedMonth": "{{n}} published this month",
       "open": "Open Studio"
-    },
-    "sets": {
-      "label": "Figures to show",
-      "approvals": "Approvals",
-      "studio": "Studio",
-      "requests": "My requests"
     }
   },
   "service": {
