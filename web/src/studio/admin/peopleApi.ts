@@ -128,3 +128,14 @@ export function treeOrder(units: OrgUnit[]): (OrgUnit & { depth: number })[] {
 }
 
 export const unitName = (u: { name: string; nameAr: string | null } | undefined, lng: string) => (u ? (lng === 'ar' && u.nameAr) || u.name : '');
+
+/** GET /studio/run-roles/catalog: the roles each module checks, with how many people and groups hold them. */
+export interface RoleCatalog {
+  modules: { code: string; roles: RoleHolding[] }[];
+  other: RoleHolding[];
+}
+export interface RoleHolding {
+  role: string;
+  people: number;
+  groups: number;
+}

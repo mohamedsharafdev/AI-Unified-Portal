@@ -1,0 +1,42 @@
+.module + .module {
+  border-top: 1px solid var(--app-border);
+  padding-top: var(--mantine-spacing-sm);
+}
+
+.moduleHead {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  color: var(--app-text-muted);
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--mantine-spacing-md);
+  padding-block: 6px;
+}
+
+.rowText {
+  min-width: 0;
+  flex: 1;
+}
+
+.code {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: rem(12px);
+  color: var(--app-text-muted);
+}
+
+.add {
+  display: flex;
+  gap: var(--mantine-spacing-xs);
+  align-items: flex-end;
+}
+
+.add > :first-child {
+  flex: 1;
+}

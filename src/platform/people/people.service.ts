@@ -5,6 +5,7 @@ import { isPgError } from '../shared/database/sql';
 import { conflict, forbidden, invalid, notFound } from '../shared/errors/domain-error';
 import { StudioService } from '../studio/public-api';
 import { DirectorySyncService } from './directory-sync.service';
+import { GRANTABLE_PLATFORM_ROLES, isCatalogRole, ROLE_CATALOG } from './role-catalog';
 
 interface StudioAssignment {
   role: string;
@@ -588,13 +589,30 @@ export class PeopleService {
     return rows.map((r) => ({ id: r.id, role: r.role, userId: r.user_id, groupId: r.group_id, userName: r.user_name, groupName: r.group_name, createdAt: r.created_at.toISOString() }));
   }
 
+  /** The roles by module, with how many people and groups hold each; roles in use outside the catalog come last. */
+  async roleCatalog() {
+    await this.requireReader();
+    const { rows } = await currentTx().query<{ role: string; people: number; groups: number }>(
+      `SELECT r.role, count(*) FILTER (WHERE r.user_id IS NOT NULL)::int AS people, count(*) FILTER (WHERE r.group_id IS NOT NULL)::int AS groups
+         FROM app.app_role_grant r LEFT JOIN app.app_user u ON u.tenant_id = r.tenant_id AND u.id = r.user_id
+        WHERE r.tenant_id = $1 AND (u.id IS NULL OR NOT u.is_system) GROUP BY r.role ORDER BY r.role`,
+      [ctx().tenantId],
+    );
+    const held = new Map(rows.map((r) => [r.role, { people: r.people, groups: r.groups }]));
+    const none = { people: 0, groups: 0 };
+    return {
+      modules: ROLE_CATALOG.map((m) => ({ code: m.code, roles: m.roles.map((role) => ({ role, ...(held.get(role) ?? none) })) })),
+      other: rows.filter((r) => !isCatalogRole(r.role) && !r.role.startsWith('platform.')).map((r) => ({ role: r.role, people: r.people, groups: r.groups })),
+    };
+  }
+
   async grantRole(input: unknown) {
     const p = parse(roleGrantInput, input);
     await this.requireAdmin();
     const { tenantId, userId } = ctx();
     if (p.userId === userId) throw forbidden('self_grant', 'You cannot grant roles to yourself');
-    if (p.role.startsWith('studio.') || p.role.startsWith('platform.')) {
-      throw invalid('role_reserved', 'Studio and platform roles are granted on the Studio roles page');
+    if (p.role.startsWith('studio.') || (p.role.startsWith('platform.') && !isCatalogRole(p.role))) {
+      throw invalid('role_reserved', 'Studio roles are granted on the Studio roles page');
     }
     try {
       const { rows } = await currentTx().query<{ id: string }>(
@@ -612,8 +630,8 @@ export class PeopleService {
   async revokeRole(id: string) {
     await this.requireAdmin();
     const r = await currentTx().query(
-      `DELETE FROM app.app_role_grant WHERE tenant_id = $1 AND id = $2 AND role NOT LIKE 'platform.%'`,
-      [ctx().tenantId, id],
+      `DELETE FROM app.app_role_grant WHERE tenant_id = $1 AND id = $2 AND (role NOT LIKE 'platform.%' OR role = ANY ($3::text[]))`,
+      [ctx().tenantId, id, GRANTABLE_PLATFORM_ROLES],
     );
     if (!r.rowCount) throw notFound('Role grant');
   }

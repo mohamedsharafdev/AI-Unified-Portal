@@ -41,6 +41,29 @@ test('People admin: directory, people, departments, groups', async ({ browser },
   await omar.getByRole('button', { name: 'Use directory values' }).click();
   await expect(omar.getByText('"Department head" steps go to Faisal Al Harbi.')).toBeVisible();
 
+  // Modules and roles: a switch per role, on and off again.
+  const ctsAdmin = omar.getByRole('switch', { name: 'Correspondence admin' });
+  await expect(ctsAdmin).not.toBeChecked();
+  await ctsAdmin.focus();
+  await omar.keyboard.press('Space');
+  await expect(omar.getByText('Layla Al Mansoori now has Correspondence admin')).toBeVisible();
+  await expect(ctsAdmin).toBeChecked();
+  await omar.locator('#roles').scrollIntoViewIfNeeded();
+  await shot(omar, 'p02b-person-roles');
+  await expectAccessible(omar, 'person roles');
+  await ctsAdmin.focus();
+  await omar.keyboard.press('Space');
+  await expect(omar.getByText('Correspondence admin removed from Layla Al Mansoori')).toBeVisible();
+  await expect(ctsAdmin).not.toBeChecked();
+  // Access off from the header, with a reason; then back on.
+  await omar.getByRole('button', { name: 'Switch access off' }).click();
+  await omar.getByRole('dialog').getByLabel(/Reason/).fill('On leave until March');
+  await omar.getByRole('dialog').getByRole('button', { name: 'Switch access off' }).click();
+  await expect(omar.getByText('On leave until March')).toBeVisible();
+  await omar.getByRole('button', { name: 'Switch access on' }).click();
+  await omar.getByRole('dialog').getByRole('button', { name: 'Switch access on' }).click();
+  await expect(omar.getByRole('button', { name: 'Switch access off' })).toBeVisible();
+
   // Departments: the hierarchy from the directory, top to bottom; a search opens the way to a match.
   await go(omar, '/studio/departments');
   await omar.getByRole('textbox', { name: 'Find a department, code or short code' }).fill('Sales');
@@ -88,6 +111,9 @@ test('People admin in Arabic on a phone', async ({ browser }, info) => {
   await expectAccessible(omar, 'people ar');
   await omar.getByRole('link', { name: /Layla Al Mansoori/ }).click();
   await expect(omar.getByText('الإدارة والمدير')).toBeVisible();
+  await expect(omar.getByRole('heading', { name: 'الموديلات والأدوار' })).toBeVisible();
+  await expect(omar.getByRole('switch', { name: 'مدير المراسلات' })).toBeVisible();
+  await expect(omar.getByRole('button', { name: 'إيقاف الدخول' })).toBeVisible();
   await shot(omar, 'p12-person-ar-phone');
   await expectAccessible(omar, 'person ar');
   await go(omar, '/studio/departments');

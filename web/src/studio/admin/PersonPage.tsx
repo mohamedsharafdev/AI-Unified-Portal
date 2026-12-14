@@ -16,6 +16,7 @@ import { ActivityPanel } from './InsightsPages';
 import { Muted, SourceBadge, usePeopleAdmin, useUnits } from './AdminShared';
 import { type PersonDetail, treeOrder, unitName } from './peopleApi';
 import { PersonMatrices } from './PersonMatrices';
+import { PersonRoles } from './PersonRoles';
 
 /** One person: department and manager (from the directory or corrected here), access, reviews, and switching access off. */
 export function PersonPage() {
@@ -42,11 +43,13 @@ export function PersonPage() {
               </Group>
             }
             subtitle={[p.jobTitle, p.email, p.employeeId].filter(Boolean).join(' · ')}
+            actions={admin ? <AccountSwitch person={p} /> : undefined}
           />
           <div className={classes.adminGrid}>
             <Stack gap="md">
               <Placement person={p} admin={admin} />
-              <Account person={p} admin={admin} />
+              <Account person={p} />
+              <PersonRoles person={p} admin={admin} />
             </Stack>
             <Stack gap="md">
               <PersonMatrices userId={p.id} />
@@ -171,29 +174,9 @@ function Placement({ person: p, admin }: { person: PersonDetail; admin: boolean 
   );
 }
 
-function Account({ person: p, admin }: { person: PersonDetail; admin: boolean }) {
+/** Whether the person can sign in, and why not. The switch itself sits in the page header. */
+function Account({ person: p }: { person: PersonDetail }) {
   const { t, i18n } = useTranslation();
-  const { api } = useSession();
-  const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [reason, setReason] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const refresh = () => qc.invalidateQueries({ queryKey: ['studio'] });
-  const disable = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await api.post(`/studio/people/${p.id}/disable`, { reason: reason.trim() });
-      notify(t('studio.people.disabledDone', { name: p.displayName }), 'green');
-      setOpen(false);
-      await refresh();
-    } catch (e) {
-      setError(errorMessage(e, t));
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <Card className={classes.panel}>
       <Stack gap="sm">
@@ -207,32 +190,66 @@ function Account({ person: p, admin }: { person: PersonDetail; admin: boolean })
             {p.disabledReason}
           </Alert>
         )}
-        {admin && (
-          <Group justify="flex-end">
-            {p.active ? (
-              <Button variant="subtle" color="red" leftSection={<IconUserOff size={18} />} onClick={() => setOpen(true)}>
-                {t('studio.people.disable')}
-              </Button>
-            ) : (
-              <ConfirmAction
-                label={t('studio.people.enable')}
-                title={t('studio.people.enableTitle')}
-                message={t('studio.people.enableMessage', { name: p.displayName })}
-                confirmLabel={t('studio.people.enable')}
-                cancelLabel={t('app.cancel')}
-                color="brand"
-                icon={<IconCheck size={18} />}
-                onConfirm={async () => {
-                  await api.post(`/studio/people/${p.id}/enable`, {});
-                  notify(t('studio.people.enabledDone', { name: p.displayName }), 'green');
-                  await refresh();
-                }}
-              />
-            )}
-          </Group>
-        )}
       </Stack>
-      <Modal opened={open} onClose={() => setOpen(false)} title={t('studio.people.disableTitle', { name: p.displayName })}>
+    </Card>
+  );
+}
+
+/** Switch the person's access off (with a reason) or back on: in the header, where admins look first. */
+function AccountSwitch({ person: p }: { person: PersonDetail }) {
+  const { t } = useTranslation();
+  const { api, me } = useSession();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const refresh = () => qc.invalidateQueries({ queryKey: ['studio'] });
+  if (p.id === me.id) return null;
+  const disable = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/studio/people/${p.id}/disable`, { reason: reason.trim() });
+      notify(t('studio.people.disabledDone', { name: p.displayName }), 'green');
+      setOpen(false);
+      setReason('');
+      await refresh();
+    } catch (e) {
+      setError(errorMessage(e, t));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      {p.active ? (
+        <Button variant="light" color="red" leftSection={<IconUserOff size={18} />} onClick={() => setOpen(true)}>
+          {t('studio.people.disable')}
+        </Button>
+      ) : (
+        <ConfirmAction
+          label={t('studio.people.enable')}
+          title={t('studio.people.enableTitle')}
+          message={t('studio.people.enableMessage', { name: p.displayName })}
+          confirmLabel={t('studio.people.enable')}
+          cancelLabel={t('app.cancel')}
+          color="brand"
+          icon={<IconCheck size={18} />}
+          buttonProps={{ variant: 'filled' }}
+          onConfirm={async () => {
+            await api.post(`/studio/people/${p.id}/enable`, {});
+            notify(t('studio.people.enabledDone', { name: p.displayName }), 'green');
+            await refresh();
+          }}
+        />
+      )}
+      <Modal
+        opened={open}
+        onClose={() => setOpen(false)}
+        title={t('studio.people.disableTitle', { name: p.displayName })}
+        closeButtonProps={{ 'aria-label': t('app.close') }}
+      >
         <Stack gap="sm">
           <Text size="sm">{t('studio.people.disableMessage')}</Text>
           <Textarea
@@ -259,7 +276,7 @@ function Account({ person: p, admin }: { person: PersonDetail; admin: boolean })
           </Group>
         </Stack>
       </Modal>
-    </Card>
+    </>
   );
 }
 
@@ -322,27 +339,6 @@ function Access({ person: p, admin }: { person: PersonDetail; admin: boolean }) 
                 </Badge>
               ))}
             </Group>
-          )}
-        </div>
-        <div>
-          <Text size="sm" fw={500} mb={4}>
-            {t('studio.people.roles')}
-          </Text>
-          {p.roles.length === 0 ? (
-            <Muted>{t('studio.people.noRoles')}</Muted>
-          ) : (
-            <Stack gap={4}>
-              {p.roles.map((r) => (
-                <Text key={r.grantId} size="sm">
-                  <Text span ff="monospace" size="sm">
-                    {r.role}
-                  </Text>{' '}
-                  <Text span size="sm" c="var(--app-text-muted)">
-                    {r.viaGroup ? t('studio.people.viaGroup', { name: r.viaGroup.name }) : t('studio.people.direct')}
-                  </Text>
-                </Text>
-              ))}
-            </Stack>
           )}
         </div>
         {p.studioRoles.length > 0 && (

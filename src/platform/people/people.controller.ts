@@ -111,6 +111,11 @@ export class PeopleController {
   }
 
   /** Run-time roles (approver roles such as finance.approver), granted to people or groups. */
+  @Get('run-roles/catalog')
+  roleCatalog() {
+    return this.people.roleCatalog();
+  }
+
   @Get('run-roles')
   roleGrants() {
     return this.people.roleGrants();

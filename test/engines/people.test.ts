@@ -204,7 +204,8 @@ describe('people and directory sync', () => {
     await asAdmin(() => people.grantRole({ role: 'sales.approver', groupId: g.id }));
     const noura = await asAdmin(() => people.get(id.noura!));
     expect(noura.roles).toEqual([expect.objectContaining({ role: 'sales.approver', viaGroup: { id: g.id, name: 'Business card users' } })]);
-    await expect(asAdmin(() => people.grantRole({ role: 'platform.catalog_admin', userId: id.noura }))).rejects.toMatchObject({ response: { code: 'role_reserved' } });
+    await expect(asAdmin(() => people.grantRole({ role: 'platform.tenant_owner', userId: id.noura }))).rejects.toMatchObject({ response: { code: 'role_reserved' } });
+    await expect(asAdmin(() => people.grantRole({ role: 'studio.admin', userId: id.noura }))).rejects.toMatchObject({ response: { code: 'role_reserved' } });
   });
 
   it('records access reviews with what the person could do, never by themselves', async () => {
@@ -217,6 +218,23 @@ describe('people and directory sync', () => {
     expect((await asAdmin(() => people.reviewQueue())).map((p) => p.id)).not.toContain(id.noura);
     await expect(asAdmin(() => people.review(id.admin!, { decision: 'keep' }))).rejects.toMatchObject({ response: { code: 'self_review' } });
     await expect(q(`UPDATE app.access_review SET note = 'x' WHERE tenant_id = $1`, [t.tenantId])).rejects.toThrow();
+  });
+
+  it('grants the catalog roles of each module on the person, and counts who holds them', async () => {
+    const before = await asAdmin(() => people.roleCatalog());
+    expect(before.modules.map((m) => m.code)).toEqual(['correspondence', 'tasks', 'administration']);
+    expect(before.other).toEqual([expect.objectContaining({ role: 'sales.approver', people: 0, groups: 1 })]);
+    const g = await asAdmin(() => people.grantRole({ role: 'platform.sla_admin', userId: id.layla }));
+    await asAdmin(() => people.grantRole({ role: 'cts.admin', userId: id.layla }));
+    const layla = await asAdmin(() => people.get(id.layla!));
+    expect(layla.roles.map((r) => r.role)).toEqual(['cts.admin', 'platform.sla_admin']);
+    const after = await asAdmin(() => people.roleCatalog());
+    const admin = after.modules.find((m) => m.code === 'administration')!;
+    expect(admin.roles.find((r) => r.role === 'platform.sla_admin')).toMatchObject({ people: 1, groups: 0 });
+    // Someone who is not a people admin cannot read or change it.
+    await expect(asUser(t, id.omar!, () => people.roleCatalog())).rejects.toMatchObject({ response: { code: 'people_reader_required' } });
+    await asAdmin(() => people.revokeRole(g.id));
+    expect((await asAdmin(() => people.get(id.layla!))).roles.map((r) => r.role)).toEqual(['cts.admin']);
   });
 
   it('records a failed sync with its error', async () => {

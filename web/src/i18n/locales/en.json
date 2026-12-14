@@ -1125,7 +1125,16 @@
           "manager": "As a manager ({{count}} reports)",
           "department_head": "As head of a department"
         }
-      }
+      },
+      "modulesRoles": "Modules and roles",
+      "rolesHint": "Switch a role on to give it to {{name}}. Roles that come through a group are changed on the group.",
+      "rolesSelf": "You cannot change your own roles. Another admin does that.",
+      "roleGranted": "{{name}} now has {{role}}",
+      "roleRemoved": "{{role}} removed from {{name}}",
+      "addRole": "Give another role",
+      "roleFormat": "Use lower case words separated by dots, like finance.approver",
+      "grant": "Give",
+      "studioRolesLink": "Studio roles (design, publish, admin) are set on the Studio roles page"
     },
     "directory": {
       "title": "Directory",
@@ -2032,6 +2041,55 @@
       "marksFound": "Marks typed in the file (filled in as they are):",
       "noPlaces": "This Word file has no bookmarks yet. In Word, put the cursor where a value goes and choose Insert > Bookmark (or type a mark such as {{mark}}), then replace the file here.",
       "mappedBadge": "{{count}} fields mapped"
+    },
+    "roleCatalog": {
+      "module": {
+        "correspondence": "Correspondence",
+        "tasks": "Requests and tasks",
+        "administration": "Administration",
+        "other": "Other roles"
+      },
+      "otherHint": "Roles that services use, like the approvers a workflow sends to.",
+      "cts_admin": {
+        "name": "Correspondence admin",
+        "hint": "Keeps the external parties list and the memo settings."
+      },
+      "task_read_all": {
+        "name": "See all requests",
+        "hint": "Reads every request and memo, for follow-up and audit."
+      },
+      "task_write_all": {
+        "name": "Change any request",
+        "hint": "Updates any request, even ones not assigned to them."
+      },
+      "task_create_on_behalf": {
+        "name": "Raise requests for others",
+        "hint": "Opens a request in another person's name, like a service desk."
+      },
+      "platform_catalog_admin": {
+        "name": "Service catalog admin",
+        "hint": "Adds and arranges services in the catalog."
+      },
+      "platform_class_admin": {
+        "name": "Request types admin",
+        "hint": "Manages the request types and their fields."
+      },
+      "platform_sla_admin": {
+        "name": "Deadlines and working hours",
+        "hint": "Sets named deadlines, working weeks and holidays."
+      },
+      "platform_notification_admin": {
+        "name": "Notifications admin",
+        "hint": "Edits the email and Teams messages people get."
+      },
+      "platform_delegation_admin": {
+        "name": "Delegations admin",
+        "hint": "Sets up and ends delegations for anyone."
+      },
+      "platform_auditor": {
+        "name": "Auditor",
+        "hint": "Reads the audit trail and reports, changes nothing."
+      }
     }
   },
   "cw": {
