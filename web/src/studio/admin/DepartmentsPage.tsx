@@ -1,6 +1,6 @@
 import { Alert, Badge, Button, Card, Checkbox, Group, Modal, SegmentedControl, Select, Stack, TextInput } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconHierarchy2, IconList, IconPlus } from '@tabler/icons-react';
+import { IconHierarchy2, IconListTree, IconPlus } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,26 +9,26 @@ import { ApiError } from '../../api/client';
 import { notify } from '../../app/notify';
 import { useSession } from '../../app/session';
 import { EmptyState } from '../../components/EmptyState';
-import { LinkList } from '../../components/LinkList';
 import { PageHeader } from '../../components/PageHeader';
 import { errorMessage, QueryState } from '../../components/QueryState';
 import { UserPicker } from '../../features/service/UserPicker';
 import classes from '../Studio.module.css';
 import { Muted, SourceBadge, usePeopleAdmin, useUnits } from './AdminShared';
+import { OrgOutline } from './OrgOutline';
 import { OrgTree } from './OrgTree';
 import { type OrgUnit, treeOrder, unitName } from './peopleApi';
 
 /** The organisation tree from the directory, with heads; any unit can be corrected or added by hand. */
 export function DepartmentsPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { admin } = usePeopleAdmin();
   const [params, setParams] = useSearchParams();
   const editing = params.get('edit');
   const units = useUnits();
   const tree = treeOrder(units.data ?? []);
-  // Drawn as a tree on wide screens; the indented list reads better on a phone.
+  // Top to bottom, folding (the default, and the only one on a phone), or drawn as a chart.
   const wide = useMediaQuery('(min-width: 48em)', true, { getInitialValueInEffect: false });
-  const view = params.get('view') ?? (wide ? 'tree' : 'list');
+  const view = wide && params.get('view') === 'tree' ? 'tree' : 'list';
   const setView = (v: string) =>
     setParams(
       (p) => {
@@ -55,7 +55,7 @@ export function DepartmentsPage() {
           )
         }
       />
-      {tree.length > 0 && (
+      {tree.length > 0 && wide && (
         <Group justify="flex-end" mb="sm">
           <SegmentedControl
             size="xs"
@@ -64,20 +64,20 @@ export function DepartmentsPage() {
             aria-label={t('studio.departments.viewLabel')}
             data={[
               {
+                value: 'list',
+                label: (
+                  <Group gap={6} wrap="nowrap">
+                    <IconListTree size={15} aria-hidden />
+                    {t('studio.departments.viewOutline')}
+                  </Group>
+                ),
+              },
+              {
                 value: 'tree',
                 label: (
                   <Group gap={6} wrap="nowrap">
                     <IconHierarchy2 size={15} aria-hidden />
                     {t('studio.departments.viewTree')}
-                  </Group>
-                ),
-              },
-              {
-                value: 'list',
-                label: (
-                  <Group gap={6} wrap="nowrap">
-                    <IconList size={15} aria-hidden />
-                    {t('studio.departments.viewList')}
                   </Group>
                 ),
               },
@@ -92,24 +92,16 @@ export function DepartmentsPage() {
           ) : view === 'tree' ? (
             <OrgTree units={units.data ?? []} hrefOf={hrefOf} />
           ) : (
-            <LinkList
-              label={t('studio.departments.title')}
-              rows={tree.map((u) => ({
-                key: u.id,
-                href: hrefOf(u),
-                depth: u.depth,
-                title: unitName(u, i18n.language),
-                meta: [
-                  ...(u.code || u.shortCode ? [[u.code, u.shortCode].filter(Boolean).join(' · ')] : []),
-                  u.headName ? t('studio.departments.headIs', { name: u.headName }) : t('studio.departments.noHead'),
-                  t('studio.departments.members', { count: u.members }),
-                ],
-                trail: (u.headSource === 'manual' || u.parentSource === 'manual' || !u.fromDirectory) && (
+            <OrgOutline
+              units={units.data ?? []}
+              hrefOf={hrefOf}
+              trailOf={(u) =>
+                (u.headSource === 'manual' || u.parentSource === 'manual' || !u.fromDirectory) && (
                   <Badge color="yellow" variant="light">
                     {u.fromDirectory ? t('studio.people.source.manual') : t('studio.departments.portalOnly')}
                   </Badge>
-                ),
-              }))}
+                )
+              }
             />
           )}
         </QueryState>

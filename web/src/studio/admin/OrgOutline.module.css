@@ -1,0 +1,123 @@
+/* The organisation as an outline: one row per department, children folded under a chevron. */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.tree,
+.group {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tree > li + li,
+.group > li {
+  border-top: 1px solid var(--app-border);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+  min-height: 52px;
+  padding-block: 6px;
+  padding-inline-end: var(--mantine-spacing-md);
+  transition: background-color 120ms ease;
+
+  &:hover {
+    background: var(--app-nav-active-bg);
+  }
+}
+
+.toggle {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--app-text-muted);
+
+  &:hover {
+    color: var(--mantine-color-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: -2px;
+  }
+}
+
+.chevron {
+  transition: transform 150ms ease;
+
+  [dir='rtl'] & {
+    transform: scaleX(-1);
+  }
+
+  [data-open='true'] > & {
+    transform: rotate(90deg);
+  }
+}
+
+.spacer {
+  flex: 0 0 36px;
+}
+
+.unit {
+  flex: 0 0 auto;
+  color: var(--app-text-muted);
+}
+
+.link {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--mantine-radius-sm);
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-primary-color-filled);
+    outline-offset: 2px;
+  }
+}
+
+.title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.code {
+  flex: 0 0 auto;
+  font-family: var(--mantine-font-family-monospace);
+  font-weight: 600;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trail {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-xs);
+}
+
+.match {
+  background: var(--mantine-color-yellow-light);
+  border-radius: 2px;
+}

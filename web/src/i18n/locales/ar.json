@@ -1205,7 +1205,20 @@
       "saved": "تم حفظ الإدارة",
       "viewLabel": "عرض الإدارات",
       "viewTree": "شجرة",
-      "viewList": "قائمة"
+      "viewList": "قائمة",
+      "viewOutline": "هرمي",
+      "expand": "اعرض الإدارات التابعة لـ {{name}}",
+      "collapse": "أخفِ الإدارات التابعة لـ {{name}}",
+      "expandAll": "فتح الكل",
+      "collapseAll": "طي الكل",
+      "find": "ابحث عن إدارة أو كود أو رمز مختصر",
+      "noMatch": "لا توجد إدارة مطابقة",
+      "subUnits_zero": "لا توجد إدارات تابعة",
+      "subUnits_one": "إدارة تابعة واحدة",
+      "subUnits_two": "إدارتان تابعتان",
+      "subUnits_few": "{{count}} إدارات تابعة",
+      "subUnits_many": "{{count}} إدارة تابعة",
+      "subUnits_other": "{{count}} إدارة تابعة"
     },
     "groups": {
       "title": "المجموعات والأدوار",

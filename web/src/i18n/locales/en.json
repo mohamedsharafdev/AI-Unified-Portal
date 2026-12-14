@@ -1179,7 +1179,16 @@
       "saved": "Department saved",
       "viewLabel": "Show departments as",
       "viewTree": "Tree",
-      "viewList": "List"
+      "viewList": "List",
+      "viewOutline": "Hierarchy",
+      "expand": "Show the departments under {{name}}",
+      "collapse": "Hide the departments under {{name}}",
+      "expandAll": "Expand all",
+      "collapseAll": "Collapse all",
+      "find": "Find a department, code or short code",
+      "noMatch": "No department matches",
+      "subUnits_one": "{{count}} department under it",
+      "subUnits_other": "{{count}} departments under it"
     },
     "groups": {
       "title": "Groups and roles",

@@ -41,11 +41,18 @@ test('People admin: directory, people, departments, groups', async ({ browser },
   await omar.getByRole('button', { name: 'Use directory values' }).click();
   await expect(omar.getByText('"Department head" steps go to Faisal Al Harbi.')).toBeVisible();
 
-  // Departments: the tree from the directory.
+  // Departments: the hierarchy from the directory, top to bottom; a search opens the way to a match.
   await go(omar, '/studio/departments');
+  await omar.getByRole('textbox', { name: 'Find a department, code or short code' }).fill('Sales');
   await expect(omar.getByRole('link', { name: /Sales.*Head: Faisal Al Harbi/ })).toBeVisible();
   await shot(omar, 'p03-departments');
   await expectAccessible(omar, 'departments');
+  await omar.getByRole('textbox', { name: 'Find a department, code or short code' }).fill('');
+  const units = omar.getByRole('main').getByRole('list', { name: 'Departments' }).getByRole('link');
+  const all = await units.count();
+  await omar.getByRole('button', { name: 'Collapse all' }).click();
+  await expect.poll(() => units.count()).toBeLessThan(all);
+  await omar.getByRole('button', { name: 'Expand all' }).click();
   await omar.getByRole('link', { name: /Sales/ }).first().click();
   await expect(omar.getByRole('dialog')).toBeVisible();
   await omar.getByLabel('Name (Arabic)').fill('المبيعات');
