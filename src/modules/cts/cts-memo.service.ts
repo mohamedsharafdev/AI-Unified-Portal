@@ -151,7 +151,7 @@ export class CtsMemoService {
     @Optional() @Inject(CTS_PDF_CONVERTER) toPdf?: PdfConverter,
   ) {
     this.portalUrl = config.PORTAL_BASE_URL;
-    this.toPdf = toPdf ?? libreOfficePdf(config.DOCUMENTS_PDF_CONVERTER, (m) => this.log.warn(`Preview not made: ${m}`));
+    this.toPdf = toPdf ?? libreOfficePdf(config.DOCUMENTS_PDF_CONVERTER, (m) => this.log.warn(`Preview not made: ${m}`), { warmUp: true });
   }
 
   async view(id: string): Promise<MemoView> {

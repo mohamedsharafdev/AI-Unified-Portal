@@ -27,7 +27,7 @@ const logger = new Logger('DocumentsPdf');
     {
       provide: PDF_CONVERTER,
       inject: [APP_CONFIG],
-      useFactory: (config: AppConfig) => libreOfficePdf(config.DOCUMENTS_PDF_CONVERTER, (m) => logger.warn(`PDF not made: ${m}`)),
+      useFactory: (config: AppConfig) => libreOfficePdf(config.DOCUMENTS_PDF_CONVERTER, (m) => logger.warn(`PDF not made: ${m}`), { warmUp: true }),
     },
   ],
   exports: [DocumentsService],

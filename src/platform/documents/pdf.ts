@@ -4,6 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { minimalDocx } from './docx';
 
 /** Turns a .docx into a PDF; null when it cannot (no converter installed, or it failed). */
 export type PdfConverter = (docx: Uint8Array) => Promise<Buffer | null>;
@@ -29,9 +30,17 @@ function lockedExport(): string {
 /**
  * PDF through LibreOffice in headless mode (`soffice`), run by the worker. Each conversion gets its
  * own temporary folder and LibreOffice profile, so conversions can run side by side, and both are
- * removed afterwards. Empty `binary` turns PDFs off.
+ * removed afterwards. Empty `binary` turns PDFs off. `warmUp` makes one throw-away conversion at start.
  */
-export function libreOfficePdf(binary: string, onError: (message: string) => void = () => {}): PdfConverter {
+export function libreOfficePdf(binary: string, onError: (message: string) => void = () => {}, options: { warmUp?: boolean } = {}): PdfConverter {
+  const convert = converter(binary, onError);
+  // The first LibreOffice start on a machine is the slow one (fonts and settings are set up); do it now, in the
+  // background, so the first memo preview or letter a person asks for does not wait for it.
+  if (options.warmUp && binary) void convert(minimalDocx(['.'])).catch(() => undefined);
+  return convert;
+}
+
+function converter(binary: string, onError: (message: string) => void): PdfConverter {
   return async (docx) => {
     if (!binary) return null;
     const dir = await mkdtemp(path.join(tmpdir(), 'portal-pdf-'));
@@ -41,7 +50,16 @@ export function libreOfficePdf(binary: string, onError: (message: string) => voi
       await new Promise<void>((resolve, reject) => {
         execFile(
           binary,
-          [`-env:UserInstallation=${pathToFileURL(path.join(dir, 'profile')).href}`, '--headless', '--norestore', '--convert-to', lockedExport(), '--outdir', dir, input],
+          [
+            `-env:UserInstallation=${pathToFileURL(path.join(dir, 'profile')).href}`,
+            '--headless',
+            '--norestore',
+            '--convert-to',
+            lockedExport(),
+            '--outdir',
+            dir,
+            input,
+          ],
           { timeout: TIMEOUT_MS, windowsHide: true },
           (err) => (err ? reject(err) : resolve()),
         );
