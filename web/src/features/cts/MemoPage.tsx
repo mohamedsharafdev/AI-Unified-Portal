@@ -445,7 +445,7 @@ function MemoScreen({ m }: { m: MemoView }) {
     .filter((u) => u !== me.id);
   const holderName = holders.length ? holders.map((u) => nameOf(u)).join(lng === 'ar' ? '، ' : ', ') : null;
   const completed = m.ctsState === 'closed' || logged.some((x) => x.kind === 'complete');
-  // Workflow and attachments: at the foot of the details while writing; first for a reader, who needs them at a glance.
+  // Workflow and attachments: at the foot of the details, for the author and every reader alike.
   const detailsTail = (
     <>
       <MemoWorkflow department={m.from.name ?? ''} value={workflow} onChange={setWorkflow} workflows={flows} editable={editable && draft} />
@@ -615,7 +615,6 @@ function MemoScreen({ m }: { m: MemoView }) {
           </div>
           <Stack gap="md" p="md" className={classes.detailsBody}>
             {draft && <MemoTemplatePick memoId={m.id} editable={editable} />}
-            {!editable && detailsTail}
             <TextInput
               label={t('cts.details.from')}
               description={
@@ -741,7 +740,7 @@ function MemoScreen({ m }: { m: MemoView }) {
                 placeholder={t('cts.details.tagsPlaceholder')}
               />
             </div>
-            {editable && detailsTail}
+            {detailsTail}
           </Stack>
         </Card>
 
@@ -1103,7 +1102,6 @@ function MemoScreen({ m }: { m: MemoView }) {
         approval={approval.data}
         nameOf={nameOf}
         planned={chosenFlow ? planned.map((x) => ({ key: x.key, label: x.label, who: x.who })) : []}
-        plannedTo={toNames}
         extra={[
           ...acted.map((x, i) => ({
             key: `act-${i}`,

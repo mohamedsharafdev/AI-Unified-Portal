@@ -23,8 +23,9 @@ interface Person {
 }
 
 /**
- * The memo's journey, over the page: a tree from its author, through each approval stage,
- * to everyone it was delivered to. Each person is a card with what they did and when.
+ * The memo's journey, over the page: a tree from its author through each stage of its
+ * workflow (and the actions taken on it). Each person is a card with what they did and when.
+ * Who it goes to (To, CC, designated) is in the memo's details, not here.
  */
 export function MemoTracking({
   opened,
@@ -34,12 +35,9 @@ export function MemoTracking({
   nameOf,
   extra = [],
   planned = [],
-  plannedTo = '',
 }: {
   /** Before sending: the chosen workflow as it will run, drawn in full (grey: not started). */
   planned?: { key: string; label: string; who?: string }[];
-  /** Before sending: who it will be delivered to (recipient and copies). */
-  plannedTo?: string;
   /** Actions taken outside an approval workflow (transfer, sign, copies), each as a level of the tree. */
   extra?: {
     key: string;
@@ -57,7 +55,6 @@ export function MemoTracking({
   const lng = i18n.language;
   const at = (iso: string | null | undefined) => (iso ? formatDateTime(iso, lng) : null);
   const from = (lng === 'ar' && m.from.nameAr) || m.from.name || '';
-  const sent = ['sent', 'closed'].includes(m.ctsState);
 
   const author: Person = {
     key: 'author',
@@ -111,21 +108,6 @@ export function MemoTracking({
         };
       });
     return { key: st.key, name: (lng === 'ar' && st.nameAr) || st.name, people };
-  });
-
-  const delivered: Person[] = m.recipients.map((r, i) => {
-    const purpose = r.kind === 'cc' ? 'info' : 'action';
-    const tone: Tone = r.doneAt ? 'done' : r.readAt ? (purpose === 'info' ? 'done' : 'now') : sent ? 'now' : 'next';
-    return {
-      key: `r-${i}`,
-      userId: r.userId,
-      name: (lng === 'ar' && r.nameAr) || r.name,
-      role: t(`cts.inbox.${purpose}`),
-      tag: r.kind === 'to' ? undefined : t(`cts.kind.${r.kind}`),
-      tone,
-      status: r.doneAt ? t('cts.tracking.done') : r.readAt ? t('cts.tracking.read') : sent ? t('cts.tracking.unread') : t('cts.tracking.onSend'),
-      when: at(r.doneAt ?? r.readAt),
-    };
   });
 
   return (
@@ -185,17 +167,6 @@ export function MemoTracking({
           .map((x) => (
             <ExtraLevel key={x.key} x={x} at={at} />
           ))}
-        <Level label={t('cts.track.delivery')}>
-          {delivered.length ? (
-            delivered.map((p) => <Card key={p.key} p={p} />)
-          ) : plannedTo ? (
-            <Card p={{ key: 'planned-to', name: plannedTo, role: t('cts.track.delivery'), tone: 'next', status: t('cts.tracking.onSend') }} />
-          ) : (
-            <Text size="sm" c="var(--app-text-muted)">
-              {t('cts.track.noRecipients')}
-            </Text>
-          )}
-        </Level>
       </ol>
     </Modal>
   );
