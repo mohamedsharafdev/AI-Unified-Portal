@@ -10,6 +10,13 @@
       "department": "Sales",
       "office_location": "Jeddah",
       "jobtitle": "Sales lead"
+    },
+    "directory": {
+      "mobilePhone": "+971 50 111 2233",
+      "employeeType": "Permanent",
+      "onPremisesExtensionAttributes": {
+        "extensionAttribute1": "CC-4410"
+      }
     }
   },
   {
@@ -23,6 +30,13 @@
       "department": "Sales",
       "office_location": "Jeddah",
       "jobtitle": "Regional sales manager"
+    },
+    "directory": {
+      "mobilePhone": "+971 50 222 3344",
+      "employeeType": "Permanent",
+      "onPremisesExtensionAttributes": {
+        "extensionAttribute1": "CC-4400"
+      }
     }
   },
   {
@@ -35,6 +49,10 @@
       "department": "Finance",
       "office_location": "Riyadh",
       "jobtitle": "Finance director"
+    },
+    "directory": {
+      "mobilePhone": "+971 55 333 4455",
+      "employeeType": "Contract"
     }
   },
   {

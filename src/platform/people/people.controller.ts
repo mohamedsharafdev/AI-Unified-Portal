@@ -111,6 +111,33 @@ export class PeopleController {
   }
 
   /** Run-time roles (approver roles such as finance.approver), granted to people or groups. */
+  @Get('profile-fields')
+  profileFields() {
+    return this.people.profileFields();
+  }
+
+  @Post('profile-fields')
+  createProfileField(@Body() body: unknown) {
+    return this.people.saveProfileField(null, body);
+  }
+
+  @Put('profile-fields/:id')
+  updateProfileField(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.people.saveProfileField(id, body);
+  }
+
+  /** Reads the directory now for one person: { userId, sources[] } -> the value under each. */
+  @Post('profile-fields/try')
+  @HttpCode(200)
+  tryProfileField(@Body() body: unknown) {
+    return this.people.tryProfileField(body);
+  }
+
+  @Put('people/:id/profile')
+  setProfileExtra(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.people.setProfileExtra(id, body);
+  }
+
   @Get('run-roles/catalog')
   roleCatalog() {
     return this.people.roleCatalog();

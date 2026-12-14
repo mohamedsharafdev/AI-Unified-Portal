@@ -274,6 +274,8 @@ export interface DirectoryGroup {
 export interface DesignerCatalog {
   fieldTypes: string[];
   prefillSources: string[];
+  /** The organisation's own profile fields among the sources (requester.custom.<key>). */
+  customPrefill?: { source: string; label: string; labelAr: string | null }[];
 }
 
 /** What a Studio user may do in an app (the server checks every action again). */

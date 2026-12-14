@@ -214,6 +214,8 @@ const server = createServer({ cert: readFileSync(args.cert), key: readFileSync(a
             officeLocation: u.claims?.office_location ?? null,
             accountEnabled: u.enabled !== false,
             manager: u.manager ? { id: u.manager } : null,
+            // Other Graph attributes (mobilePhone, employeeType, onPremisesExtensionAttributes...) for profile fields.
+            ...(u.directory ?? {}),
           })),
         });
       }

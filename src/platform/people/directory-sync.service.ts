@@ -25,7 +25,7 @@ interface Source {
 }
 
 /** Stands in for Graph in tests: returns the snapshot for a tenant. */
-export type DirectoryReader = (source: { issuer: string; directoryUrl: string }) => Promise<DirectorySnapshot>;
+export type DirectoryReader = (source: { issuer: string; directoryUrl: string; attributes?: string[] }) => Promise<DirectorySnapshot>;
 /** Stands in for Graph photos in tests. */
 export type PhotoReader = (source: { issuer: string; directoryUrl: string }, externalIds: string[]) => Promise<Map<string, DirectoryPhoto>>;
 
@@ -48,7 +48,7 @@ export class DirectorySyncService implements OnApplicationShutdown {
   private readonly logger = new Logger(DirectorySyncService.name);
   private reader?: DirectoryReader;
   private photoReader?: PhotoReader;
-  private readonly cache = new Map<string, { at: number; snapshot: DirectorySnapshot }>();
+  private readonly cache = new Map<string, { at: number; key: string; snapshot: DirectorySnapshot }>();
   private timer?: NodeJS.Timeout;
   private running?: Promise<void>;
 
@@ -201,11 +201,33 @@ export class DirectorySyncService implements OnApplicationShutdown {
   }
 
   private async snapshot(s: Source, fresh: boolean): Promise<DirectorySnapshot> {
+    const attributes = await this.attributeSources(s.tenant_id);
+    const key = attributes.join(',');
     const hit = this.cache.get(s.tenant_id);
-    if (!fresh && hit && Date.now() - hit.at < SNAPSHOT_TTL_MS) return hit.snapshot;
-    const snapshot = await this.reader!({ issuer: s.issuer, directoryUrl: s.directory_url });
-    this.cache.set(s.tenant_id, { at: Date.now(), snapshot });
+    if (!fresh && hit && hit.key === key && Date.now() - hit.at < SNAPSHOT_TTL_MS) return hit.snapshot;
+    const snapshot = await this.reader!({ issuer: s.issuer, directoryUrl: s.directory_url, attributes });
+    this.cache.set(s.tenant_id, { at: Date.now(), key, snapshot });
     return snapshot;
+  }
+
+  /** The directory attributes the tenant's profile fields come from. */
+  private async attributeSources(tenantId: string): Promise<string[]> {
+    const { rows } = await this.db.transaction('worker', { tenantId }, (tx) =>
+      tx.query<{ source: string }>(`SELECT DISTINCT source FROM app.profile_field WHERE tenant_id = $1 AND active AND source IS NOT NULL ORDER BY source`, [tenantId]),
+    );
+    return rows.map((r) => r.source);
+  }
+
+  /**
+   * "Try it on someone": what the directory holds for one person under each given attribute,
+   * read live, so an admin sees the mapping works before saving it.
+   */
+  async tryAttributes(tenantId: string, externalId: string, attributes: string[]): Promise<Record<string, string | null>> {
+    const source = await this.source(tenantId);
+    const snap = await this.reader!({ issuer: source.issuer, directoryUrl: source.directory_url, attributes });
+    const p = snap.people.find((x) => x.externalId === externalId);
+    if (!p) throw invalid('not_in_directory', 'This person is not in the directory');
+    return Object.fromEntries(attributes.map((a) => [a, p.attributes?.[a] ?? null]));
   }
 
   private async apply(tx: PoolClient, tenantId: string, companyId: string | null, snap: DirectorySnapshot, addExternalId?: string) {
@@ -316,6 +338,31 @@ export class DirectorySyncService implements OnApplicationShutdown {
           [tenantId, u.id],
         );
         counts.usersEnabled++;
+      }
+    }
+
+    // 2b. Profile fields from directory attributes: directory-kept fields follow the directory;
+    // fields kept by hand are only filled while empty.
+    const fields = (
+      await tx.query<{ key: string; source: string; edit: 'directory' | 'admin' }>(
+        `SELECT key, source, edit FROM app.profile_field WHERE tenant_id = $1 AND active AND source IS NOT NULL`,
+        [tenantId],
+      )
+    ).rows;
+    if (fields.length) {
+      const owned = fields.filter((f) => f.edit === 'directory');
+      for (const ext of new Set([...portal.keys(), ...(addExternalId ? [addExternalId] : [])])) {
+        const p = byExt.get(ext);
+        const id = idByExt.get(ext);
+        if (!p || !id) continue;
+        const value = (f: { source: string }) => p.attributes?.[f.source];
+        const fill = Object.fromEntries(fields.filter((f) => f.edit === 'admin' && value(f)).map((f) => [f.key, value(f)!]));
+        const set = Object.fromEntries(owned.filter((f) => value(f)).map((f) => [f.key, value(f)!]));
+        await tx.query(
+          `UPDATE app.app_user SET profile_extra = ($3::jsonb || (profile_extra - $4::text[])) || $5::jsonb
+            WHERE tenant_id = $1 AND id = $2 AND profile_extra IS DISTINCT FROM ($3::jsonb || (profile_extra - $4::text[])) || $5::jsonb`,
+          [tenantId, id, JSON.stringify(fill), owned.map((f) => f.key), JSON.stringify(set)],
+        );
       }
     }
 

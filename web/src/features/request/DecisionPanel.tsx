@@ -190,7 +190,7 @@ export function DecisionPanel({
                   setError(null);
                 }}
               >
-                {t('common.cancel')}
+                {t('app.cancel')}
               </Button>
             </Group>
           </Stack>

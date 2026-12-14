@@ -61,6 +61,10 @@ export const PREFILL_SOURCES = [
   'requester.jobTitle',
 ] as const;
 
+/** A built-in source, or a profile field of the organisation's own (requester.custom.<key>). */
+export const isPrefillSource = (s: string): boolean =>
+  (PREFILL_SOURCES as readonly string[]).includes(s) || /^requester\.custom\.[a-z][a-zA-Z0-9]{1,39}$/.test(s);
+
 const fieldList = z.array(z.string()).max(200);
 const stageKey = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/);
 const runtimeRole = z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/, 'role must look like area.name');
@@ -131,7 +135,7 @@ export function validateFormSchema(input: unknown, types: FieldTypeRegistry): { 
       if (prefill !== undefined) issues.push({ path: `${at}.fromInvoice`, message: 'a pre-filled field cannot also be filled from an invoice' });
     }
     if (prefill !== undefined) {
-      if (!(PREFILL_SOURCES as readonly string[]).includes(prefill)) issues.push({ path: `${at}.prefill`, message: `unknown prefill source ${prefill}` });
+      if (!isPrefillSource(prefill)) issues.push({ path: `${at}.prefill`, message: `unknown prefill source ${prefill}` });
       if (dflt !== undefined) issues.push({ path: `${at}.prefill`, message: 'a pre-filled field cannot also have a default' });
       if (type !== 'text') issues.push({ path: `${at}.prefill`, message: 'only text fields can be pre-filled' });
     }

@@ -16,6 +16,7 @@ import { ActivityPanel } from './InsightsPages';
 import { Muted, SourceBadge, usePeopleAdmin, useUnits } from './AdminShared';
 import { type PersonDetail, treeOrder, unitName } from './peopleApi';
 import { PersonMatrices } from './PersonMatrices';
+import { PersonProfile } from './PersonProfile';
 import { PersonRoles } from './PersonRoles';
 
 /** One person: department and manager (from the directory or corrected here), access, reviews, and switching access off. */
@@ -48,6 +49,7 @@ export function PersonPage() {
           <div className={classes.adminGrid}>
             <Stack gap="md">
               <Placement person={p} admin={admin} />
+              <PersonProfile key={JSON.stringify(p.profileFields)} person={p} admin={admin} />
               <Account person={p} />
               <PersonRoles person={p} admin={admin} />
             </Stack>

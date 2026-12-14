@@ -237,6 +237,49 @@ describe('people and directory sync', () => {
     expect((await asAdmin(() => people.get(id.layla!))).roles.map((r) => r.role)).toEqual(['cts.admin']);
   });
 
+  it('maps directory attributes to profile fields of the organisation, kept by the directory or by hand', async () => {
+    // The reader answers with the attributes asked for, as Graph would.
+    const attrs: Record<string, Record<string, string>> = { layla: { mobilePhone: '+971 50 1', employeeType: 'Permanent' }, omar: { mobilePhone: '+971 50 2' } };
+    let asked: string[] = [];
+    sync.useReader(async (s) => {
+      asked = s.attributes ?? [];
+      return { ...dir, people: dir.people.map((p) => ({ ...p, attributes: Object.fromEntries(Object.entries(attrs[p.externalId] ?? {}).filter(([k]) => asked.includes(k))) })) };
+    });
+    await expect(asAdmin(() => people.saveProfileField(null, { key: 'employeeId', label: 'Again' }))).rejects.toThrow(/built-in/);
+    await expect(asAdmin(() => people.saveProfileField(null, { key: 'mobile', label: 'Mobile' }))).rejects.toThrow(/attribute/);
+    await asAdmin(() => people.saveProfileField(null, { key: 'mobile', label: 'Mobile', labelAr: 'الجوال', source: 'mobilePhone' }));
+    const list = await asAdmin(() => people.saveProfileField(null, { key: 'grade', label: 'Grade', source: 'employeeType', edit: 'admin' }));
+    expect(list.map((f) => [f.key, f.edit])).toEqual([
+      ['mobile', 'directory'],
+      ['grade', 'admin'],
+    ]);
+    await expect(asUser(t, id.omar!, () => people.saveProfileField(null, { key: 'x1', label: 'X', edit: 'admin' }))).rejects.toMatchObject({
+      response: { code: 'people_admin_required' },
+    });
+    // Try it on someone before saving: read live from the directory.
+    expect(await asAdmin(() => people.tryProfileField({ userId: id.layla, sources: ['employeeType'] }))).toEqual({ person: 'Layla', values: { employeeType: 'Permanent' } });
+
+    // An admin sets Omar's grade by hand first; the sync fills only what is empty and always sets directory fields.
+    await expect(asAdmin(() => people.setProfileExtra(id.omar!, { values: { mobile: '1' } }))).rejects.toMatchObject({ response: { code: 'profile_field_directory' } });
+    await asAdmin(() => people.setProfileExtra(id.omar!, { values: { grade: 'G7' } }));
+    await asAdmin(() => people.syncNow());
+    expect(asked).toEqual(['employeeType', 'mobilePhone']);
+    expect((await userRow('layla')).profile_extra).toEqual({ mobile: '+971 50 1', grade: 'Permanent' });
+    expect((await userRow('omar')).profile_extra).toEqual({ mobile: '+971 50 2', grade: 'G7' });
+    const layla = await asAdmin(() => people.get(id.layla!));
+    expect(layla.profileFields).toEqual([
+      expect.objectContaining({ key: 'mobile', labelAr: 'الجوال', edit: 'directory', value: '+971 50 1' }),
+      expect.objectContaining({ key: 'grade', edit: 'admin', value: 'Permanent' }),
+    ]);
+    // Gone from the directory: the directory field goes too; the hand-kept one stays.
+    attrs.layla = {};
+    sync.useReader(async () => ({ ...dir, people: dir.people.map((p) => ({ ...p, attributes: (p.externalId === 'omar' ? { mobilePhone: '+971 50 2' } : {}) as Record<string, string> })) }));
+    await asAdmin(() => people.syncNow());
+    expect((await userRow('layla')).profile_extra).toEqual({ grade: 'Permanent' });
+    expect((await asAdmin(() => people.profileFields())).map((f) => f.filled)).toEqual([1, 2]);
+    sync.useReader(async () => dir);
+  });
+
   it('records a failed sync with its error', async () => {
     sync.useReader(async () => {
       throw new Error('Graph is down');

@@ -392,7 +392,7 @@ function FieldProperties({
   onRoles: (roles: string[]) => void;
   onRemove: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const catalog = useDesignerCatalog();
   const [keyDraft, setKeyDraft] = useState(field.key);
   const keyError =
@@ -451,7 +451,10 @@ function FieldProperties({
           description={t('studio.form.prefillHelp')}
           data={[
             { value: '', label: t('studio.form.noPrefill') },
-            ...(catalog.data?.prefillSources ?? []).map((s) => ({ value: s, label: t(`studio.prefill.${s.split('.')[1]}`, s) })),
+            ...(catalog.data?.prefillSources ?? []).map((s) => {
+              const own = catalog.data?.customPrefill?.find((c) => c.source === s);
+              return { value: s, label: own ? (i18n.language === 'ar' && own.labelAr) || own.label : t(`studio.prefill.${s.split('.')[1]}`, s) };
+            }),
           ]}
           value={field.prefill ?? ''}
           onChange={(v) => onChange({ prefill: v || undefined, readOnly: v ? true : field.readOnly, ...(v ? { fromInvoice: undefined } : {}) })}

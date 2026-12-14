@@ -4,6 +4,7 @@ import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { currentDbContext, currentTx } from '../shared/database/request-context';
 import { DatabaseService } from '../shared/database/database.service';
+import { isPgError } from '../shared/database/sql';
 import { conflict, forbidden, invalid } from '../shared/errors/domain-error';
 import { parseBody } from '../shared/http/validation';
 import { type CalendarView, calendarInput, SlaService } from '../sla/public-api';
@@ -39,6 +40,51 @@ const brandingInput = z
 const domainInput = z.object({ domain: z.string().trim().toLowerCase().max(253).nullable() }).strict();
 const HOST = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const LOGO_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
+const httpsUrl = z
+  .string()
+  .trim()
+  .max(500)
+  .url()
+  .refine((u) => u.startsWith('https://'), 'Use an https:// address');
+const signInTest = z.object({ issuer: httpsUrl }).strict();
+const signInInput = z
+  .object({
+    issuer: httpsUrl,
+    audience: z.string().trim().min(3).max(500),
+    clientId: z.string().trim().regex(/^[A-Za-z0-9._:-]{3,200}$/, 'Use the application (client) id as the provider shows it'),
+    scope: z.string().trim().regex(/^[A-Za-z0-9._:/ -]{3,500}$/, 'Use the scope as the provider shows it, like api://…/access_as_user'),
+    subjectClaim: z.string().trim().regex(/^[a-z_]{2,40}$/).default('oid'),
+    directoryUrl: httpsUrl.nullable().default(null),
+    version: z.number().int().min(1),
+  })
+  .strict();
+
+export interface SignInSettings {
+  id: string;
+  protocol: string;
+  issuer: string;
+  audience: string;
+  jwksUri: string;
+  subjectClaim: string;
+  clientId: string | null;
+  scope: string | null;
+  jitProvisioning: boolean;
+  directoryUrl: string | null;
+  active: boolean;
+  version: number;
+  updatedAt: string;
+}
+
+export interface SignInTest {
+  ok: boolean;
+  /** What the provider published, when it answered. */
+  jwksUri: string | null;
+  authorizationEndpoint: string | null;
+  keys: number;
+  /** Why it failed, in plain words. */
+  error: string | null;
+}
 export const LOGO_MAX_BYTES = 262_144;
 
 /** Checks the first bytes, so the stored type is what the file really is. */
@@ -58,6 +104,8 @@ function sniff(data: Buffer): string | null {
 export class TenantSettingsService {
   /** DNS lookup, replaceable in tests. */
   lookupTxt: (name: string) => Promise<string[][]> = resolveTxt;
+  /** HTTP for the identity provider check, replaceable in tests. */
+  fetchFn: typeof fetch = (...a) => fetch(...a);
 
   constructor(
     private readonly db: DatabaseService,
@@ -233,6 +281,113 @@ export class TenantSettingsService {
   private async ensureRow(): Promise<void> {
     const { tenantId } = currentDbContext();
     await currentTx().query(`INSERT INTO app.tenant_settings (tenant_id) VALUES ($1) ON CONFLICT (tenant_id) DO NOTHING`, [tenantId]);
+  }
+
+  // ---------------------------------------------------------------- sign-in (P6a)
+
+  async signIn(): Promise<SignInSettings | null> {
+    await this.requireAdmin();
+    const { rows } = await currentTx().query<{
+      id: string;
+      protocol: string;
+      issuer: string;
+      audience: string;
+      jwks_uri: string;
+      subject_claim: string;
+      portal_client_id: string | null;
+      portal_scope: string | null;
+      jit_provisioning: boolean;
+      directory_url: string | null;
+      active: boolean;
+      version: number;
+      updated_at: Date;
+    }>(`SELECT * FROM app.signin_settings($1)`, [currentDbContext().tenantId]);
+    const r = rows[0];
+    if (!r) return null;
+    return {
+      id: r.id,
+      protocol: r.protocol,
+      issuer: r.issuer,
+      audience: r.audience,
+      jwksUri: r.jwks_uri,
+      subjectClaim: r.subject_claim,
+      clientId: r.portal_client_id,
+      scope: r.portal_scope,
+      jitProvisioning: r.jit_provisioning,
+      directoryUrl: r.directory_url,
+      active: r.active,
+      version: r.version,
+      updatedAt: r.updated_at.toISOString(),
+    };
+  }
+
+  /**
+   * Asks the provider for its OpenID configuration and signing keys, the way sign-in will:
+   * the issuer must answer, name itself the same, and publish at least one key.
+   */
+  async testSignIn(input: unknown): Promise<SignInTest> {
+    const { issuer } = parseBody(signInTest, input);
+    await this.requireAdmin();
+    return this.discover(issuer);
+  }
+
+  /** Saves the sign-in settings once the provider answers; the signing keys address comes from it. */
+  async saveSignIn(input: unknown): Promise<SignInSettings> {
+    const p = parseBody(signInInput, input);
+    await this.requireAdmin();
+    const now = await this.signIn();
+    if (!now) throw invalid('signin_not_set_up', 'This organisation has no identity provider yet; it is set up with the deployment');
+    const test = await this.discover(p.issuer);
+    if (!test.ok || !test.jwksUri) throw invalid('signin_provider_unreachable', test.error ?? 'The provider did not answer');
+    try {
+      await currentTx().query(`SELECT app.signin_save($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, [
+        currentDbContext().tenantId,
+        now.id,
+        p.version,
+        p.issuer,
+        p.audience,
+        test.jwksUri,
+        p.clientId,
+        p.scope,
+        p.subjectClaim,
+        p.directoryUrl,
+      ]);
+    } catch (e) {
+      if (isPgError(e, '40001')) throw conflict('signin_changed', 'Someone else changed the sign-in settings; reload and try again');
+      if (isPgError(e, '23505')) throw conflict('signin_issuer_taken', 'Another organisation already signs in with this provider');
+      if (isPgError(e, '23514')) throw invalid('signin_invalid', 'One of the values is not accepted');
+      throw e;
+    }
+    return (await this.signIn())!;
+  }
+
+  private async discover(issuer: string): Promise<SignInTest> {
+    const fail = (error: string, part: Partial<SignInTest> = {}): SignInTest => ({ ok: false, jwksUri: null, authorizationEndpoint: null, keys: 0, error, ...part });
+    const get = async (url: string) => {
+      const res = await this.fetchFn(url, { signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error(`${url} answered ${res.status}`);
+      return (await res.json()) as Record<string, unknown>;
+    };
+    let config: Record<string, unknown>;
+    try {
+      config = await get(`${issuer.replace(/\/+$/, '')}/.well-known/openid-configuration`);
+    } catch (e) {
+      return fail(`The provider did not answer: ${(e as Error).message}`);
+    }
+    const jwksUri = typeof config.jwks_uri === 'string' ? config.jwks_uri : null;
+    const authorizationEndpoint = typeof config.authorization_endpoint === 'string' ? config.authorization_endpoint : null;
+    if (typeof config.issuer !== 'string' || config.issuer.replace(/\/+$/, '') !== issuer.replace(/\/+$/, '')) {
+      return fail(`The provider calls itself ${String(config.issuer)}; use exactly that as the issuer`, { jwksUri, authorizationEndpoint });
+    }
+    if (!jwksUri?.startsWith('https://')) return fail('The provider publishes no https signing keys address', { authorizationEndpoint });
+    try {
+      const jwks = await get(jwksUri);
+      const keys = Array.isArray(jwks.keys) ? jwks.keys.length : 0;
+      if (!keys) return fail('The provider publishes no signing keys', { jwksUri, authorizationEndpoint });
+      return { ok: true, jwksUri, authorizationEndpoint, keys, error: null };
+    } catch (e) {
+      return fail(`The signing keys could not be read: ${(e as Error).message}`, { jwksUri, authorizationEndpoint });
+    }
   }
 
   private async requireAdmin(): Promise<void> {

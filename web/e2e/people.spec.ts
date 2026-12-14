@@ -57,7 +57,10 @@ test('People admin: directory, people, departments, groups', async ({ browser },
   await expect(ctsAdmin).not.toBeChecked();
   // Access off from the header, with a reason; then back on.
   await omar.getByRole('button', { name: 'Switch access off' }).click();
-  await omar.getByRole('dialog').getByLabel(/Reason/).fill('On leave until March');
+  await omar
+    .getByRole('dialog')
+    .getByLabel(/Reason/)
+    .fill('On leave until March');
   await omar.getByRole('dialog').getByRole('button', { name: 'Switch access off' }).click();
   await expect(omar.getByText('On leave until March')).toBeVisible();
   await omar.getByRole('button', { name: 'Switch access on' }).click();
@@ -120,4 +123,33 @@ test('People admin in Arabic on a phone', async ({ browser }, info) => {
   await expect(omar.getByRole('heading', { level: 1, name: 'الإدارات' })).toBeVisible();
   await shot(omar, 'p13-departments-ar-phone');
   await expectAccessible(omar, 'departments ar');
+});
+
+test('Profile fields map directory attributes and show on the person', async ({ browser }, info) => {
+  test.skip(info.project.name === 'phone', 'one run is enough');
+  const omar = await signIn(browser, 'omar', 'en');
+  await go(omar, '/studio/profile-fields');
+  await expect(omar.getByRole('heading', { level: 1, name: 'Profile fields' })).toBeVisible();
+  const label = `Mobile ${stamp}`;
+  await omar.getByRole('button', { name: 'Add a field' }).click();
+  const dialog = omar.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: 'Name (English)' }).fill(label);
+  await expect(dialog.getByRole('textbox', { name: 'Name in forms' })).toHaveValue(`mobile${stamp[0]!.toUpperCase()}${stamp.slice(1)}`);
+  await dialog.getByRole('combobox', { name: /Directory attribute/ }).fill('mobilePhone');
+  // Try it on Layla before saving: read live from the directory.
+  await dialog.getByRole('combobox', { name: 'Person' }).fill('Layla');
+  await omar.getByRole('option', { name: /Layla Al Mansoori/ }).click();
+  await dialog.getByRole('button', { name: 'Read from the directory' }).click();
+  await expect(dialog.getByText('The directory has "+971 50 111 2233" for Layla Al Mansoori.')).toBeVisible();
+  await shot(omar, 'p05-profile-field');
+  await expectAccessible(omar, 'profile field dialog');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(omar.getByRole('table', { name: 'Profile fields' })).toContainText(label);
+  // The next sync fills it; Layla's page shows it.
+  await go(omar, '/studio/people');
+  await omar.getByRole('button', { name: /Sync now/ }).click();
+  await expect(omar.getByText(/^Directory synced/).first()).toBeVisible({ timeout: 20_000 });
+  await omar.getByRole('link', { name: /Layla Al Mansoori/ }).click();
+  await expect(omar.getByText(label)).toBeVisible();
+  await expect(omar.getByText('+971 50 111 2233').first()).toBeVisible();
 });

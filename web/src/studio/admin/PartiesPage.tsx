@@ -247,7 +247,7 @@ function PartyDialog({ party, onClose }: { party?: PartyDetail; onClose: () => v
             {t('app.cancel')}
           </Button>
           <Button onClick={() => void save()} loading={busy} disabled={!f.name.trim()}>
-            {party ? t('app.save') : t('cts.parties.add')}
+            {party ? t('studio.common.save') : t('cts.parties.add')}
           </Button>
         </Group>
       </Stack>

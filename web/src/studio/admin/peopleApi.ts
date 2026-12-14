@@ -28,6 +28,21 @@ export interface PersonDetail extends Person {
   roles: { grantId: string; role: string; viaGroup: { id: string; name: string } | null }[];
   studioRoles: { role: string; appCode: string | null; serviceCode: string | null; validUntil: string }[];
   reviews: { id: string; decision: 'keep' | 'changed'; note: string; reviewedAt: string; reviewerName: string }[];
+  /** The organisation's own profile fields and this person's values. */
+  profileFields: { key: string; label: string; labelAr: string | null; edit: 'directory' | 'admin'; source: string | null; value: string | null }[];
+}
+
+/** GET /studio/profile-fields */
+export interface ProfileField {
+  id: string;
+  key: string;
+  label: string;
+  labelAr: string | null;
+  source: string | null;
+  edit: 'directory' | 'admin';
+  active: boolean;
+  position: number;
+  filled: number;
 }
 
 export interface DirectoryCandidate {

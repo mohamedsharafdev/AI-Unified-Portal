@@ -74,6 +74,23 @@ export class TenantSettingsController {
   }
 
   /** Other working hours, given to departments or people. */
+  @Get('signin')
+  signIn() {
+    return this.settings.signIn();
+  }
+
+  /** Checks a provider answers: { issuer } -> its keys address and how many keys it publishes. */
+  @Post('signin/test')
+  @HttpCode(200)
+  testSignIn(@Body() body: unknown) {
+    return this.settings.testSignIn(body);
+  }
+
+  @Put('signin')
+  saveSignIn(@Body() body: unknown) {
+    return this.settings.saveSignIn(body);
+  }
+
   @Get('calendars')
   calendars() {
     return this.settings.otherCalendars();

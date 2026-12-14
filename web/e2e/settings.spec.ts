@@ -132,3 +132,21 @@ test('Other working hours go to a department and a person, and can be removed', 
   await omar.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
   await expect(section.getByRole('listitem', { name })).toHaveCount(0);
 });
+
+test('Sign-in settings test the identity provider before saving', async ({ browser }, info) => {
+  test.skip(info.project.name === 'phone', 'one run is enough');
+  const omar = await signIn(browser, 'omar', 'en');
+  await go(omar, '/studio/settings');
+  const section = omar.getByRole('region', { name: 'Sign-in (single sign-on)' });
+  await expect(section.getByRole('textbox', { name: /^Issuer/ })).toHaveValue(/^https:\/\/localhost:8443/);
+  await section.getByRole('button', { name: 'Test connection' }).click();
+  await expect(section.getByText(/The provider answered with \d+ signing keys?/)).toBeVisible();
+  // A provider that does not answer: told why, and Save stays off.
+  await section.getByRole('textbox', { name: /^Issuer/ }).fill('https://localhost:8443/nowhere');
+  await section.getByRole('button', { name: 'Test connection' }).click();
+  await expect(section.getByText('The provider did not answer as expected')).toBeVisible();
+  await expect(section.getByRole('button', { name: 'Save' })).toBeDisabled();
+  await section.locator('#set-signin').scrollIntoViewIfNeeded();
+  await shot(omar, 's20-signin');
+  await expectAccessible(omar, 'sign-in settings');
+});

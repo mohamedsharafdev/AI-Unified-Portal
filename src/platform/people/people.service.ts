@@ -63,6 +63,42 @@ const roleGrantInput = z
   .strict()
   .refine((g) => !!g.userId !== !!g.groupId, 'Give a person or a group');
 const addPersonInput = z.object({ externalId: z.string().min(1).max(200) }).strict();
+const attributePath = z
+  .string()
+  .trim()
+  .regex(/^[A-Za-z][A-Za-z0-9_]{0,63}(\.[A-Za-z][A-Za-z0-9_]{0,63})?$/, 'Use a directory attribute name, like mobilePhone or onPremisesExtensionAttributes.extensionAttribute1');
+const profileFieldInput = z
+  .object({
+    key: z
+      .string()
+      .trim()
+      .regex(/^[a-z][a-zA-Z0-9]{1,39}$/, 'Use letters and digits, starting with a small letter, like mobilePhone')
+      .refine((k) => !BUILT_IN_PROFILE.includes(k), 'This name is taken by a built-in field'),
+    label: z.string().trim().min(1).max(100),
+    labelAr: z.string().trim().max(100).nullable().optional(),
+    source: attributePath.nullable().optional(),
+    edit: z.enum(['directory', 'admin']).default('directory'),
+    active: z.boolean().optional(),
+    position: z.number().int().min(0).max(999).optional(),
+  })
+  .strict()
+  .refine((f) => f.edit === 'admin' || !!f.source, { message: 'A field kept by the directory needs its directory attribute', path: ['source'] });
+const tryInput = z.object({ userId: uuid, sources: z.array(attributePath).min(1).max(20) }).strict();
+const extraInput = z.object({ values: z.record(z.string(), z.string().trim().max(500)) }).strict();
+const BUILT_IN_PROFILE = ['displayName', 'email', 'employeeId', 'department', 'branch', 'jobTitle'];
+
+export interface ProfileFieldView {
+  id: string;
+  key: string;
+  label: string;
+  labelAr: string | null;
+  source: string | null;
+  edit: 'directory' | 'admin';
+  active: boolean;
+  position: number;
+  /** People with a value, to show the mapping works. */
+  filled: number;
+}
 
 export interface PersonRow {
   id: string;
@@ -194,8 +230,15 @@ export class PeopleService {
       `SELECT h.id, h.display_name AS name FROM app.app_user h WHERE h.tenant_id = $1 AND h.id = app.department_head_of($1, $2)`,
       [tenantId, id],
     );
+    const extra = await tx.query<{ key: string; label: string; label_ar: string | null; edit: 'directory' | 'admin'; source: string | null; value: string | null }>(
+      `SELECT f.key, f.label, f.label_ar, f.edit, f.source, u.profile_extra ->> f.key AS value
+         FROM app.profile_field f JOIN app.app_user u ON u.tenant_id = f.tenant_id AND u.id = $2
+        WHERE f.tenant_id = $1 AND f.active ORDER BY f.position, f.label`,
+      [tenantId, id],
+    );
     return {
       ...toPerson(rows[0]),
+      profileFields: extra.rows.map((f) => ({ key: f.key, label: f.label, labelAr: f.label_ar, edit: f.edit, source: f.source, value: f.value })),
       departmentHead: head.rows[0] ? { id: head.rows[0].id, name: head.rows[0].name } : null,
       reports: reports.rows.map((r) => ({ id: r.id, name: r.display_name })),
       ...access,
@@ -573,6 +616,103 @@ export class PeopleService {
     await this.portalGroup(groupId);
     await currentTx().query(`DELETE FROM app.app_group_member WHERE tenant_id = $1 AND group_id = $2 AND user_id = $3`, [ctx().tenantId, groupId, userId]);
     return this.members(groupId);
+  }
+
+  // ---------------------------------------------------------------- profile fields (P8)
+
+  async profileFields(): Promise<ProfileFieldView[]> {
+    await this.requireReader();
+    const { rows } = await currentTx().query<{
+      id: string;
+      key: string;
+      label: string;
+      label_ar: string | null;
+      source: string | null;
+      edit: 'directory' | 'admin';
+      active: boolean;
+      position: number;
+      filled: number;
+    }>(
+      `SELECT f.id, f.key, f.label, f.label_ar, f.source, f.edit, f.active, f.position,
+              (SELECT count(*)::int FROM app.app_user u WHERE u.tenant_id = f.tenant_id AND NOT u.is_system AND u.profile_extra ? f.key) AS filled
+         FROM app.profile_field f WHERE f.tenant_id = $1 ORDER BY f.active DESC, f.position, f.label`,
+      [ctx().tenantId],
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      key: r.key,
+      label: r.label,
+      labelAr: r.label_ar,
+      source: r.source,
+      edit: r.edit,
+      active: r.active,
+      position: r.position,
+      filled: r.filled,
+    }));
+  }
+
+  /** Adds a field (id null) or changes one; the key never changes once made (forms point to it). */
+  async saveProfileField(id: string | null, input: unknown): Promise<ProfileFieldView[]> {
+    const p = parse(profileFieldInput, input);
+    await this.requireAdmin();
+    const { tenantId } = ctx();
+    const tx = currentTx();
+    try {
+      if (id) {
+        const r = await tx.query(
+          `UPDATE app.profile_field SET label = $4, label_ar = $5, source = $6, edit = $7, active = coalesce($8, active),
+                  position = coalesce($9, position), version = version + 1, updated_at = now()
+            WHERE tenant_id = $1 AND id = $2 AND key = $3`,
+          [tenantId, id, p.key, p.label, p.labelAr || null, p.source || null, p.edit, p.active ?? null, p.position ?? null],
+        );
+        if (!r.rowCount) throw notFound('Profile field');
+      } else {
+        await tx.query(
+          `INSERT INTO app.profile_field (tenant_id, key, label, label_ar, source, edit, position)
+           VALUES ($1, $2, $3, $4, $5, $6, coalesce($7, (SELECT coalesce(max(position), 0) + 1 FROM app.profile_field WHERE tenant_id = $1)))`,
+          [tenantId, p.key, p.label, p.labelAr || null, p.source || null, p.edit, p.position ?? null],
+        );
+      }
+    } catch (e) {
+      if (isPgError(e, '23505')) throw conflict('profile_field_taken', 'Another field already uses this name');
+      throw e;
+    }
+    return this.profileFields();
+  }
+
+  /** What the directory holds for one person under the given attributes, read now. */
+  async tryProfileField(input: unknown): Promise<{ person: string; values: Record<string, string | null> }> {
+    const p = parse(tryInput, input);
+    await this.requireAdmin();
+    const { tenantId } = ctx();
+    const { rows } = await currentTx().query<{ external_id: string; display_name: string }>(
+      `SELECT external_id, display_name FROM app.app_user WHERE tenant_id = $1 AND id = $2 AND NOT is_system`,
+      [tenantId, p.userId],
+    );
+    if (!rows[0]) throw notFound('Person');
+    return { person: rows[0].display_name, values: await this.directory.tryAttributes(tenantId, rows[0].external_id, p.sources) };
+  }
+
+  /** A people admin sets the fields kept by hand (directory-kept ones come from the directory only). */
+  async setProfileExtra(id: string, input: unknown) {
+    const p = parse(extraInput, input);
+    await this.requireAdmin();
+    const { tenantId } = ctx();
+    const tx = currentTx();
+    const fields = await tx.query<{ key: string; edit: string }>(`SELECT key, edit FROM app.profile_field WHERE tenant_id = $1 AND active`, [tenantId]);
+    const byKey = new Map(fields.rows.map((f) => [f.key, f.edit]));
+    for (const k of Object.keys(p.values)) {
+      if (!byKey.has(k)) throw invalid('profile_field_unknown', `There is no profile field ${k}`);
+      if (byKey.get(k) !== 'admin') throw forbidden('profile_field_directory', 'This field comes from the directory and is changed there');
+    }
+    const set = Object.fromEntries(Object.entries(p.values).filter(([, v]) => v));
+    const cleared = Object.entries(p.values).filter(([, v]) => !v).map(([k]) => k);
+    const r = await tx.query(
+      `UPDATE app.app_user SET profile_extra = (profile_extra - $3::text[]) || $4::jsonb WHERE tenant_id = $1 AND id = $2 AND NOT is_system`,
+      [tenantId, id, cleared, JSON.stringify(set)],
+    );
+    if (!r.rowCount) throw notFound('Person');
+    return this.get(id);
   }
 
   async roleGrants() {

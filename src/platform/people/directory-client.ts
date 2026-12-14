@@ -11,6 +11,8 @@ export interface DirectoryPerson {
   officeLocation: string | null;
   enabled: boolean;
   managerExternalId: string | null;
+  /** The extra attributes asked for (profile fields), by their source path; absent when empty. */
+  attributes?: Record<string, string>;
 }
 
 export interface DirectoryGroup {
@@ -32,7 +34,29 @@ export const PHOTO_MAX_BYTES = 102_400;
 export interface DirectorySource {
   issuer: string;
   directoryUrl: string;
+  /** Extra user attributes to read, as source paths (mobilePhone, onPremisesExtensionAttributes.extensionAttribute1). */
+  attributes?: string[];
 }
+
+/** A source path's value on a Graph user (one level down at most), as text; null when empty. */
+export function attributeValue(user: Record<string, unknown>, path: string): string | null {
+  const [top, sub] = path.split('.') as [string, string | undefined];
+  let v: unknown = user[top];
+  if (sub !== undefined) v = v && typeof v === 'object' ? (v as Record<string, unknown>)[sub] : undefined;
+  if (Array.isArray(v)) v = v.filter((x) => typeof x === 'string').join(', ');
+  if (typeof v === 'number' || typeof v === 'boolean') v = String(v);
+  return typeof v === 'string' && v.trim() ? v.trim().slice(0, 500) : null;
+}
+
+const attributesOf = (u: Record<string, unknown>, paths: string[]): Record<string, string> | undefined => {
+  if (!paths.length) return undefined;
+  const out: Record<string, string> = {};
+  for (const p of paths) {
+    const v = attributeValue(u, p);
+    if (v !== null) out[p] = v;
+  }
+  return out;
+};
 
 const graphUser = z.object({
   id: z.string().min(1).max(200),
@@ -45,7 +69,7 @@ const graphUser = z.object({
   officeLocation: z.string().nullish(),
   accountEnabled: z.boolean().nullish(),
   manager: z.object({ id: z.string() }).nullish(),
-});
+}).passthrough();
 const graphGroup = z.object({
   id: z.string().min(1).max(200),
   displayName: z.string().nullish(),
@@ -74,7 +98,8 @@ export class GraphDirectoryClient {
   async snapshot(source: DirectorySource): Promise<DirectorySnapshot> {
     const token = await this.token(source);
     const base = source.directoryUrl.replace(/\/+$/, '');
-    const select = 'id,displayName,mail,userPrincipalName,department,jobTitle,employeeId,officeLocation,accountEnabled';
+    const extra = [...new Set((source.attributes ?? []).map((a) => a.split('.')[0]!))];
+    const select = ['id,displayName,mail,userPrincipalName,department,jobTitle,employeeId,officeLocation,accountEnabled', ...extra].join(',');
     const users = await this.all(`${base}/users?$select=${select}&$expand=manager($select=id)&$top=999`, token, graphUser);
     const groups = await this.all(`${base}/groups?$select=id,displayName&$expand=members($select=id)&$top=999`, token, graphGroup);
     const people: DirectoryPerson[] = [];
@@ -91,6 +116,7 @@ export class GraphDirectoryClient {
         officeLocation: clean(u.officeLocation),
         enabled: u.accountEnabled !== false,
         managerExternalId: u.manager?.id ?? null,
+        attributes: attributesOf(u, source.attributes ?? []),
       });
     }
     return {

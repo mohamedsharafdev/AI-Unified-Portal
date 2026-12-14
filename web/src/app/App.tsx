@@ -78,6 +78,7 @@ const ReportPage = studio(() => import('../studio/admin/InsightsPages'), 'Report
 const SettingsPage = studio(() => import('../studio/admin/SettingsPage'), 'SettingsPage');
 const MemoTemplatesPage = studio(() => import('../studio/admin/MemoTemplatesPage'), 'MemoTemplatesPage');
 const PartiesPage = studio(() => import('../studio/admin/PartiesPage'), 'PartiesPage');
+const ProfileFieldsPage = studio(() => import('../studio/admin/ProfileFieldsPage'), 'ProfileFieldsPage');
 
 // One loading boundary for every screen sits around the page in the Layout: navigations run as
 // transitions, so the screen you are on stays until the next one is ready (no blank flash).
@@ -168,6 +169,7 @@ const routes = () =>
             { path: '/studio/settings', element: page(<SettingsPage />) },
             { path: '/studio/memo-templates', element: page(<MemoTemplatesPage />) },
             { path: '/studio/parties', element: page(<PartiesPage />) },
+            { path: '/studio/profile-fields', element: page(<ProfileFieldsPage />) },
             { path: '*', element: <NotFound /> },
           ],
         },

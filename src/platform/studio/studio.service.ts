@@ -456,8 +456,22 @@ export class StudioService {
   }
 
   /** Field types and prefill sources the Form Designer offers (from the registries in code). */
-  designerCatalog() {
-    return { fieldTypes: this.renderer.types.list(), prefillSources: ['requester.displayName', 'requester.email', 'requester.employeeId', 'requester.department', 'requester.branch', 'requester.jobTitle'] };
+  async designerCatalog() {
+    const { rows } = await currentTx().query<{ key: string; label: string; label_ar: string | null }>(`SELECT * FROM app.profile_field_sources((SELECT app.ctx_tenant()))`);
+    return {
+      fieldTypes: this.renderer.types.list(),
+      prefillSources: [
+        'requester.displayName',
+        'requester.email',
+        'requester.employeeId',
+        'requester.department',
+        'requester.branch',
+        'requester.jobTitle',
+        ...rows.map((r) => `requester.custom.${r.key}`),
+      ],
+      /** Names of the organisation's own profile fields, for the custom sources above. */
+      customPrefill: rows.map((r) => ({ source: `requester.custom.${r.key}`, label: r.label, labelAr: r.label_ar })),
+    };
   }
 
   // ---------------------------------------------------------------- change requests

@@ -1023,7 +1023,9 @@
       "memoTemplates": "Memo templates",
       "memoTemplatesHint": "Your letterheads as Word files: who may use each, and the default.",
       "parties": "External parties",
-      "partiesHint": "Ministries, companies and banks for outgoing and incoming mail"
+      "partiesHint": "Ministries, companies and banks for outgoing and incoming mail",
+      "profileFields": "Profile fields",
+      "profileFieldsHint": "Directory attributes mapped to fields forms can pre-fill"
     },
     "people": {
       "title": "People",
@@ -1535,6 +1537,35 @@
         "removeMessage": "Its departments and people go back to the working week. Deadlines already running keep their times.",
         "removed": "“{{name}}” removed",
         "clearUnits": "Clear the departments"
+      },
+      "signin": {
+        "title": "Sign-in (single sign-on)",
+        "hint": "Your identity provider: Entra ID or any OpenID Connect provider. Saved only once it answers.",
+        "none": "No identity provider is set up for this organisation yet. It is added with the deployment.",
+        "active": "in use",
+        "inactive": "off",
+        "changedOn": "Last changed {{when}}",
+        "issuer": "Issuer",
+        "issuerHint": "Entra ID: https://login.microsoftonline.com/<tenant id>/v2.0",
+        "clientId": "Client ID (portal app)",
+        "audience": "Audience (API)",
+        "scope": "Scope",
+        "scopeHint": "Entra ID: api://<API app id>/access_as_user",
+        "directory": "Directory address (optional)",
+        "directoryHint": "Where people, departments and groups are read from. Entra ID: Microsoft Graph.",
+        "test": "Test connection",
+        "testOk_one": "The provider answered with 1 signing key",
+        "testOk_other": "The provider answered with {{count}} signing keys",
+        "testFailed": "The provider did not answer as expected",
+        "issuerWarning": "Changing the provider signs everyone in through it next time. People are matched by the id it gives them, so use the same directory.",
+        "saved": "Sign-in settings saved",
+        "samlTitle": "Your provider speaks SAML only?",
+        "samlSteps": [
+          "Run Keycloak (or another broker) beside the portal.",
+          "In Keycloak, add your SAML provider as an identity provider (its metadata address or file).",
+          "Make an OpenID Connect client for the portal in Keycloak, and map the user id, email, name and groups.",
+          "Put Keycloak's issuer, client ID and scope here, test, and save. Nothing changes in the portal itself."
+        ]
       }
     },
     "guide": {
@@ -2096,6 +2127,48 @@
         "name": "Incoming mail clerk",
         "hint": "Registers incoming letters and records how outgoing ones were sent."
       }
+    },
+    "profileFields": {
+      "title": "Profile fields",
+      "subtitle": "Fields of your own beside the built-in ones: from the directory or kept here. Forms can pre-fill from them.",
+      "add": "Add a field",
+      "edit": "Edit field",
+      "editIt": "Edit {{name}}",
+      "builtIn": "Built in: employee number, department, branch and job title (always from the directory).",
+      "empty": "No fields of your own yet. Add mobile, cost centre, grade or any directory attribute.",
+      "field": "Field",
+      "source": "Directory attribute",
+      "keptBy": "Kept by",
+      "filled": "Filled",
+      "noSource": "None (kept here only)",
+      "edits": {
+        "directory": "Directory",
+        "admin": "People admins"
+      },
+      "editHint": {
+        "directory": "The directory sync sets it for everyone and it cannot be changed here.",
+        "admin": "People admins set it on the person page. With an attribute, the directory fills it while empty."
+      },
+      "off": "Switched off",
+      "people_one": "1 person",
+      "people_other": "{{count}} people",
+      "label": "Name (English)",
+      "labelAr": "Name (Arabic)",
+      "key": "Name in forms",
+      "keyHint": "Forms pre-fill from requester.custom.{{key}}. It cannot change later.",
+      "sourceHint": "A Microsoft Graph user attribute, or one level down, like onPremisesExtensionAttributes.extensionAttribute1.",
+      "try": "Try it on someone",
+      "tryOn": "Person",
+      "tryButton": "Read from the directory",
+      "tryValue": "The directory has \"{{value}}\" for {{name}}.",
+      "tryEmpty": "The directory has nothing under this attribute for {{name}}.",
+      "activeLabel": "In use",
+      "saved": "{{name}} saved",
+      "personTitle": "Profile",
+      "personEmpty": "No profile fields of your own yet.",
+      "manage": "Manage fields",
+      "noValue": "Not set",
+      "personSaved": "Profile saved"
     }
   },
   "cw": {

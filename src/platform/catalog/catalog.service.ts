@@ -364,8 +364,8 @@ export class CatalogService {
 
   async prefillFor(userId: string | undefined): Promise<PrefillValues> {
     if (!userId) return {};
-    const { rows } = await currentTx().query<{ display_name: string; email: string; profile: Record<string, string> }>(
-      `SELECT display_name, email, profile FROM app.app_user WHERE tenant_id = (SELECT app.ctx_tenant()) AND id = $1`,
+    const { rows } = await currentTx().query<{ display_name: string; email: string; profile: Record<string, string>; profile_extra: Record<string, string> }>(
+      `SELECT display_name, email, profile, profile_extra FROM app.app_user WHERE tenant_id = (SELECT app.ctx_tenant()) AND id = $1`,
       [userId],
     );
     const u = rows[0];
@@ -377,6 +377,7 @@ export class CatalogService {
       'requester.department': u.profile.department,
       'requester.branch': u.profile.branch,
       'requester.jobTitle': u.profile.jobTitle,
+      ...Object.fromEntries(Object.entries(u.profile_extra ?? {}).map(([k, v]) => [`requester.custom.${k}`, v])),
     };
   }
 

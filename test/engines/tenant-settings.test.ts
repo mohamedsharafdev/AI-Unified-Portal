@@ -105,4 +105,46 @@ describe('tenant settings', () => {
     s = await asAdmin(() => settings.removeHoliday('2027-09-23'));
     expect(s.calendar!.holidays).toEqual([]);
   });
+  it('shows and changes the sign-in provider only after it answers with its keys', async () => {
+    const m = pool('app_migrator');
+    await m.query(`INSERT INTO app.tenant_idp (tenant_id, issuer, audience, jwks_uri, portal_client_id, portal_scope) VALUES ($1, $2, 'api://portal', $3, 'portal-web', 'api://portal/access_as_user')`, [
+      t.tenantId,
+      `https://login.example/${t.tenantId}/v2.0`,
+      'https://login.example/keys',
+    ]);
+    expect(await asUser(t, t.alice, () => settings.signIn().catch((e: { response: { code: string } }) => e.response.code))).toBe('settings_admin_required');
+    const now = (await asAdmin(() => settings.signIn()))!;
+    expect(now).toMatchObject({ issuer: `https://login.example/${t.tenantId}/v2.0`, clientId: 'portal-web', subjectClaim: 'oid', version: 1 });
+
+    // A fake provider: answers for one issuer only.
+    const good = 'https://idp.new.example/tenant/v2.0';
+    settings.fetchFn = async (url) => {
+      const u = String(url);
+      if (u === `${good}/.well-known/openid-configuration`)
+        return Response.json({ issuer: good, jwks_uri: 'https://idp.new.example/keys', authorization_endpoint: 'https://idp.new.example/authorize' });
+      if (u === 'https://idp.new.example/keys') return Response.json({ keys: [{ kid: 'a' }, { kid: 'b' }] });
+      if (u === 'https://wrong.example/.well-known/openid-configuration') return Response.json({ issuer: 'https://other.example', jwks_uri: 'https://x' });
+      return new Response('no', { status: 404 });
+    };
+    expect(await asAdmin(() => settings.testSignIn({ issuer: good }))).toEqual({
+      ok: true,
+      jwksUri: 'https://idp.new.example/keys',
+      authorizationEndpoint: 'https://idp.new.example/authorize',
+      keys: 2,
+      error: null,
+    });
+    expect(await asAdmin(() => settings.testSignIn({ issuer: 'https://wrong.example' }))).toMatchObject({ ok: false, error: expect.stringMatching(/calls itself/) });
+    expect(await asAdmin(() => settings.testSignIn({ issuer: 'https://down.example' }))).toMatchObject({ ok: false, error: expect.stringMatching(/did not answer/) });
+    await expect(asAdmin(() => settings.testSignIn({ issuer: 'http://plain.example' }))).rejects.toMatchObject({ status: 400 });
+
+    const body = { issuer: good, audience: 'api://portal-new', clientId: 'new-client', scope: 'api://portal-new/access_as_user', version: now.version };
+    await expect(asAdmin(() => settings.saveSignIn({ ...body, issuer: 'https://down.example' }))).rejects.toMatchObject({ response: { code: 'signin_provider_unreachable' } });
+    const saved = await asAdmin(() => settings.saveSignIn(body));
+    expect(saved).toMatchObject({ issuer: good, jwksUri: 'https://idp.new.example/keys', clientId: 'new-client', audience: 'api://portal-new', version: 2 });
+    // Saved with an old version: someone else changed it meanwhile.
+    await expect(asAdmin(() => settings.saveSignIn(body))).rejects.toMatchObject({ response: { code: 'signin_changed' } });
+    // The sign-in page now starts with the new provider.
+    const slug = (await m.query(`SELECT slug FROM app.tenant WHERE id = $1`, [t.tenantId])).rows[0].slug;
+    expect((await m.query(`SELECT * FROM app.public_login_config($1)`, [slug])).rows[0]).toMatchObject({ authority: good, client_id: 'new-client' });
+  });
 });

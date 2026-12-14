@@ -33,6 +33,7 @@ import { errorMessage, QueryState } from '../../components/QueryState';
 import { type Accent, ACCENTS, isCustomAccent } from '../../theme/accents';
 import { contrastOnWhite, HEX, paletteFrom } from '../../theme/palette';
 import { OtherHours } from './OtherHours';
+import { SignInSettings } from './SignInSettings';
 import classes from '../Studio.module.css';
 import { Muted, usePeopleAdmin } from './AdminShared';
 
@@ -90,6 +91,9 @@ export function SettingsPage() {
                 <NameAndLogo s={q.data} />
                 <Colour s={q.data} />
                 <Domain s={q.data} />
+                <Section id="set-signin" title={t('studio.settings.signin.title')} hint={t('studio.settings.signin.hint')}>
+                  <SignInSettings />
+                </Section>
               </Stack>
               <Stack gap="md">
                 <WorkingWeek s={q.data} />
