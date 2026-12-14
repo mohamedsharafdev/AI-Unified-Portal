@@ -29,7 +29,7 @@
   margin-inline-start: auto;
   flex: none;
   font-family: var(--mantine-font-family-monospace);
-  font-size: rem(11.5px);
+  font-size: rem(12px);
   color: var(--app-text-muted);
   direction: ltr;
 }

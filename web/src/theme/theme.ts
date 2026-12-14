@@ -76,7 +76,7 @@ export const theme = createTheme({
     },
   },
   fontSizes: {
-    xs: rem(12.5),
+    xs: rem(13),
     sm: rem(14),
     md: rem(15),
     lg: rem(17),
