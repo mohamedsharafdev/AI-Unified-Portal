@@ -5,19 +5,22 @@ import {
   IconChecks,
   IconCircleCheck,
   IconCircleX,
+  IconCheck,
   IconClipboardList,
   IconEye,
   IconHourglass,
   IconRocket,
 } from '@tabler/icons-react';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import type { ApprovalView, InboxItem, Page, TaskView } from '../api/types';
 import { formatNumber, formatRelative } from '../app/format';
+import { notify } from '../app/notify';
 import { useSession } from '../app/session';
 import { useCtsSummaries } from '../features/inbox/CtsDirectionChips';
+import { CASE } from '../features/inbox/quick';
 import { useStudioMaker, useStudioWork } from '../features/inbox/StudioFigures';
 import { changeRef } from '../studio/api';
 import classes from './NotificationsMenu.module.css';
@@ -36,25 +39,45 @@ interface Note {
   title: string;
   who: string | null;
   at: string;
+  /** A decision that can be approved from the bell. */
+  decide?: { taskId: string; stepId: string; sysClassName: string };
 }
 
-const seenKey = (userId: string) => `masar.notifications.seen.${userId}`;
+interface ReadState {
+  seenAt: string | null;
+  read: string[];
+}
 const DAY = 86_400_000;
 
 /**
  * The bell: what happened that concerns you, newest first. Built from the same unified
  * task model as the inbox (decisions waiting for you, work assigned to you, your requests
  * that finished), so every module that plugs into the inbox shows up here too.
- * "Read" is remembered on this device.
+ * "Read" is kept on the server (it follows you to every device): opening a note, or the
+ * request it points at, reads it; "Mark all as read" reads everything so far. The number on
+ * the bell is what you have not read yet, so it goes down as you open things.
  */
 export function NotificationsMenu() {
   const { t } = useTranslation();
   const { api, me, language } = useSession();
   const navigate = useNavigate();
   const [opened, setOpened] = useState(false);
-  const [show, setShow] = useState<'all' | 'action'>('all');
-  const [seen, setSeen] = useState(() => localStorage.getItem(seenKey(me.id)) ?? '');
+  const [show, setShow] = useState<'all' | 'unread' | 'action'>('all');
   const [now] = useState(() => Date.now());
+  const qc = useQueryClient();
+  const readKey = ['notifications', 'read-state', me.id];
+  const readState = useQuery({ queryKey: readKey, queryFn: () => api.get<ReadState>('/notifications/read-state'), staleTime: 30_000 });
+  const markRead = useMutation({
+    mutationFn: (keys: string[]) => api.post<ReadState>('/notifications/read', { keys }, crypto.randomUUID()),
+    // Read at once on screen; the server's answer replaces it.
+    onMutate: (keys) => qc.setQueryData<ReadState>(readKey, (s) => (s ? { ...s, read: [...new Set([...s.read, ...keys])] } : s)),
+    onSuccess: (s) => qc.setQueryData(readKey, s),
+  });
+  const markAllRead = useMutation({
+    mutationFn: () => api.post<ReadState>('/notifications/read-all', {}, crypto.randomUUID()),
+    onMutate: () => qc.setQueryData<ReadState>(readKey, () => ({ seenAt: new Date().toISOString(), read: [] })),
+    onSuccess: (s) => qc.setQueryData(readKey, s),
+  });
 
   const approvals = useQuery({
     queryKey: ['tasks', 'inbox', 'bell'],
@@ -93,7 +116,6 @@ export function NotificationsMenu() {
   const studio = useStudioWork(maker.me, maker.maker, now);
 
   // Something new waiting for you: the inbox on screen shows it at once, not at its next refresh.
-  const qc = useQueryClient();
   const waitingIds = [...(approvals.data ?? []).map((i) => i.stepId), ...(todo.data?.items ?? []).map((i) => i.id)].sort().join(',');
   const loaded = approvals.isSuccess && todo.isSuccess;
   const lastWaiting = useRef<string | null>(null);
@@ -130,6 +152,7 @@ export function NotificationsMenu() {
       title: i.shortDescription,
       who: i.requestedBy,
       at: i.openedAt,
+      decide: i.stepId ? { taskId: i.taskId, stepId: i.stepId, sysClassName: i.sysClassName } : undefined,
     }));
     const b: Note[] = (todo.data?.items ?? []).map((i) => ({
       key: `t:${i.id}`,
@@ -193,13 +216,28 @@ export function NotificationsMenu() {
   }, [approvals.data, todo.data, done.data, endedAs, returnedIds.data, mineOpen.data, now, studio.toReview, studio.back, studio.publishedMine, cts, t]);
 
   const nameOf = useUserNames(notes.map((n) => n.who));
-  const unread = notes.filter((n) => n.at > seen).length;
+  const seenAt = readState.data?.seenAt ?? '';
+  const readSet = useMemo(() => new Set(readState.data?.read ?? []), [readState.data]);
+  // Until the read state arrives nothing counts as new (no flash of a full bell).
+  const isRead = (n: Note) => !readState.data || (!!seenAt && n.at <= seenAt) || readSet.has(n.key);
+  const unread = notes.filter((n) => !isRead(n)).length;
+
+  // Opening a request anywhere (inbox, search, a link) reads the notes about it.
+  const { pathname } = useLocation();
+  const unreadHere = notes
+    .filter((n) => n.href === pathname && !isRead(n))
+    .map((n) => n.key)
+    .join(',');
+  useEffect(() => {
+    if (unreadHere) markRead.mutate(unreadHere.split(','));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unreadHere]);
   // With no Inbox tab in the top bar, the bell carries how many wait for you (decisions and assigned work).
   const needsYou = (n: Note) => n.kind === 'decide' || n.kind === 'assigned' || n.kind === 'returned' || n.kind === 'review' || n.kind === 'sentBack';
   const waiting = notes.filter(needsYou).length;
-  // The number on the bell: what waits for you, else what is new; in red, at least readable at a glance.
-  const count = waiting || unread;
-  const shown = show === 'action' ? notes.filter(needsYou) : notes;
+  // The number on the bell: what you have not read yet (it goes down as you open things).
+  const count = unread;
+  const shown = show === 'action' ? notes.filter(needsYou) : show === 'unread' ? notes.filter((n) => !isRead(n)) : notes;
   const today = new Date(now).toDateString();
   const requests = shown.filter((n) => !n.studio);
   const groups: { label: string; items: Note[] }[] = [
@@ -208,14 +246,34 @@ export function NotificationsMenu() {
     { label: t('notifications.earlier'), items: requests.filter((n) => new Date(n.at).toDateString() !== today) },
   ].filter((g) => g.items.length);
 
-  const markAll = () => {
-    const now = new Date().toISOString();
-    localStorage.setItem(seenKey(me.id), now);
-    setSeen(now);
-  };
+  const markAll = () => markAllRead.mutate();
   const open = (n: Note) => {
+    if (!isRead(n)) markRead.mutate([n.key]);
     setOpened(false);
     navigate(n.href);
+  };
+  // Approve from the bell (reject asks for a reason, so it opens the request).
+  const [approving, setApproving] = useState<string | null>(null);
+  const approve = async (n: Note) => {
+    if (!n.decide) return;
+    setApproving(n.key);
+    try {
+      const { taskId, stepId, sysClassName } = n.decide;
+      await api.post(
+        sysClassName === CASE ? `/case-workflow/cases/${taskId}/decisions` : `/workflows/${taskId}/decisions`,
+        { stepId, decision: 'approve' },
+        crypto.randomUUID(),
+      );
+      markRead.mutate([n.key]);
+      notify(t('notifications.approvedIt', { number: n.number }), 'green');
+      await qc.invalidateQueries({ queryKey: ['tasks'] });
+      await qc.invalidateQueries({ queryKey: ['my-decisions'] });
+    } catch {
+      notify(t('inbox.quick.needsPage', { number: n.number }), 'red');
+      open(n);
+    } finally {
+      setApproving(null);
+    }
   };
 
   const icon = (k: Kind) =>
@@ -297,9 +355,10 @@ export function NotificationsMenu() {
             size="xs"
             fullWidth
             value={show}
-            onChange={(v) => setShow(v as 'all' | 'action')}
+            onChange={(v) => setShow(v as 'all' | 'unread' | 'action')}
             data={[
               { value: 'all', label: t('notifications.all') },
+              { value: 'unread', label: unread ? `${t('notifications.unread')} (${formatNumber(unread, language)})` : t('notifications.unread') },
               { value: 'action', label: t('notifications.needsAction') },
             ]}
           />
@@ -317,25 +376,44 @@ export function NotificationsMenu() {
             <div key={g.label}>
               <Text className={classes.group}>{g.label}</Text>
               {g.items.map((n) => (
-                <UnstyledButton key={n.key} className={classes.item} data-unread={n.at > seen || undefined} onClick={() => open(n)}>
-                  <span className={classes.icon} data-kind={n.kind}>
-                    {icon(n.kind)}
-                  </span>
-                  <span className={classes.body}>
-                    <Text size="sm" lh={1.45}>
-                      {t(`notifications.${n.kind}`, { who: n.who ? nameOf(n.who) : '' })}{' '}
-                      <span className={classes.ref} data-ltr-number>
-                        {n.number}
-                      </span>
+                <div key={n.key} className={classes.row} data-unread={!isRead(n) || undefined}>
+                  <UnstyledButton className={classes.item} onClick={() => open(n)}>
+                    <span className={classes.icon} data-kind={n.kind}>
+                      {icon(n.kind)}
+                    </span>
+                    <span className={classes.body}>
+                      <Text size="sm" lh={1.45}>
+                        {!isRead(n) && <span className={classes.srOnly}>{t('notifications.new')} </span>}
+                        {t(`notifications.${n.kind}`, { who: n.who ? nameOf(n.who) : '' })}{' '}
+                        <span className={classes.ref} data-ltr-number>
+                          {n.number}
+                        </span>
+                      </Text>
+                      <Text size="xs" c="dimmed" lineClamp={1}>
+                        <bdi>{n.title}</bdi>
+                      </Text>
+                    </span>
+                    <Text size="xs" c="dimmed" className={classes.time}>
+                      {formatRelative(n.at, language, now)}
                     </Text>
-                    <Text size="xs" c="dimmed" lineClamp={1}>
-                      <bdi>{n.title}</bdi>
-                    </Text>
-                  </span>
-                  <Text size="xs" c="dimmed" className={classes.time}>
-                    {formatRelative(n.at, language, now)}
-                  </Text>
-                </UnstyledButton>
+                  </UnstyledButton>
+                  {n.decide && (
+                    <Tooltip label={t('notifications.approve')}>
+                      <ActionIcon
+                        variant="light"
+                        color="green"
+                        radius="xl"
+                        size={30}
+                        className={classes.quick}
+                        loading={approving === n.key}
+                        onClick={() => void approve(n)}
+                        aria-label={t('notifications.approveIt', { number: n.number })}
+                      >
+                        <IconCheck size={16} />
+                      </ActionIcon>
+                    </Tooltip>
+                  )}
+                </div>
               ))}
             </div>
           ))}

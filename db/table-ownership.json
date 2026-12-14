@@ -56,7 +56,9 @@
     "platform/notification": [
       "notification_template",
       "notification_template_body",
-      "notification_message"
+      "notification_message",
+      "notification_seen",
+      "notification_read"
     ],
     "platform/attachment": [
       "attachment"

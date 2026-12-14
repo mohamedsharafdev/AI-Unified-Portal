@@ -2252,7 +2252,12 @@
     "studio": "Studio",
     "review": "{{who}} sent a change for your review",
     "published": "{{who}} published your change",
-    "sentBack": "{{who}} sent your change back with a note"
+    "sentBack": "{{who}} sent your change back with a note",
+    "unread": "Unread",
+    "new": "New:",
+    "approve": "Approve",
+    "approveIt": "Approve {{number}}",
+    "approvedIt": "{{number}} approved"
   },
   "back": {
     "label": "Back to {{to}}"

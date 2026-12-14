@@ -30,15 +30,10 @@
   padding: 10px 16px 4px;
 }
 
-.item {
+.row {
   position: relative;
-  display: grid;
-  grid-template-columns: 34px 1fr auto;
-  gap: 10px;
-  width: 100%;
-  padding: 10px 16px;
-  align-items: start;
-  text-align: start;
+  display: flex;
+  align-items: center;
   transition: background-color var(--app-dur-1) var(--app-ease);
 
   &:hover {
@@ -59,6 +54,33 @@
     border-radius: 50%;
     background: var(--mantine-color-brand-6);
   }
+}
+
+.quick {
+  flex: 0 0 auto;
+  margin-inline-end: 12px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.item {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 16px;
+  align-items: start;
+  text-align: start;
 }
 
 .icon {
