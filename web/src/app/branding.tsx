@@ -1,6 +1,6 @@
 import { createContext, type ReactNode, useContext, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type Accent, isAccent } from '../theme/accents';
+import { isAccent, isCustomAccent } from '../theme/accents';
 
 /** The organisation's name, colour and logo (set in the Studio; public, so the sign-in screens can use it). */
 export interface Branding {
@@ -20,7 +20,7 @@ export const BrandingContext = createContext<BrandingState>({ branding: null, sl
 
 export const useBranding = () => useContext(BrandingContext);
 
-export const accentOf = (b: Branding | null): Accent => (b && isAccent(b.accent) ? b.accent : 'masar');
+export const accentOf = (b: Branding | null): string => (b && (isAccent(b.accent) || isCustomAccent(b.accent)) ? b.accent : 'masar');
 
 export const logoUrl = (slug: string, version: string) => `/api/v1/public/logo?tenant=${encodeURIComponent(slug)}&v=${encodeURIComponent(version)}`;
 

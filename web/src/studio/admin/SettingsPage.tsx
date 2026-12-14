@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   Checkbox,
+  ColorInput,
   CopyButton,
   FileButton,
   Group,
@@ -29,7 +30,8 @@ import { useSession } from '../../app/session';
 import { EmptyState } from '../../components/EmptyState';
 import { PageHeader } from '../../components/PageHeader';
 import { errorMessage, QueryState } from '../../components/QueryState';
-import { type Accent, ACCENTS } from '../../theme/accents';
+import { type Accent, ACCENTS, isCustomAccent } from '../../theme/accents';
+import { contrastOnWhite, HEX, paletteFrom } from '../../theme/palette';
 import classes from '../Studio.module.css';
 import { Muted, usePeopleAdmin } from './AdminShared';
 
@@ -38,7 +40,8 @@ interface Settings {
   slug: string;
   portalName: string | null;
   portalNameAr: string | null;
-  accent: Accent;
+  /** A named accent, or the organisation's own colour as #rrggbb. */
+  accent: string;
   logoVersion: string | null;
   customDomain: string | null;
   domainToken: string | null;
@@ -192,6 +195,12 @@ function Colour({ s }: { s: Settings }) {
   const { t } = useTranslation();
   const { api } = useSession();
   const { busy, run } = useSave();
+  const own = isCustomAccent(s.accent) ? s.accent : null;
+  const [hex, setHex] = useState(own ?? '');
+  const value = hex.trim().toLowerCase();
+  const valid = HEX.test(value);
+  const preview = valid ? paletteFrom(value) : null;
+  const save = (accent: string) => void run('accent', () => api.put('/studio/settings/branding', { accent }), t('studio.settings.saved'));
   return (
     <Section id="set-colour" title={t('studio.settings.colourTitle')} hint={t('studio.settings.colourHint')}>
       <div className={classes.swatches} role="radiogroup" aria-labelledby="set-colour">
@@ -205,7 +214,7 @@ function Colour({ s }: { s: Settings }) {
               disabled={busy !== null}
               className={classes.swatch}
               data-active={on || undefined}
-              onClick={() => !on && void run('accent', () => api.put('/studio/settings/branding', { accent: a }), t('studio.settings.saved'))}
+              onClick={() => !on && save(a)}
             >
               <span className={classes.swatchChip} style={{ background: ACCENTS[a][7] }} aria-hidden>
                 {on && <IconCheck size={16} color="#fff" />}
@@ -216,6 +225,65 @@ function Colour({ s }: { s: Settings }) {
             </UnstyledButton>
           );
         })}
+        {own && (
+          <UnstyledButton role="radio" aria-checked className={classes.swatch} data-active>
+            <span className={classes.swatchChip} style={{ background: paletteFrom(own).tuple[7] }} aria-hidden>
+              <IconCheck size={16} color="#fff" />
+            </span>
+            <Text size="sm" fw={600}>
+              {t('studio.settings.ownColour')}
+            </Text>
+          </UnstyledButton>
+        )}
+      </div>
+      <div className={classes.ownColour}>
+        <Text fw={600} size="sm" id="set-own-colour">
+          {t('studio.settings.ownColourTitle')}
+        </Text>
+        <Muted>{t('studio.settings.ownColourHint')}</Muted>
+        <Group align="flex-end" gap="sm" wrap="wrap">
+          <ColorInput
+            label={t('studio.settings.ownColourCode')}
+            placeholder="#1e3a8a"
+            format="hex"
+            eyeDropperButtonProps={{ 'aria-label': t('studio.settings.pickFromScreen') }}
+            value={hex}
+            onChange={setHex}
+            error={value && !valid ? t('studio.settings.ownColourInvalid') : undefined}
+            dir="ltr"
+            style={{ flex: '1 1 12rem', maxWidth: '16rem' }}
+            styles={{ input: { fontFamily: 'var(--mantine-font-family-monospace)' } }}
+          />
+          <Button onClick={() => save(value)} disabled={!valid || value === s.accent} loading={busy === 'accent'}>
+            {t('studio.settings.ownColourUse')}
+          </Button>
+        </Group>
+        {preview && (
+          <div className={classes.colourPreview} aria-live="polite">
+            <span className={classes.previewButton} style={{ background: preview.tuple[6] }}>
+              {t('studio.settings.previewButton')}
+            </span>
+            <span className={classes.previewLink} style={{ color: preview.tuple[7] }}>
+              {t('studio.settings.previewLink')}
+            </span>
+            <span className={classes.previewTint} style={{ background: preview.tuple[0], color: preview.tuple[8] }}>
+              {t('studio.settings.previewTint')}
+            </span>
+            <Text size="sm" c="var(--app-text-muted)" dir="ltr">
+              {t('studio.settings.contrast', { ratio: contrastOnWhite(preview.tuple[6]).toFixed(1) })}
+            </Text>
+          </div>
+        )}
+        {preview?.adjusted && (
+          <Alert color="blue" variant="light">
+            {t('studio.settings.ownColourAdjusted', { hex: preview.tuple[6] })}
+          </Alert>
+        )}
+        {preview?.warm && (
+          <Alert color="yellow" variant="light">
+            {t('studio.settings.ownColourWarm')}
+          </Alert>
+        )}
       </div>
     </Section>
   );

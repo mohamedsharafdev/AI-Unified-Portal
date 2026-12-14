@@ -44,10 +44,15 @@ describe('tenant settings', () => {
   it('sets the name and a design-system colour, and publishes them before sign-in', async () => {
     const s = await asAdmin(() => settings.setBranding({ portalName: 'Acme Services', portalNameAr: 'خدمات أكمي', accent: 'plum' }));
     expect(s).toMatchObject({ portalName: 'Acme Services', portalNameAr: 'خدمات أكمي', accent: 'plum', logoVersion: null });
-    await expect(asAdmin(() => settings.setBranding({ accent: '#ff00ff' }))).rejects.toMatchObject({ status: 400 });
+    for (const bad of ['magenta-ish', '#fff', 'ff00ff', '#ff00ffaa', 'red'])
+      await expect(asAdmin(() => settings.setBranding({ accent: bad }))).rejects.toMatchObject({ status: 400 });
     const slug = (await m().query(`SELECT slug FROM app.tenant WHERE id = $1`, [t.tenantId])).rows[0].slug;
     expect(await settings.publicBranding(slug)).toMatchObject({ portalName: 'Acme Services', accent: 'plum' });
     expect(await settings.publicBranding('no-such-tenant')).toBeNull();
+    // A named colour added later, and the organisation's own colour (stored lower case).
+    expect((await asAdmin(() => settings.setBranding({ accent: 'forest' }))).accent).toBe('forest');
+    expect((await asAdmin(() => settings.setBranding({ accent: '#FF00FF' }))).accent).toBe('#ff00ff');
+    expect(await settings.publicBranding(slug)).toMatchObject({ accent: '#ff00ff' });
     const cleared = await asAdmin(() => settings.setBranding({ portalName: '' }));
     expect(cleared.portalName).toBeNull();
   });

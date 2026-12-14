@@ -515,6 +515,42 @@
   border-radius: 50%;
 }
 
+.ownColour {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  padding-top: var(--mantine-spacing-sm);
+  border-top: 1px solid var(--app-border);
+}
+
+.colourPreview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+}
+
+.previewButton {
+  padding: 6px 14px;
+  border-radius: var(--mantine-radius-sm);
+  color: #fff;
+  font-weight: 600;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.previewLink {
+  font-weight: 600;
+  text-decoration: underline;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.previewTint {
+  padding: 4px 10px;
+  border-radius: var(--mantine-radius-xl);
+  font-weight: 600;
+  font-size: var(--mantine-font-size-xs);
+}
+
 .dnsValue {
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
   background: var(--app-surface);

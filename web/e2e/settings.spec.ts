@@ -44,6 +44,15 @@ test('Organisation settings change the portal for everyone, in both languages', 
   const filled = await omar.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--mantine-color-brand-7').trim());
   expect(filled.toLowerCase()).toBe('#6d3b78');
 
+  // Or the organisation's own colour by code: a light one is darkened in its hue, and said so.
+  await omar.getByRole('textbox', { name: 'Colour code' }).fill('#7dd3fc');
+  await expect(omar.getByText(/This colour is light, so buttons will use #/)).toBeVisible();
+  await omar.getByRole('textbox', { name: 'Colour code' }).fill('#6b21a8');
+  await omar.getByRole('button', { name: 'Use this colour' }).click();
+  await expect(omar.getByRole('radio', { name: 'Your colour' })).toHaveAttribute('aria-checked', 'true');
+  const own = await omar.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--mantine-color-brand-6').trim());
+  expect(own.toLowerCase()).toBe('#6b21a8');
+
   // Domain: instructions for the DNS record.
   await omar.getByLabel('Your own address').fill('portal.gulf-services.example');
   await omar.getByRole('region', { name: 'Web address' }).getByRole('button', { name: 'Save' }).click();

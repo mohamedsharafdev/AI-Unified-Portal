@@ -1,5 +1,5 @@
 import { type CSSVariablesResolver, createTheme, type MantineColorsTuple, mergeThemeOverrides, rem } from '@mantine/core';
-import { type Accent, ACCENTS } from './accents';
+import { ACCENTS, shadesOf } from './accents';
 
 /**
  * Design system tokens (refreshed 9 Dec 2026 to the Union Coop look).
@@ -216,7 +216,7 @@ export const OUTCOME_COLOR: Record<string, string> = {
   cancelled: 'sand',
 };
 
-/** The theme with the organisation's brand colour (one of the validated accents). */
-export function themeFor(accent: Accent) {
-  return accent === 'masar' ? theme : mergeThemeOverrides(theme, { colors: { brand: ACCENTS[accent] } });
+/** The theme with the organisation's brand colour (a named accent or its own #rrggbb, kept readable). */
+export function themeFor(accent: string) {
+  return accent === 'masar' ? theme : mergeThemeOverrides(theme, { colors: { brand: shadesOf(accent) } });
 }

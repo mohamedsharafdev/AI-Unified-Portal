@@ -1,4 +1,5 @@
 import type { MantineColorsTuple } from '@mantine/core';
+import { HEX, paletteFrom } from './palette';
 
 /**
  * Brand colours an organisation may choose in the Studio. Only the brand hue changes;
@@ -18,8 +19,26 @@ export const ACCENTS = {
   plum: ['#f3eff4', '#e5dce7', '#cab8ce', '#b095b6', '#9976a0', '#875e90', '#794b83', '#6d3b78', '#5d3266', '#4c2954'],
   indigo: ['#eff0f6', '#dcddeb', '#b8bbd8', '#9598c4', '#757ab3', '#5d63a6', '#4a509b', '#3a4192', '#31377c', '#292d66'],
   slate: ['#f0f1f3', '#dce0e4', '#bac0c8', '#97a1ad', '#788595', '#617082', '#4d5f73', '#3e5167', '#354558', '#2b3948'],
+  // Added 14 Dec 2026: made from one colour each by paletteFrom (same contrast rule).
+  navy: paletteFrom('#1e3a8a').tuple,
+  sky: paletteFrom('#0369a1').tuple,
+  cyan: paletteFrom('#0e7490').tuple,
+  forest: paletteFrom('#166534').tuple,
+  olive: paletteFrom('#4d5a1a').tuple,
+  violet: paletteFrom('#6d28d9').tuple,
+  purple: paletteFrom('#7e22ce').tuple,
+  magenta: paletteFrom('#a21caf').tuple,
+  bronze: paletteFrom('#7c5a3a').tuple,
+  charcoal: paletteFrom('#374151').tuple,
 } satisfies Record<string, MantineColorsTuple>;
 
 export type Accent = keyof typeof ACCENTS;
 
 export const isAccent = (v: unknown): v is Accent => typeof v === 'string' && v in ACCENTS;
+
+/** An organisation's own colour, saved as #rrggbb. */
+export const isCustomAccent = (v: unknown): v is string => typeof v === 'string' && HEX.test(v);
+
+/** The ten shades for a saved accent: a named one, or made from the organisation's own colour. */
+export const shadesOf = (accent: string): MantineColorsTuple =>
+  isAccent(accent) ? ACCENTS[accent] : isCustomAccent(accent) ? paletteFrom(accent).tuple : ACCENTS.masar;

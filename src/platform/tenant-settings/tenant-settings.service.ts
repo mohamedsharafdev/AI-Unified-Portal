@@ -7,7 +7,7 @@ import { DatabaseService } from '../shared/database/database.service';
 import { conflict, forbidden, invalid } from '../shared/errors/domain-error';
 import { parseBody } from '../shared/http/validation';
 import { SlaService } from '../sla/public-api';
-import { ACCENTS } from './accents';
+import { ACCENTS, CUSTOM_ACCENT } from './accents';
 
 export interface Branding {
   portalName: string | null;
@@ -34,7 +34,7 @@ const optionalName = z
   .nullable();
 
 const brandingInput = z
-  .object({ portalName: optionalName.optional(), portalNameAr: optionalName.optional(), accent: z.enum(ACCENTS).optional() })
+  .object({ portalName: optionalName.optional(), portalNameAr: optionalName.optional(), accent: z.union([z.enum(ACCENTS), z.string().trim().toLowerCase().regex(CUSTOM_ACCENT)]).optional() })
   .strict();
 const domainInput = z.object({ domain: z.string().trim().toLowerCase().max(253).nullable() }).strict();
 const HOST = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
