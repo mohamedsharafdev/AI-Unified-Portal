@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, NotFoundException, Param, Post, Put, Query, Req, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Put, Query, Req, StreamableFile } from '@nestjs/common';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { Public } from '../shared/auth/public.decorator';
@@ -71,6 +71,28 @@ export class TenantSettingsController {
   @Delete('holidays/:day')
   removeHoliday(@Param('day') day: string) {
     return this.settings.removeHoliday(day);
+  }
+
+  /** Other working hours, given to departments or people. */
+  @Get('calendars')
+  calendars() {
+    return this.settings.otherCalendars();
+  }
+
+  @Post('calendars')
+  @HttpCode(200)
+  addCalendar(@Body() body: unknown) {
+    return this.settings.saveOtherCalendar(null, body);
+  }
+
+  @Put('calendars/:id')
+  saveCalendar(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.settings.saveOtherCalendar(id, body);
+  }
+
+  @Delete('calendars/:id')
+  removeCalendar(@Param('id', ParseUUIDPipe) id: string) {
+    return this.settings.removeOtherCalendar(id);
   }
 }
 

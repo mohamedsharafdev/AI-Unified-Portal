@@ -234,6 +234,40 @@ describe('SLA engine (contract: test_dummy class)', () => {
     expect(await row()).toMatchObject({ reminders_sent: 2, next_reminder_at: null });
   });
 
+  it("counts a stage deadline on the approver's own working hours: person, else department or the one above", async () => {
+    const m = pool('app_migrator');
+    const parent = (await m.query<{ id: string }>(`INSERT INTO app.org_unit (tenant_id, name) VALUES ($1, 'Ops') RETURNING id`, [t.tenantId])).rows[0]!.id;
+    const child = (
+      await m.query<{ id: string }>(`INSERT INTO app.org_unit (tenant_id, name, parent_id) VALUES ($1, 'Ops night', $2) RETURNING id`, [t.tenantId, parent])
+    ).rows[0]!.id;
+    await m.query(`UPDATE app.app_user SET org_unit_id = $3 WHERE tenant_id = $1 AND id = $2`, [t.tenantId, u.manager, child]);
+    const weekdays = [['08:00', '12:00']] as [string, string][];
+    const peopleAdmin = { roles: ['platform.sla_admin'] };
+    const saved = await asUser(t, t.bob, () =>
+      sla.saveOtherCalendar(null, { name: 'Ops shift', timezone: 'UTC', workingHours: { mon: weekdays }, unitIds: [parent], userIds: [] }), peopleAdmin);
+    const shift = saved.find((c) => c.name === 'Ops shift')!;
+    expect(shift.units.map((x) => x.name)).toEqual(['Ops']);
+    const calOf = async (user: string) => (await m.query<{ id: string }>(`SELECT app.calendar_of_user($1, $2) AS id`, [t.tenantId, user])).rows[0]!.id;
+    // The manager's department has none: the one above gives its hours.
+    expect(await calOf(u.manager!)).toBe(shift.id);
+
+    const def = await asUser(t, t.bob, () =>
+      approvals.createDefinitionVersion('shift-flow', 'Shift flow', {
+        stages: [{ key: 'manager', name: 'Manager', approvers: [{ type: 'manager_of_requester' }], slaMinutes: 60 }],
+      }), admin);
+    await asUser(t, u.admin2!, () => approvals.publishDefinitionVersion(def.versionId), admin);
+    const id = await newTask();
+    await asUser(t, t.alice, () => approvals.start({ taskId: id, definitionVersionId: def.versionId, requesterId: t.alice, context: {} }));
+    await pump.drain(t.tenantId);
+    const cal = (await m.query<{ calendar_id: string }>(`SELECT calendar_id FROM app.task_sla WHERE task_id = $1 AND scope = 'stage'`, [id])).rows[0]!;
+    expect(cal.calendar_id).toBe(shift.id);
+
+    // Removed: the department goes back to the main week; the running deadline keeps its time.
+    await asUser(t, t.bob, () => sla.removeOtherCalendar(shift.id), peopleAdmin);
+    expect(await calOf(u.manager!)).not.toBe(shift.id);
+    expect((await m.query(`SELECT 1 FROM app.task_sla WHERE task_id = $1 AND scope = 'stage'`, [id])).rowCount).toBe(1);
+  });
+
   it('skips classes whose SLA is disabled for the tenant', async () => {
     await pool('app_migrator').query(
       `INSERT INTO app.class_config (tenant_id, sys_class_name, sla_enabled) VALUES ($1, 'test_dummy', false)`,

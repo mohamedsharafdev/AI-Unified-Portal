@@ -77,6 +77,7 @@ export class SlaConsumer implements OnModuleInit {
             warningPercent: typeof p.sla_warning_percent === 'number' ? p.sla_warning_percent : undefined,
             remindEveryMinutes: typeof p.sla_remind_every_minutes === 'number' ? p.sla_remind_every_minutes : null,
             maxReminders: typeof p.sla_max_reminders === 'number' ? p.sla_max_reminders : 0,
+            approvers: Array.isArray(p.approvers) ? (p.approvers as string[]) : [],
             startedAt: at,
           });
         }

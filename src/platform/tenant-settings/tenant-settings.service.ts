@@ -6,7 +6,7 @@ import { currentDbContext, currentTx } from '../shared/database/request-context'
 import { DatabaseService } from '../shared/database/database.service';
 import { conflict, forbidden, invalid } from '../shared/errors/domain-error';
 import { parseBody } from '../shared/http/validation';
-import { SlaService } from '../sla/public-api';
+import { type CalendarView, calendarInput, SlaService } from '../sla/public-api';
 import { ACCENTS, CUSTOM_ACCENT } from './accents';
 
 export interface Branding {
@@ -191,6 +191,21 @@ export class TenantSettingsService {
     await this.requireAdmin();
     await this.sla.removeHoliday(day);
     return this.get();
+  }
+
+  async otherCalendars(): Promise<CalendarView[]> {
+    await this.requireAdmin();
+    return this.sla.otherCalendars();
+  }
+
+  async saveOtherCalendar(id: string | null, input: unknown): Promise<CalendarView[]> {
+    await this.requireAdmin();
+    return this.sla.saveOtherCalendar(id, parseBody(calendarInput, input));
+  }
+
+  async removeOtherCalendar(id: string): Promise<CalendarView[]> {
+    await this.requireAdmin();
+    return this.sla.removeOtherCalendar(id);
   }
 
   // ---------------------------------------------------------------- before sign-in (no tenant context)

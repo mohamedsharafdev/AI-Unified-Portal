@@ -1501,7 +1501,26 @@
       "contrast": "White text on it: {{ratio}}:1",
       "ownColourAdjusted": "This colour is light, so buttons will use {{hex}}, a darker shade of it, to keep text readable.",
       "ownColourWarm": "This colour is close to the red, orange and yellow used for errors and warnings. People may mistake buttons for warnings.",
-      "pickFromScreen": "Pick a colour from the screen"
+      "pickFromScreen": "Pick a colour from the screen",
+      "hours": {
+        "title": "Other working hours",
+        "hint": "For a shift, a branch abroad or Ramadan: give different hours to departments (their sub-departments follow) or to people (who win over their department). A deadline counts on the hours of the person who must act. Public holidays apply to all.",
+        "add": "Add working hours",
+        "editIt": "Change “{{name}}”",
+        "name": "Name",
+        "namePlaceholder": "e.g. Ramadan hours",
+        "units": "Departments",
+        "unitsHelp": "Sub-departments take the same hours unless they have their own.",
+        "people": "People",
+        "peopleHelp": "Only for someone whose hours differ from their department.",
+        "takeOff": "Take {{name}} off",
+        "nobody": "Not given to anyone yet",
+        "remove": "Remove",
+        "removeTitle": "Remove “{{name}}”?",
+        "removeMessage": "Its departments and people go back to the working week. Deadlines already running keep their times.",
+        "removed": "“{{name}}” removed",
+        "clearUnits": "Clear the departments"
+      }
     },
     "guide": {
       "backToService": "Back to the service",

@@ -32,6 +32,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { errorMessage, QueryState } from '../../components/QueryState';
 import { type Accent, ACCENTS, isCustomAccent } from '../../theme/accents';
 import { contrastOnWhite, HEX, paletteFrom } from '../../theme/palette';
+import { OtherHours } from './OtherHours';
 import classes from '../Studio.module.css';
 import { Muted, usePeopleAdmin } from './AdminShared';
 
@@ -92,6 +93,9 @@ export function SettingsPage() {
               </Stack>
               <Stack gap="md">
                 <WorkingWeek s={q.data} />
+                <Section id="set-hours" title={t('studio.settings.hours.title')} hint={t('studio.settings.hours.hint')}>
+                  <OtherHours zones={zones()} defaultZone={q.data.calendar?.timezone ?? 'Asia/Dubai'} />
+                </Section>
                 <Holidays s={q.data} />
                 <AiAssistant />
               </Stack>

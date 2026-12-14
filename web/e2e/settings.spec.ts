@@ -104,3 +104,31 @@ test('Organisation settings change the portal for everyone, in both languages', 
       .first(),
   ).toBeVisible();
 });
+
+test('Other working hours go to a department and a person, and can be removed', async ({ browser }, info) => {
+  test.skip(info.project.name === 'phone', 'one run is enough');
+  const omar = await signIn(browser, 'omar', 'en');
+  await go(omar, '/studio/settings');
+  const section = omar.getByRole('region', { name: 'Other working hours' });
+  await section.getByRole('button', { name: 'Add working hours' }).click();
+  const dialog = omar.getByRole('dialog', { name: 'Add working hours' });
+  const name = `Ramadan ${Date.now().toString(36)}`;
+  await dialog.getByLabel('Name').fill(name);
+  await dialog.getByLabel('From').fill('09:00');
+  await dialog.getByLabel('Until').fill('14:00');
+  await dialog.getByRole('combobox', { name: 'Departments' }).click();
+  await omar.getByRole('option').first().click();
+  await omar.keyboard.press('Escape');
+  await dialog.getByRole('combobox', { name: /^People/ }).fill('Sara');
+  await omar.getByRole('option', { name: /Sara Khalil/ }).click();
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'Sara Khalil' })).toBeVisible();
+  await expectAccessible(omar, 'other hours dialog');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  const item = section.getByRole('listitem', { name });
+  await expect(item).toContainText('09:00–14:00');
+  await expect(item).toContainText('Sara Khalil');
+  if (shots) await item.screenshot({ path: `${shots}/s-other-hours.png` });
+  await item.getByRole('button', { name: 'Remove' }).click();
+  await omar.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+  await expect(section.getByRole('listitem', { name })).toHaveCount(0);
+});
