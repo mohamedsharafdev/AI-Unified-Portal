@@ -113,7 +113,8 @@ test('Once a leave request is approved and complete, its letter downloads as a P
     )
     .toBe(true);
   const docs = omar.getByRole('region', { name: 'المستندات' });
-  await expect(docs.getByText(/خطاب الموافقة على الإجازة REQ/)).toBeVisible();
+  // Repeated local runs add the same letter again: any one of them will do.
+  await expect(docs.getByText(/خطاب الموافقة على الإجازة REQ/).first()).toBeVisible();
   await shot(omar, 'd06-request-documents-ar');
   // Only a PDF, locked against changes, by the request's title (next to Print) and in the card.
   // CI machines have no LibreOffice: there the card says the PDF is not ready and no button shows.
@@ -141,6 +142,7 @@ test('Once a leave request is approved and complete, its letter downloads as a P
   await layla
     .getByRole('region', { name: 'Documents' })
     .getByRole('button', { name: /Approved at 1 stage/ })
+    .first()
     .click();
   await expect(layla.getByText(/Line manager · Sales|المدير المباشر/).first()).toBeVisible();
   await shot(layla, 'd07-request-documents-en');
@@ -150,7 +152,7 @@ test('Once a leave request is approved and complete, its letter downloads as a P
   const phone = await signIn(browser, 'layla', 'ar', { viewport: { width: 412, height: 915 }, isMobile: true });
   await go(phone, requestPath);
   const phoneDocs = phone.getByRole('region', { name: 'المستندات' });
-  await expect(phoneDocs.getByText(/خطاب الموافقة على الإجازة/)).toBeVisible();
+  await expect(phoneDocs.getByText(/خطاب الموافقة على الإجازة/).first()).toBeVisible();
   await phoneDocs.scrollIntoViewIfNeeded();
   // The screen as seen (a full-page picture would repeat the sticky top bar mid-page).
   await shot(phone, 'd08-request-documents-phone-ar', false);
