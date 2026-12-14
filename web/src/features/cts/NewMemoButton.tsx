@@ -14,7 +14,7 @@ import { memoPath, type MemoView } from './types';
  * New memo, from the header: starts the draft while the current page stays on screen, loads the
  * memo page and the memo itself, then opens it in one step (no blank page or spinner in between).
  */
-export function NewMemoButton({ className }: { className?: string }) {
+export function useStartMemo() {
   const { t } = useTranslation();
   const { api, me } = useSession();
   const qc = useQueryClient();
@@ -44,6 +44,12 @@ export function NewMemoButton({ className }: { className?: string }) {
       setBusy(false);
     }
   };
+  return { busy, start };
+}
+
+export function NewMemoButton({ className }: { className?: string }) {
+  const { t } = useTranslation();
+  const { busy, start } = useStartMemo();
   return (
     <Button leftSection={<IconFilePlus size={17} />} radius="md" className={className} loading={busy} onClick={() => void start()}>
       {t('cts.newMemoShort')}

@@ -55,7 +55,10 @@
     "textSize": "Text size",
     "textNormal": "Normal",
     "textLarge": "Large",
-    "searchOrAsk": "Search or ask Masar anything…"
+    "searchOrAsk": "Search or ask Masar anything…",
+    "delegatedTo": "Your approvals go to {{name}} until {{date}}",
+    "actingFor": "You act for {{names}}",
+    "delegatedShort": "Your approvals are delegated"
   },
   "home": {
     "services": "Services",
@@ -2751,5 +2754,15 @@
       "default": "default",
       "changed": "Template changed"
     }
+  },
+  "create": {
+    "button": "New",
+    "more": "More ways to start",
+    "memo": "New memo",
+    "memoHint": "An internal memo to a person or department",
+    "service": "Request a service",
+    "serviceHint": "Every service in the Service Portal",
+    "often": "You use often",
+    "delegate": "Delegate my approvals"
   }
 }

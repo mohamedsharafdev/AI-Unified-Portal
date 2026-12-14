@@ -1,7 +1,6 @@
 import {
   ActionIcon,
   Box,
-  Button,
   Divider,
   Group,
   Popover,
@@ -21,7 +20,6 @@ import {
   IconFileDescription,
   IconInbox,
   IconLogout,
-  IconLayoutGrid,
   IconHistory,
   IconRosetteDiscountCheck,
   IconSearch,
@@ -35,7 +33,6 @@ import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 import type { Counters } from '../api/types';
 import { NotificationsMenu } from '../components/NotificationsMenu';
-import { NewMemoButton } from '../features/cts/NewMemoButton';
 import { QuickSearch } from '../features/search/QuickSearch';
 import { logoUrl, useBranding, usePortalName } from './branding';
 import { formatNumber } from './format';
@@ -44,6 +41,8 @@ import classes from './Layout.module.css';
 import { type TextSize, useTextSize } from './textSize';
 import { ServicesRail } from './ServicesRail';
 import { useSession } from './session';
+import { CreateMenu } from './CreateMenu';
+import { DelegationStatus, useDelegationState } from './DelegationStatus';
 import { useGreeting } from './greeting';
 
 interface RailLink {
@@ -80,6 +79,7 @@ export function Layout() {
   const wideBar = useMediaQuery('(min-width: 75em)', false, { getInitialValueInEffect: false });
   const greeting = useGreeting();
   const searchRef = useRef<HTMLInputElement>(null);
+  const delegation = useDelegationState();
   const mainRef = useRef<HTMLDivElement>(null);
 
   const counters = useQuery({
@@ -94,8 +94,6 @@ export function Layout() {
 
   // Waiting for you: decisions in your approval inbox plus work assigned to you.
   const waiting = (c?.inbox ?? 0) + (c?.todo ?? 0);
-  // The Self portal (the inbox) has a fixed shortcut to write a memo, next to the search.
-  const selfPortal = location.pathname === '/tasks/inbox';
   const inStudio = location.pathname === '/studio' || (location.pathname.startsWith('/studio/') && !/^\/studio\/(dashboard|settings)/.test(location.pathname));
   const rail: RailLink[] = [
     { to: '/tasks/inbox', label: t('nav.inbox'), icon: IconInbox, count: waiting, match: ['/requests/'] },
@@ -214,6 +212,7 @@ export function Layout() {
           </Text>
         </Box>
       </Group>
+      <DelegationStatus onPick={() => setAccountOpen(false)} />
       <Divider my={4} />
       <Group justify="space-between" px="sm" py={6} wrap="nowrap">
         <Text size="sm">{t('header.languageTitle')}</Text>
@@ -276,6 +275,7 @@ export function Layout() {
       onClick={() => setAccountOpen((o) => !o)}
       aria-expanded={accountOpen}
       aria-haspopup="dialog"
+      aria-describedby={delegation.given ? 'away-note' : undefined}
     >
       <span className={classes.railIcon}>
         <PersonAvatar
@@ -288,8 +288,14 @@ export function Layout() {
           className={classes.railAvatar}
           aria-hidden
         />
+        {delegation.given && <span className={classes.awayDot} aria-hidden />}
       </span>
       <span className={classes.railLabel}>{t('nav.profile')}</span>
+      {delegation.given && (
+        <VisuallyHidden id="away-note" aria-hidden>
+          {t('header.delegatedShort')}
+        </VisuallyHidden>
+      )}
     </UnstyledButton>,
   );
 
@@ -347,22 +353,12 @@ export function Layout() {
                 <ActionIcon component={Link} to="/search" variant="subtle" color="gray" size={38} radius="md" hiddenFrom="md" aria-label={t('header.search')}>
                   <IconSearch size={20} stroke={1.7} />
                 </ActionIcon>
-                <Button
-                  component={Link}
-                  to="/services"
-                  leftSection={<IconLayoutGrid size={17} stroke={2} />}
-                  className={classes.newBtn}
-                  visibleFrom="sm"
-                  hiddenFrom="lg" /* wide screens have "All services" at the top of the services rail */
-                  radius="md"
-                >
-                  {t('newRequest.button')}
-                </Button>
-                <Tooltip label={t('newRequest.button')}>
-                  <ActionIcon component={Link} to="/services" size={38} radius="xl" hiddenFrom="sm" aria-label={t('newRequest.button')}>
-                    <IconLayoutGrid size={20} />
-                  </ActionIcon>
-                </Tooltip>
+                <Box visibleFrom="sm">
+                  <CreateMenu />
+                </Box>
+                <Box hiddenFrom="sm">
+                  <CreateMenu compact />
+                </Box>
                 <NotificationsMenu />
               </Group>
             </div>
@@ -382,7 +378,7 @@ export function Layout() {
               <Box role="search" className={classes.pageSearch}>
                 <QuickSearch inputRef={searchRef} />
               </Box>
-              {selfPortal && <NewMemoButton className={classes.memoBtn} />}
+              <CreateMenu />
               <Tooltip label={t('header.languageTitle')}>
                 <UnstyledButton
                   className={classes.langBtn}

@@ -74,13 +74,18 @@ export async function openPortal(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');
 }
 
-/** Every service: Service Portal in the top bar (tablets and phones) or All services atop the services rail (wide screens). */
+/** Every service: All services atop the services rail (wide screens), else "Request a service" in the top bar's New menu. */
 export async function openServices(page: Page): Promise<void> {
-  await page
-    .getByRole('link', { name: /^(Service Portal|بوابة الخدمات|All services|كل الخدمات)$/ })
-    .filter({ visible: true })
-    .first()
-    .click();
+  const all = page.getByRole('link', { name: /^(All services|كل الخدمات)$/ }).filter({ visible: true });
+  if (await all.count()) await all.first().click();
+  else {
+    await page
+      .getByRole('button', { name: /^(More ways to start|طرق أخرى للبدء|New|جديد)$/ })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await page.getByRole('menuitem', { name: /^(Request a service|اطلب خدمة)/ }).click();
+  }
   await page.waitForURL(/\/services$/);
 }
 

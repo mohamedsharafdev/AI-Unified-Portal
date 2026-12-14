@@ -178,6 +178,44 @@
   box-shadow: 0 0 0 3px rgba(37, 87, 178, 0.18);
 }
 
+/* Your approvals are delegated: an amber dot on your picture until it ends. */
+.railProfile .railIcon {
+  position: relative;
+}
+
+.awayDot {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--mantine-color-yellow-6);
+  border: 2px solid var(--mantine-color-body);
+}
+
+/* The account panel's line about delegation: who acts for you, or for whom you act. */
+.delegationNote {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 2px 6px 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--mantine-color-yellow-light);
+  color: var(--mantine-color-text);
+  text-decoration: none;
+}
+
+.delegationNote:hover {
+  background: var(--mantine-color-yellow-light-hover);
+}
+
+.delegationNote:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
 .railLabel {
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -508,9 +546,3 @@
 }
 
 /* Self portal: write a memo straight from the top bar. */
-.memoBtn {
-  flex: none;
-  height: 46px;
-  border-radius: 14px;
-  padding-inline: 18px;
-}

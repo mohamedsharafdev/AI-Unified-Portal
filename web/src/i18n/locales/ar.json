@@ -55,7 +55,10 @@
     "textSize": "حجم الخط",
     "textNormal": "عادي",
     "textLarge": "كبير",
-    "searchOrAsk": "ابحث أو اسأل مسار عن أي شيء…"
+    "searchOrAsk": "ابحث أو اسأل مسار عن أي شيء…",
+    "delegatedTo": "تذهب موافقاتك إلى {{name}} حتى {{date}}",
+    "actingFor": "أنت تنوب عن {{names}}",
+    "delegatedShort": "موافقاتك مفوّضة"
   },
   "home": {
     "services": "الخدمات",
@@ -2874,5 +2877,15 @@
       "default": "افتراضي",
       "changed": "تم تغيير القالب"
     }
+  },
+  "create": {
+    "button": "جديد",
+    "more": "طرق أخرى للبدء",
+    "memo": "مذكرة جديدة",
+    "memoHint": "مذكرة داخلية لشخص أو إدارة",
+    "service": "اطلب خدمة",
+    "serviceHint": "كل خدمات بوابة الخدمات",
+    "often": "تستخدمها كثيرًا",
+    "delegate": "فوّض موافقاتي"
   }
 }
