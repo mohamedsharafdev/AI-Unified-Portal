@@ -7,13 +7,19 @@ import type { DirectoryUser } from '../../api/types';
 import { useApi } from '../../app/session';
 import { useUserNames } from '../../components/useUserNames';
 import classes from './RecipientPicker.module.css';
-import type { CtsUnit, Target } from './types';
+import type { CtsParty, CtsUnit, Target } from './types';
 
-const keyOf = (x: Target) => ('unitId' in x ? `u:${x.unitId}` : `p:${x.userId}`);
+const keyOf = (x: Target) => ('unitId' in x ? `u:${x.unitId}` : 'partyId' in x ? `x:${x.partyId}` : `p:${x.userId}`);
+const fromKey = (k: string): Target => (k.startsWith('p:') ? { userId: k.slice(2) } : k.startsWith('x:') ? { partyId: k.slice(2) } : { unitId: k.slice(2) });
 
 export function useCtsUnits() {
   const api = useApi();
   return useQuery({ queryKey: ['cts', 'units'], queryFn: () => api.get<CtsUnit[]>('/cts/units'), staleTime: 5 * 60_000 });
+}
+
+export function useCtsParties(enabled = true) {
+  const api = useApi();
+  return useQuery({ queryKey: ['cts', 'parties'], queryFn: () => api.get<CtsParty[]>('/cts/parties'), staleTime: 5 * 60_000, enabled });
 }
 
 /** The organisation tree, flattened in order (parent, then its units), with each unit's depth. */
@@ -54,6 +60,8 @@ export function RecipientPicker({
   onPick,
   inPopover,
   people,
+  parties: withParties,
+  partiesOnly,
 }: {
   value: Target[];
   onChange: (v: Target[]) => void;
@@ -69,6 +77,10 @@ export function RecipientPicker({
   inPopover?: boolean;
   /** Employees can be chosen as well as units (copies). */
   people?: boolean;
+  /** External parties can be chosen too (outgoing memos). */
+  parties?: boolean;
+  /** Only external parties (the To of an outgoing memo). */
+  partiesOnly?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const units = useCtsUnits();
@@ -81,6 +93,7 @@ export function RecipientPicker({
     enabled: !!people && q.length >= 2,
     staleTime: 60_000,
   });
+  const partyList = useCtsParties(!!withParties || !!partiesOnly);
   const chosenPeople = value.flatMap((x) => ('userId' in x ? [x.userId] : []));
   const nameOfPerson = useUserNames(people ? chosenPeople : []);
   const chosen = value.map(keyOf);
@@ -103,9 +116,17 @@ export function RecipientPicker({
           .map((u) => ({ value: `p:${u.id}`, label: `${u.displayName} · ${u.email}` })),
       ]
     : [];
+  const partyName = (p: CtsParty) => (i18n.language === 'ar' && p.nameAr) || p.name;
+  const partyData =
+    withParties || partiesOnly
+      ? (partyList.data ?? [])
+          .filter((p) => !skip.has(`x:${p.id}`))
+          .filter((p) => !needle || [p.name, p.nameAr ?? '', p.shortCode ?? ''].some((s) => s.toLowerCase().includes(needle)) || chosen.includes(`x:${p.id}`))
+          .map((p) => ({ value: `x:${p.id}`, label: partyName(p) }))
+      : [];
   const renderOption = ({ option }: { option: { value: string; label: string } }) => {
     const x = meta.get(option.value);
-    if (option.value.startsWith('p:')) {
+    if (option.value.startsWith('p:') || option.value.startsWith('x:')) {
       return (
         <Text size="sm" truncate="end">
           <bdi>{option.label}</bdi>
@@ -142,31 +163,25 @@ export function RecipientPicker({
       />
     );
   }
+  const groups = partiesOnly
+    ? partyData
+    : [
+        { group: t('cts.pick.departments'), items: data },
+        ...(personData.length ? [{ group: t('cts.pick.people'), items: personData }] : []),
+        ...(partyData.length ? [{ group: t('cts.pick.parties'), items: partyData }] : []),
+      ];
+  // Without people, a person already chosen elsewhere (the designated person) is kept as is.
+  const shownKinds = (k: string) =>
+    partiesOnly ? k.startsWith('x:') : k.startsWith('u:') || (people && k.startsWith('p:')) || (withParties && k.startsWith('x:'));
   return (
     <MultiSelect
       label={label}
       description={description}
       required={required}
       disabled={disabled}
-      data={
-        personData.length
-          ? [
-              { group: t('cts.pick.departments'), items: data },
-              { group: t('cts.pick.people'), items: personData },
-            ]
-          : data
-      }
-      value={people ? chosen : chosen.filter((k) => k.startsWith('u:'))}
-      onChange={(keys) =>
-        onChange(
-          keys.length || !people
-            ? [
-                ...(people ? [] : value.filter((x) => 'userId' in x)),
-                ...keys.map((k): Target => (k.startsWith('p:') ? { userId: k.slice(2) } : { unitId: k.slice(2) })),
-              ]
-            : [],
-        )
-      }
+      data={partiesOnly || personData.length || partyData.length ? groups : data}
+      value={chosen.filter(shownKinds)}
+      onChange={(keys) => onChange([...value.filter((x) => !shownKinds(keyOf(x))), ...keys.map(fromKey)])}
       searchable
       searchValue={search}
       onSearchChange={setSearch}

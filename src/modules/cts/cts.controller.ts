@@ -65,6 +65,19 @@ export class CtsController {
     return this.memos.markDone(id);
   }
 
+  /** Outgoing: how an external party's copy went out { partyId, method, note?, at? }. */
+  @Post('letters/:id/dispatch')
+  @HttpCode(200)
+  dispatch(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.memos.dispatch(id, body);
+  }
+
+  /** The incoming mail clerk registers a letter from an external party; it is sent on at once. */
+  @Post('incoming')
+  registerIncoming(@Body() body: unknown) {
+    return this.memos.registerIncoming(body);
+  }
+
   @Put('letters/:id')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
     return this.memos.update(id, body);
@@ -156,6 +169,21 @@ export class CtsController {
   @Get('parties')
   parties() {
     return this.cts.parties();
+  }
+
+  @Get('parties/admin')
+  partyList() {
+    return this.cts.partyList();
+  }
+
+  @Post('parties')
+  createParty(@Body() body: unknown) {
+    return this.cts.saveParty(null, body);
+  }
+
+  @Put('parties/:id')
+  updateParty(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.cts.saveParty(id, body);
   }
 
   /** Opens the memo in Word on the person's computer: the address for Word, and the lock. */

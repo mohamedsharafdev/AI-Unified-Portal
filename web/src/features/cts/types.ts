@@ -7,6 +7,19 @@ export interface MemoRecipient {
   nameAr: string | null;
   readAt: string | null;
   doneAt: string | null;
+  /** An external party's copy: when and how it went out. */
+  dispatch: { at: string; method: DispatchMethod; note: string; byName: string } | null;
+}
+
+export const DISPATCH_METHODS = ['email', 'hand', 'post', 'courier', 'other'] as const;
+export type DispatchMethod = (typeof DISPATCH_METHODS)[number];
+
+export interface CtsParty {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  kind: string;
+  shortCode: string | null;
 }
 
 export interface MemoView {
@@ -25,7 +38,11 @@ export interface MemoView {
   /** The Studio flow chosen for this memo; null: the memo service's own. */
   workflowVersionId: string | null;
   from: { unitId: string | null; name: string | null; nameAr: string | null; shortCode: string | null };
+  /** Incoming: who sent it, with their own reference and date. */
+  external: { partyId: string; name: string; nameAr: string | null; ref: string | null; date: string | null } | null;
   author: { userId: string; name: string };
+  /** May the viewer record how a party's copy went out? */
+  canDispatch: boolean;
   recipients: MemoRecipient[];
   editable: boolean;
   lock: { userId: string; name: string; mine: boolean; since: string } | null;
@@ -55,8 +72,8 @@ export interface CtsUnit {
   headUserId?: string | null;
 }
 
-/** A recipient as the pickers hold it: a department or a person. */
-export type Target = { unitId: string } | { userId: string };
+/** A recipient as the pickers hold it: a department, a person or an external party. */
+export type Target = { unitId: string } | { userId: string } | { partyId: string };
 
 export const memoPath = (id: string) => `/memos/${id}`;
 

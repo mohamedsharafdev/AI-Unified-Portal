@@ -1,0 +1,17 @@
+.card {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  max-width: 52rem;
+}
+
+.section {
+  color: var(--app-text-muted);
+  text-transform: none;
+  border-bottom: 1px solid var(--app-border);
+  padding-bottom: 6px;
+}
+
+.lead {
+  color: var(--mantine-primary-color-filled);
+  flex: none;
+}

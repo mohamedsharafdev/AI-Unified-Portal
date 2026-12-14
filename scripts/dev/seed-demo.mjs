@@ -77,6 +77,19 @@ for (const p of people) {
   await migrator.query(`UPDATE app.app_user SET profile = $3 WHERE tenant_id = $1 AND id = $2`, [T, ids[p.oid], JSON.stringify(profile)]);
 }
 await migrator.query(`INSERT INTO app.app_role_grant (tenant_id, role, user_id) VALUES ($1, 'hr.compensation', $2)`, [T, huda]);
+// Omar keeps the external parties and registers incoming mail.
+for (const role of ['cts.admin', 'cts.registrar']) {
+  await migrator.query(`INSERT INTO app.app_role_grant (tenant_id, role, user_id) VALUES ($1, $2, $3)`, [T, role, omar]);
+}
+for (const [name, nameAr, kind, code] of [
+  ['Ministry of Finance', 'وزارة المالية', 'ministry', 'MOF'],
+  ['Ministry of Human Resources', 'وزارة الموارد البشرية', 'ministry', 'MOHRE'],
+  ['Emirates NBD', 'بنك الإمارات دبي الوطني', 'bank', 'ENBD'],
+  ['Dubai Courts', 'محاكم دبي', 'court', 'DC'],
+  ['Gulf Logistics LLC', 'الخليج للخدمات اللوجستية', 'company', 'GLL'],
+]) {
+  await migrator.query(`INSERT INTO app.cts_party (tenant_id, name, name_ar, kind, short_code) VALUES ($1, $2, $3, $4, $5)`, [T, name, nameAr, kind, code]);
+}
 // Studio: Omar administers it (granted by operations at set-up); Huda designs and Sara publishes Case Workflow services.
 await migrator.query(
   `INSERT INTO app.studio_role_assignment (tenant_id, role, user_id, app_code, valid, reason) VALUES

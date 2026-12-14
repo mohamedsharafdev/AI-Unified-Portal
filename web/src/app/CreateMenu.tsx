@@ -1,5 +1,5 @@
 import { ActionIcon, Button, Menu, Text, Tooltip } from '@mantine/core';
-import { IconChevronDown, IconFilePlus, IconLayoutGrid, IconPlus, IconUserShare } from '@tabler/icons-react';
+import { IconChevronDown, IconFilePlus, IconInbox, IconLayoutGrid, IconPlus, IconUserShare } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -18,7 +18,8 @@ const MEMO_CODE = 'internal-memo';
  */
 export function CreateMenu({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
-  const { api, language } = useSession();
+  const { api, language, me } = useSession();
+  const clerk = me.roles.includes('cts.registrar') || me.roles.includes('cts.admin');
   const memo = useStartMemo();
   // Shares its cache with the services rail, so opening the menu costs no request.
   const popular = useQuery({ queryKey: ['catalog', 'popular', language], queryFn: () => api.get<PopularService[]>('/catalog/services/popular') });
@@ -37,6 +38,16 @@ export function CreateMenu({ compact = false }: { compact?: boolean }) {
           {t('create.memoHint')}
         </Text>
       </Menu.Item>
+      {clerk && (
+        <Menu.Item component={Link} to="/memos/incoming" leftSection={<IconInbox size={18} stroke={1.7} />}>
+          <Text size="sm" fw={600}>
+            {t('create.incoming')}
+          </Text>
+          <Text size="xs" c="dimmed">
+            {t('create.incomingHint')}
+          </Text>
+        </Menu.Item>
+      )}
       <Menu.Item component={Link} to="/services" leftSection={<IconLayoutGrid size={18} stroke={1.7} />}>
         <Text size="sm" fw={600}>
           {t('create.service')}

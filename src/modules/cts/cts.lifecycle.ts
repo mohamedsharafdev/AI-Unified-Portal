@@ -95,7 +95,11 @@ export class CtsLifecycle implements OnModuleInit {
       await tx.query(`SELECT 1 FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2 FOR UPDATE`, [tenantId, p.parent_id]);
       const open = await tx.query(
         `SELECT 1 FROM app.cts_delivery d JOIN app.task t ON t.tenant_id = d.tenant_id AND t.id = d.id
-          WHERE d.tenant_id = $1 AND d.correspondence_id = $2 AND t.closed_at IS NULL LIMIT 1`,
+          WHERE d.tenant_id = $1 AND d.correspondence_id = $2 AND t.closed_at IS NULL
+         UNION ALL
+         -- Outgoing: a party still waiting for its copy keeps the memo open.
+         SELECT 1 FROM app.cts_recipient r
+          WHERE r.tenant_id = $1 AND r.correspondence_id = $2 AND r.party_id IS NOT NULL AND r.dispatched_at IS NULL LIMIT 1`,
         [tenantId, p.parent_id],
       );
       if (!open.rowCount) await this.setState(tx, tenantId, p.parent_id, 'closed', 'sent');

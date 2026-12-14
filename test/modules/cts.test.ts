@@ -613,6 +613,102 @@ describe('CTS: correspondence tables and visibility', () => {
       expect(await send('Author set a due date', new Date(Date.now() + 86_400_000).toISOString())).toEqual({ action: undefined, info: undefined });
     }, 30_000);
 
+    it('sends an outgoing memo to external parties as OUT/YEAR/N, records each dispatch, and closes when all have it', async () => {
+      const memo = new CtsMemoService(new CtsWordService(database(), loadConfig()), approvals, catalog, loadConfig());
+      const asAdmin = <T,>(fn: () => Promise<T>) => asUser(t, u.ctsadmin!, fn, { roles: ['cts.admin'] });
+      // The correspondence admin keeps the parties; others cannot.
+      await expect(asUser(t, t.alice, () => cts.saveParty(null, { name: 'Ministry of Finance' }))).rejects.toMatchObject({
+        response: { code: 'cts_admin_required' },
+      });
+      const mof = await asAdmin(() => cts.saveParty(null, { name: 'Ministry of Finance', nameAr: 'وزارة المالية', kind: 'ministry', shortCode: 'mof', email: '' }));
+      expect(mof).toMatchObject({ shortCode: 'MOF', email: null, active: true, letters: 0 });
+      await expect(asAdmin(() => cts.saveParty(null, { name: 'Other', shortCode: 'MOF' }))).rejects.toMatchObject({ response: { code: 'party_short_code_taken' } });
+      const bank = await asAdmin(() => cts.saveParty(null, { name: 'Gulf Bank', kind: 'bank' }));
+      const off = await asAdmin(() => cts.saveParty(null, { name: 'Old supplier', kind: 'company' }));
+      await asAdmin(() => cts.saveParty(off.id, { active: false }));
+      expect((await asUser(t, t.alice, () => cts.parties())).map((x) => x.name)).not.toContain('Old supplier');
+
+      // A draft becomes external; parties may then be To and CC; back to internal drops them.
+      const d = await asUser(t, t.alice, () => tasks.createRequest('memo', { formData: { subject: 'Budget letter' }, companyId: t.companyA, submit: false }));
+      await expect(asUser(t, t.alice, () => memo.update(d.id, { to: [{ partyId: mof.id }] }))).rejects.toMatchObject({ response: { code: 'cts_party_internal' } });
+      let v = await asUser(t, t.alice, () => memo.update(d.id, { external: true, to: [{ partyId: mof.id }], cc: [{ partyId: bank.id }, { userId: u.outsider! }] }));
+      expect(v.direction).toBe('outgoing');
+      expect(v.recipients.map((x) => [x.kind, x.name])).toEqual([
+        ['to', 'Ministry of Finance'],
+        ['cc', 'Gulf Bank'],
+        ['cc', 'outsider'],
+      ]);
+      v = await asUser(t, t.alice, () => memo.update(d.id, { external: false }));
+      expect(v.direction).toBe('internal');
+      expect(v.recipients.map((x) => x.name)).toEqual(['outsider']);
+      await asUser(t, t.alice, () => memo.update(d.id, { external: true, to: [{ partyId: mof.id }], cc: [{ partyId: bank.id }, { userId: u.outsider! }] }));
+      await asUser(t, t.alice, () => tasks.submitDraft(d.id, { subject: 'Budget letter' }));
+      await pump.drain(t.tenantId);
+      // Submitted: the direction is fixed.
+      await expect(m().query(`UPDATE app.cts_correspondence SET direction = 'internal' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, d.id])).rejects.toThrow(
+        /cts_direction_frozen|direction/,
+      );
+      const a = await asUser(t, u.manager!, () => approvals.forTask(d.id));
+      await asUser(t, u.manager!, () => approvals.decide({ taskId: d.id, stepId: a!.steps[0]!.id, decision: 'approve' }));
+      await pump.drain(t.tenantId);
+      const row = await letterRow(d.id);
+      expect(row.cts_state).toBe('sent');
+      expect(row.reference_no).toMatch(/^OUT\/\d{4}\/0001$/);
+      // Parties get no task; the internal copy does.
+      expect((await deliveries(d.id)).map((x) => x.assigned_to)).toEqual([u.outsider]);
+      v = await asUser(t, t.alice, () => memo.view(d.id));
+      expect(v.canDispatch).toBe(true);
+      await expect(asUser(t, u.outsider!, () => memo.dispatch(d.id, { partyId: mof.id, method: 'email' }))).rejects.toMatchObject({
+        response: { code: 'cts_not_dispatcher' },
+      });
+      v = await asUser(t, t.alice, () => memo.dispatch(d.id, { partyId: mof.id, method: 'email', note: 'Sent to the minister office' }));
+      expect(v.recipients[0]!.dispatch).toMatchObject({ method: 'email', note: 'Sent to the minister office', byName: 'alice' });
+      // A clerk records the bank's copy; the memo stays sent while the internal copy is unread.
+      await asUser(t, u.ctsadmin!, () => memo.dispatch(d.id, { partyId: bank.id, method: 'hand' }), { roles: ['cts.registrar'] });
+      expect((await letterRow(d.id)).cts_state).toBe('sent');
+      await asUser(t, u.outsider!, () => memo.markRead(d.id));
+      await pump.drain(t.tenantId);
+      expect((await letterRow(d.id)).cts_state).toBe('closed');
+      expect((await asAdmin(() => cts.partyList())).find((x) => x.id === mof.id)?.letters).toBe(1);
+    }, 30_000);
+
+    it('registers an incoming letter from a party as IN/YEAR/N and sends it on to its recipients at once', async () => {
+      const memo = new CtsMemoService(new CtsWordService(database(), loadConfig()), approvals, catalog, loadConfig());
+      const party = (await asUser(t, t.alice, () => cts.parties())).find((x) => x.name === 'Ministry of Finance')!;
+      const input = {
+        partyId: party.id,
+        externalRef: 'MOF/OUT/7781',
+        externalDate: '2026-12-01',
+        subject: 'Budget ceiling for 2027',
+        to: [{ userId: u.reader! }],
+        cc: [{ userId: u.outsider! }],
+        priority: 2,
+      };
+      await expect(asUser(t, t.alice, () => memo.registerIncoming(input))).rejects.toMatchObject({ response: { code: 'cts_registrar_required' } });
+      const v = await asUser(t, u.ctsadmin!, () => memo.registerIncoming(input), { roles: ['cts.registrar'] });
+      expect(v).toMatchObject({ direction: 'incoming', external: { partyId: party.id, ref: 'MOF/OUT/7781', date: '2026-12-01' }, subject: 'Budget ceiling for 2027' });
+      await pump.drain(t.tenantId);
+      const row = await letterRow(v.id);
+      expect(row).toMatchObject({ cts_state: 'sent', direction: 'incoming' });
+      expect(row.reference_no).toMatch(/^IN\/\d{4}\/0001$/);
+      expect((await deliveries(v.id)).map((x) => [x.assigned_to, x.purpose])).toEqual([
+        [u.reader, 'action'],
+        [u.outsider, 'info'],
+      ]);
+      const seen = await asUser(t, u.reader!, () => memo.view(v.id));
+      expect(seen).toMatchObject({ referenceNo: row.reference_no, external: { name: 'Ministry of Finance', nameAr: 'وزارة المالية' }, canDispatch: false });
+      // The party's own reference finds it in search.
+      const d = await deliveries(v.id);
+      const found = (q: string) =>
+        asUser(t, u.reader!, async () =>
+          (await currentTx().query<{ task_id: string }>(`SELECT task_id FROM app.search_task_ids($1, $2, NULL, NULL, 50, false)`, [q, true])).rows.map(
+            (x) => x.task_id,
+          ),
+        );
+      expect(await found('MOF/OUT/7781')).toEqual([d[0]!.id]);
+      expect(await found('7781')).toEqual([d[0]!.id]);
+    }, 30_000);
+
     it('marks a returned memo and closes a rejected one without a reference', async () => {
       const r = await write('Returned then rejected');
       await pump.drain(t.tenantId);

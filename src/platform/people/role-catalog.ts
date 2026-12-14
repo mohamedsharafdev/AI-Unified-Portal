@@ -11,7 +11,7 @@ export interface CatalogModule {
 }
 
 export const ROLE_CATALOG: readonly CatalogModule[] = [
-  { code: 'correspondence', roles: ['cts.admin'] },
+  { code: 'correspondence', roles: ['cts.admin', 'cts.registrar'] },
   { code: 'tasks', roles: ['task.read_all', 'task.write_all', 'task.create_on_behalf'] },
   {
     code: 'administration',

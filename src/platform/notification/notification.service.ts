@@ -232,7 +232,7 @@ export class NotificationService {
       else if (s === 'approvers' && typeof payload.stage_ref === 'string') {
         // Deadline events name the step: whoever still has to decide it.
         const { rows } = await tx.query<{ user_id: string }>(
-          `SELECT user_id FROM app.approval_step_approver WHERE tenant_id = $1 AND step_id = $2 AND pending`,
+          `SELECT user_id FROM app.approval_pending_approvers($1, $2) AS user_id`,
           [tenantId, payload.stage_ref],
         );
         rows.forEach((r) => out.add(r.user_id));

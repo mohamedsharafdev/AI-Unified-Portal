@@ -6,6 +6,7 @@ import { CatalogService } from '../../platform/catalog/public-api';
 import { detectLanguage, libreOfficePdf, type PdfConverter, readPlaceholders, renderDocx, type SignatureTable } from '../../platform/documents/public-api';
 import { APP_CONFIG, type AppConfig } from '../../platform/shared/config/config';
 import { currentDbContext, currentTx } from '../../platform/shared/database/request-context';
+import { isPgError } from '../../platform/shared/database/sql';
 import { conflict, forbidden, invalid, notFound } from '../../platform/shared/errors/domain-error';
 import { parseBody } from '../../platform/shared/http/validation';
 import { CtsWordService } from './cts-word.service';
@@ -16,7 +17,8 @@ import { cleanMap, mappingPreview, MEMO_FIELDS } from './cts-template-map';
 export const CTS_PDF_CONVERTER = Symbol('CTS_PDF_CONVERTER');
 
 const uuid = z.uuid();
-const target = z.union([z.object({ unitId: uuid }).strict(), z.object({ userId: uuid }).strict()]);
+const target = z.union([z.object({ unitId: uuid }).strict(), z.object({ userId: uuid }).strict(), z.object({ partyId: uuid }).strict()]);
+type Target = z.infer<typeof target>;
 const tag = z
   .string()
   .trim()
@@ -36,6 +38,35 @@ export const detailsInput = z
     tags: z.array(tag).max(20).optional(),
     /** One of the Studio flows offered by workflows(); null: the memo service's own. */
     workflowVersionId: uuid.nullable().optional(),
+    /** Outgoing (to external parties) or internal; only while the author edits. */
+    external: z.boolean().optional(),
+  })
+  .strict();
+
+export const DISPATCH_METHODS = ['email', 'hand', 'post', 'courier', 'other'] as const;
+const dispatchInput = z
+  .object({
+    partyId: uuid,
+    method: z.enum(DISPATCH_METHODS),
+    note: z.string().trim().max(500).default(''),
+    /** When it went; now when left out. */
+    at: z.iso.datetime({ offset: true }).optional(),
+  })
+  .strict();
+
+/** An incoming letter, registered by the incoming mail clerk and sent on at once. */
+export const incomingInput = z
+  .object({
+    partyId: uuid,
+    externalRef: z.string().trim().min(1).max(100),
+    externalDate: z.iso.date(),
+    subject: z.string().trim().min(1).max(160),
+    to: z.array(z.union([z.object({ unitId: uuid }).strict(), z.object({ userId: uuid }).strict()])).min(1).max(20),
+    cc: z.array(z.union([z.object({ unitId: uuid }).strict(), z.object({ userId: uuid }).strict()])).max(30).default([]),
+    priority: z.number().int().min(1).max(4).default(4),
+    classification: z.enum(['normal', 'confidential', 'restricted']).default('normal'),
+    dueAt: z.iso.datetime({ offset: true }).nullable().default(null),
+    tags: z.array(tag).max(20).default([]),
   })
   .strict();
 
@@ -49,6 +80,8 @@ export interface RecipientView {
   /** Read (CC) or done (To, designated) by the recipient, once sent. */
   readAt: string | null;
   doneAt: string | null;
+  /** An external party's copy: when and how it went out. */
+  dispatch: { at: string; method: string; note: string; byName: string } | null;
 }
 
 export interface LinkView {
@@ -86,7 +119,11 @@ export interface MemoView {
     nameAr: string | null;
     shortCode: string | null;
   };
+  /** Incoming: who sent it, with their own reference and date. */
+  external: { partyId: string; name: string; nameAr: string | null; ref: string | null; date: string | null } | null;
   author: { userId: string; name: string };
+  /** May the caller record how a party's copy went out (the author, or a correspondence clerk)? */
+  canDispatch: boolean;
   recipients: RecipientView[];
   /** May the caller change the details and the Word file now? */
   editable: boolean;
@@ -129,6 +166,11 @@ interface LetterRow {
   unit_name: string | null;
   unit_name_ar: string | null;
   unit_short_code: string | null;
+  from_party_id: string | null;
+  party_name: string | null;
+  party_name_ar: string | null;
+  external_ref: string | null;
+  external_date: string | null;
 }
 
 const EDITABLE = ['draft', 'returned'];
@@ -162,7 +204,13 @@ export class CtsMemoService {
   async view(id: string): Promise<MemoView> {
     const { userId } = currentDbContext();
     const r = await this.row(id);
-    const [recipients, lock, versions, mine] = await Promise.all([this.recipients(id), this.word.lock(id), this.word.versions(id), this.myDelivery(id)]);
+    const [recipients, lock, versions, mine, clerk] = await Promise.all([
+      this.recipients(id),
+      this.word.lock(id),
+      this.word.versions(id),
+      this.myDelivery(id),
+      this.isClerk(),
+    ]);
     const names = await this.names([r.opened_by, lock?.userId, versions[0]?.createdBy].filter((x): x is string => !!x));
     // A draft starts with an empty subject (not the service's name the task is titled with until then).
     const subject = typeof r.form_data.subject === 'string' && r.form_data.subject ? r.form_data.subject : r.cts_state === 'draft' ? '' : r.short_description;
@@ -186,10 +234,14 @@ export class CtsMemoService {
         nameAr: r.unit_name_ar,
         shortCode: r.unit_short_code,
       },
+      external: r.from_party_id
+        ? { partyId: r.from_party_id, name: r.party_name ?? '', nameAr: r.party_name_ar, ref: r.external_ref, date: r.external_date }
+        : null,
       author: {
         userId: r.opened_by ?? '',
         name: (r.opened_by && names.get(r.opened_by)) || '',
       },
+      canDispatch: r.direction === 'outgoing' && (r.cts_state === 'sent' || r.cts_state === 'closed') && (r.opened_by === userId || clerk),
       recipients,
       editable: r.opened_by === userId && EDITABLE.includes(r.cts_state),
       lock: lock
@@ -316,37 +368,131 @@ export class CtsMemoService {
       // The memo service's own flow is the default: it is stored as no choice.
       set('workflow_version_id', offered?.own ? null : d.workflowVersionId);
     }
+    if (d.external !== undefined) set('direction', d.external ? 'outgoing' : 'internal');
     if (sets.length) await tx.query(`UPDATE app.cts_correspondence SET ${sets.join(', ')} WHERE tenant_id = $1 AND id = $2`, params);
+    const outgoing = d.external ?? r.direction === 'outgoing';
 
-    if (d.to !== undefined || d.cc !== undefined || d.designatedUserId !== undefined) {
+    if (d.to !== undefined || d.cc !== undefined || d.designatedUserId !== undefined || d.external === false) {
       const now = await this.recipients(id);
       const keep = (kind: RecipientView['kind']) =>
-        now.filter((x) => x.kind === kind).map((x) => (x.unitId ? { unitId: x.unitId } : { userId: x.userId! })) as z.infer<typeof target>[];
-      const to = d.to ?? keep('to');
-      const cc = d.cc ?? keep('cc');
+        now
+          .filter((x) => x.kind === kind)
+          .map((x): Target => (x.unitId ? { unitId: x.unitId } : x.partyId ? { partyId: x.partyId } : { userId: x.userId! }));
+      // Back to internal: the external parties leave the memo.
+      const internalOnly = (xs: Target[]) => (outgoing ? xs : xs.filter((x) => !('partyId' in x)));
+      if (!outgoing && [...(d.to ?? []), ...(d.cc ?? [])].some((x) => 'partyId' in x)) {
+        throw invalid('cts_party_internal', 'External parties receive outgoing memos only; switch the memo to external first');
+      }
+      const to = internalOnly(d.to ?? keep('to'));
+      const cc = internalOnly(d.cc ?? keep('cc'));
       const designated = d.designatedUserId !== undefined ? d.designatedUserId : (now.find((x) => x.kind === 'designated')?.userId ?? null);
-      const key = (x: z.infer<typeof target>) => ('unitId' in x ? `u:${x.unitId}` : `p:${x.userId}`);
+      const key = (x: Target) => ('unitId' in x ? `u:${x.unitId}` : 'partyId' in x ? `x:${x.partyId}` : `p:${x.userId}`);
       const toKeys = new Set(to.map(key));
       if (cc.some((x) => toKeys.has(key(x)))) throw invalid('cts_cc_duplicate', 'Someone cannot be both a recipient and in CC');
       await tx.query(`DELETE FROM app.cts_recipient WHERE tenant_id = $1 AND correspondence_id = $2`, [tenantId, id]);
-      const rows: [string, z.infer<typeof target>][] = [
-        ...to.map((x) => ['to', x] as [string, z.infer<typeof target>]),
-        ...cc.map((x) => ['cc', x] as [string, z.infer<typeof target>]),
-        ...(designated ? [['designated', { userId: designated }] as [string, z.infer<typeof target>]] : []),
+      const rows: [string, Target][] = [
+        ...to.map((x) => ['to', x] as [string, Target]),
+        ...cc.map((x) => ['cc', x] as [string, Target]),
+        ...(designated ? [['designated', { userId: designated }] as [string, Target]] : []),
       ];
-      let pos = 0;
-      for (const [kind, x] of rows) {
-        await tx.query(`INSERT INTO app.cts_recipient (tenant_id, correspondence_id, kind, unit_id, user_id, position) VALUES ($1, $2, $3, $4, $5, $6)`, [
-          tenantId,
-          id,
-          kind,
-          'unitId' in x ? x.unitId : null,
-          'userId' in x ? x.userId : null,
-          ++pos,
-        ]);
-      }
+      await this.insertRecipients(id, rows);
     }
     return this.view(id);
+  }
+
+  private async insertRecipients(id: string, rows: [string, Target][]): Promise<void> {
+    const { tenantId } = currentDbContext();
+    let pos = 0;
+    for (const [kind, x] of rows) {
+      try {
+        await currentTx().query(
+          `INSERT INTO app.cts_recipient (tenant_id, correspondence_id, kind, unit_id, user_id, party_id, position) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+          [tenantId, id, kind, 'unitId' in x ? x.unitId : null, 'userId' in x ? x.userId : null, 'partyId' in x ? x.partyId : null, ++pos],
+        );
+      } catch (e) {
+        if (isPgError(e, '23503')) throw invalid('cts_recipient_unknown', 'A recipient does not exist');
+        if (isPgError(e, '23505')) throw invalid('cts_recipient_duplicate', 'A recipient is listed twice');
+        throw e;
+      }
+    }
+  }
+
+  /**
+   * Records how an external party's copy of a sent outgoing memo went out (email, by hand, post,
+   * courier). When every party has it and every internal copy is done, the memo closes.
+   */
+  async dispatch(id: string, input: unknown): Promise<MemoView> {
+    const p = parseBody(dispatchInput, input ?? {});
+    const { tenantId, userId } = currentDbContext();
+    const tx = currentTx();
+    const r = await this.row(id);
+    if (r.direction !== 'outgoing') throw conflict('cts_not_outgoing', 'Only outgoing memos are dispatched to external parties');
+    if (r.cts_state !== 'sent' && r.cts_state !== 'closed') throw conflict('cts_not_sent', 'The memo is dispatched once it is approved and sent');
+    if (r.opened_by !== userId && !(await this.isClerk())) throw forbidden('cts_not_dispatcher', 'Only the author or a correspondence clerk records the dispatch');
+    const u = await tx.query(
+      `UPDATE app.cts_recipient SET dispatched_at = coalesce($4::timestamptz, now()), dispatch_method = $5, dispatch_note = $6, dispatched_by = $7
+        WHERE tenant_id = $1 AND correspondence_id = $2 AND party_id = $3`,
+      [tenantId, id, p.partyId, p.at ?? null, p.method, p.note, userId],
+    );
+    if (!u.rowCount) throw notFound('Party on this memo');
+    await this.closeIfDelivered(id);
+    return this.view(id);
+  }
+
+  /** A sent memo closes once every party has its copy and every internal copy is done. */
+  private async closeIfDelivered(id: string): Promise<void> {
+    const { tenantId } = currentDbContext();
+    const tx = currentTx();
+    const open = await tx.query(
+      `SELECT 1 FROM app.cts_recipient r WHERE r.tenant_id = $1 AND r.correspondence_id = $2 AND r.party_id IS NOT NULL AND r.dispatched_at IS NULL
+       UNION ALL
+       SELECT 1 FROM app.cts_delivery d JOIN app.task t ON t.tenant_id = d.tenant_id AND t.id = d.id
+        WHERE d.tenant_id = $1 AND d.correspondence_id = $2 AND t.closed_at IS NULL LIMIT 1`,
+      [tenantId, id],
+    );
+    if (open.rowCount) return;
+    const c = await tx.query(`UPDATE app.cts_correspondence SET cts_state = 'closed' WHERE tenant_id = $1 AND id = $2 AND cts_state = 'sent'`, [tenantId, id]);
+    if (c.rowCount) await tx.query(`UPDATE app.task SET state = 'closed' WHERE tenant_id = $1 AND id = $2 AND closed_at IS NULL`, [tenantId, id]);
+  }
+
+  /**
+   * Registers a letter that came in from an external party: their reference and date, the
+   * subject, and the departments or people it goes to. It is sent on at once (no approval):
+   * it gets IN/YEAR/COUNTER and a delivery task per recipient. The scan is attached afterwards.
+   */
+  async registerIncoming(input: unknown): Promise<MemoView> {
+    const p = parseBody(incomingInput, input ?? {});
+    if (!(await this.isClerk())) throw forbidden('cts_registrar_required', 'Only the incoming mail clerk registers incoming letters');
+    const { tenantId, userId, companyIds } = currentDbContext();
+    const tx = currentTx();
+    const party = await tx.query(`SELECT 1 FROM app.cts_party WHERE tenant_id = $1 AND id = $2 AND active`, [tenantId, p.partyId]);
+    if (!party.rowCount) throw invalid('cts_party_unknown', 'That external party does not exist or is switched off');
+    const company = companyIds?.[0];
+    if (!company) throw forbidden('no_company', 'You belong to no company');
+    const t = await tx.query<{ id: string }>(
+      `INSERT INTO app.task (tenant_id, company_id, sys_class_name, opened_by, state, priority, short_description)
+       VALUES ($1, $2, 'cts_correspondence', $3, 'draft', $4, $5) RETURNING id`,
+      [tenantId, company, userId, p.priority, p.subject],
+    );
+    const id = t.rows[0]!.id;
+    await tx.query(
+      `INSERT INTO app.cts_correspondence (tenant_id, id, direction, form_data, cts_state, classification, from_party_id, external_ref, external_date, due_at, tags)
+       VALUES ($1, $2, 'incoming', jsonb_build_object('subject', $3::text), 'draft', $4, $5, $6, $7, $8, $9)`,
+      [tenantId, id, p.subject, p.classification, p.partyId, p.externalRef, p.externalDate, p.dueAt, [...new Set(p.tags)]],
+    );
+    const key = (x: Target) => ('unitId' in x ? `u:${x.unitId}` : `p:${'userId' in x ? x.userId : ''}`);
+    const toKeys = new Set(p.to.map(key));
+    if (p.cc.some((x) => toKeys.has(key(x)))) throw invalid('cts_cc_duplicate', 'Someone cannot be both a recipient and in CC');
+    await this.insertRecipients(id, [...p.to.map((x) => ['to', x] as [string, Target]), ...p.cc.map((x) => ['cc', x] as [string, Target])]);
+    // Out of draft: with no approval flow the CTS lifecycle sends it on (reference, deliveries).
+    await tx.query(`UPDATE app.task SET state = 'open' WHERE tenant_id = $1 AND id = $2`, [tenantId, id]);
+    return this.view(id);
+  }
+
+  /** Correspondence clerks register incoming letters and record dispatches for anyone. */
+  private async isClerk(): Promise<boolean> {
+    const { rows } = await currentTx().query<{ ok: boolean }>(`SELECT app.ctx_has_role('cts.registrar') OR app.ctx_has_role('cts.admin') AS ok`);
+    return rows[0]?.ok ?? false;
   }
 
   /**
@@ -516,7 +662,13 @@ export class CtsMemoService {
       subject: m.subject,
       date,
       // Until the first approval gives it its counter: the fixed part, with the counter left blank.
-      reference: m.referenceNo ?? (m.from.shortCode ? `\u200e${m.from.shortCode}/${m.documentDate.slice(0, 4)}/____\u200e` : ''),
+      reference:
+        m.referenceNo ??
+        (m.direction === 'outgoing'
+          ? `\u200eOUT/${m.documentDate.slice(0, 4)}/____\u200e`
+          : m.from.shortCode
+            ? `\u200e${m.from.shortCode}/${m.documentDate.slice(0, 4)}/____\u200e`
+            : ''),
       author: m.author.name,
       author_department: name(m.from),
       classification:
@@ -785,10 +937,12 @@ export class CtsMemoService {
       `SELECT c.id, t.number, t.state, coalesce(t.priority, dv.priority) AS priority, coalesce(t.short_description, dv.short_description) AS short_description,
               coalesce(t.opened_by, dv.opened_by) AS opened_by, coalesce(t.created_at, c.created_at) AS created_at,
               c.direction, c.cts_state, c.classification, c.document_date::text AS document_date, c.due_at, c.tags, c.reference_no, c.workflow_version_id,
-              c.form_data, c.from_unit_id, o.name AS unit_name, o.name_ar AS unit_name_ar, o.short_code AS unit_short_code
+              c.form_data, c.from_unit_id, o.name AS unit_name, o.name_ar AS unit_name_ar, o.short_code AS unit_short_code,
+              c.from_party_id, fp.name AS party_name, fp.name_ar AS party_name_ar, c.external_ref, c.external_date::text AS external_date
          FROM app.cts_correspondence c
          LEFT JOIN app.task t ON t.tenant_id = c.tenant_id AND t.id = c.id
          LEFT JOIN app.org_unit o ON o.tenant_id = c.tenant_id AND o.id = c.from_unit_id
+         LEFT JOIN app.cts_party fp ON fp.tenant_id = c.tenant_id AND fp.id = c.from_party_id
          -- A recipient cannot list the letter's task; their delivery task carries its author, priority and subject.
          LEFT JOIN LATERAL (
            SELECT dt.opened_by, dt.priority, dt.short_description FROM app.cts_delivery d
@@ -816,10 +970,16 @@ export class CtsMemoService {
       name_ar: string | null;
       read_at: Date | null;
       done_at: Date | null;
+      dispatched_at: Date | null;
+      dispatch_method: string | null;
+      dispatch_note: string;
+      dispatcher: string | null;
     }>(
       `SELECT r.kind, r.unit_id, r.user_id, r.party_id,
-              coalesce(o.name, u.display_name, p.name) AS name, coalesce(o.name_ar, p.name_ar) AS name_ar, d.read_at, d.done_at
+              coalesce(o.name, u.display_name, p.name) AS name, coalesce(o.name_ar, p.name_ar) AS name_ar, d.read_at, d.done_at,
+              r.dispatched_at, r.dispatch_method, r.dispatch_note, du.display_name AS dispatcher
          FROM app.cts_recipient r
+         LEFT JOIN app.app_user du ON du.tenant_id = r.tenant_id AND du.id = r.dispatched_by
          LEFT JOIN app.org_unit o ON o.tenant_id = r.tenant_id AND o.id = r.unit_id
          LEFT JOIN app.app_user u ON u.tenant_id = r.tenant_id AND u.id = r.user_id
          LEFT JOIN app.cts_party p ON p.tenant_id = r.tenant_id AND p.id = r.party_id
@@ -836,6 +996,10 @@ export class CtsMemoService {
       nameAr: r.name_ar,
       readAt: r.read_at?.toISOString() ?? null,
       doneAt: r.done_at?.toISOString() ?? null,
+      dispatch:
+        r.dispatched_at && r.dispatch_method
+          ? { at: r.dispatched_at.toISOString(), method: r.dispatch_method, note: r.dispatch_note, byName: r.dispatcher ?? '' }
+          : null,
     }));
   }
 

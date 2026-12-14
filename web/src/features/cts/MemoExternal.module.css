@@ -1,0 +1,42 @@
+.card {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+}
+
+.icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--mantine-radius-md);
+  background: var(--mantine-primary-color-light);
+  color: var(--mantine-primary-color-light-color);
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  padding-block: 8px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--app-border);
+}
+
+.muted {
+  flex: none;
+  color: var(--app-text-muted);
+}

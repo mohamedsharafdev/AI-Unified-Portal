@@ -2,6 +2,7 @@ import { Card, Group, Stack, Text, ThemeIcon, Title, UnstyledButton } from '@man
 import {
   IconBell,
   IconBuildingCommunity,
+  IconBuildingEstate,
   IconChartBar,
   IconFileText,
   IconHistory,
@@ -13,6 +14,7 @@ import {
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { useSession } from '../../app/session';
 import classes from '../Studio.module.css';
 
 interface AdminArea {
@@ -21,6 +23,8 @@ interface AdminArea {
   icon: ComponentType<{ size?: number; stroke?: number }>;
   /** Studio admins only; otherwise admins and auditors. */
   adminOnly?: boolean;
+  /** Shown to whoever holds this run-time role (a module's own admin screen). */
+  role?: string;
 }
 
 /** Administration areas of the Studio (one entry per screen; the order is the order on the Studio page). */
@@ -32,13 +36,15 @@ export const ADMIN_AREAS: AdminArea[] = [
   { key: 'notifications', to: '/studio/notifications', icon: IconBell, adminOnly: true },
   { key: 'settings', to: '/studio/settings', icon: IconBuildingCommunity, adminOnly: true },
   { key: 'memoTemplates', to: '/studio/memo-templates', icon: IconFileText, adminOnly: true },
+  { key: 'parties', to: '/studio/parties', icon: IconBuildingEstate, role: 'cts.admin' },
   { key: 'studioRoles', to: '/studio/roles', icon: IconShieldLock },
   { key: 'audit', to: '/studio/audit', icon: IconHistory },
 ];
 
 export function AdminTiles({ admin }: { admin: boolean }) {
   const { t } = useTranslation();
-  const areas = ADMIN_AREAS.filter((a) => admin || !a.adminOnly);
+  const { me } = useSession();
+  const areas = ADMIN_AREAS.filter((a) => (a.role ? me.roles.includes(a.role) : admin || !a.adminOnly));
   return (
     <Stack gap="sm" mt="xl" component="section" aria-labelledby="studio-admin">
       <Title order={2} size="h3" id="studio-admin">

@@ -1021,7 +1021,9 @@
       "settings": "Organisation settings",
       "settingsHint": "Name, logo and colour, web address, working week and holidays.",
       "memoTemplates": "Memo templates",
-      "memoTemplatesHint": "Your letterheads as Word files: who may use each, and the default."
+      "memoTemplatesHint": "Your letterheads as Word files: who may use each, and the default.",
+      "parties": "External parties",
+      "partiesHint": "Ministries, companies and banks for outgoing and incoming mail"
     },
     "people": {
       "title": "People",
@@ -2089,6 +2091,10 @@
       "platform_auditor": {
         "name": "Auditor",
         "hint": "Reads the audit trail and reports, changes nothing."
+      },
+      "cts_registrar": {
+        "name": "Incoming mail clerk",
+        "hint": "Registers incoming letters and records how outgoing ones were sent."
       }
     }
   },
@@ -2567,7 +2573,8 @@
       "people": "People",
       "nothing": "No department found",
       "placeholderBoth": "Add a department or a person…",
-      "placeholder": "Add a department…"
+      "placeholder": "Add a department…",
+      "parties": "External parties"
     },
     "priority": {
       "normal": "Normal",
@@ -2847,6 +2854,92 @@
       "hint": "The letterhead the memo is written on. It can change until the memo is written in Word.",
       "default": "default",
       "changed": "Template changed"
+    },
+    "external": {
+      "kind": "Memo type",
+      "internal": "Internal",
+      "outgoing": "External (outgoing)",
+      "toHint": "Ministries, companies and other parties from the list kept by the correspondence admin.",
+      "pickParty": "Choose a party",
+      "from": "Received from {{name}}",
+      "theirRef": "Their reference {{ref}}",
+      "theirDate": "dated {{date}}",
+      "dispatchTitle": "Delivery to external parties",
+      "waiting_one": "1 party still waiting for its copy",
+      "waiting_other": "{{count}} parties still waiting for their copy",
+      "allSent": "Every party has its copy",
+      "sentBy": "{{method}}, {{when}}, by {{name}}",
+      "sent": "Sent",
+      "notYet": "Not sent yet",
+      "record": "Record dispatch",
+      "recordFor": "Record dispatch to {{name}}",
+      "recordTitle": "How did it go to {{name}}?",
+      "method": "Sent by",
+      "methods": {
+        "email": "Email",
+        "hand": "By hand",
+        "post": "Post",
+        "courier": "Courier",
+        "other": "Other"
+      },
+      "on": "On",
+      "note": "Note",
+      "notePlaceholder": "Received by, tracking number…",
+      "recorded": "Dispatch to {{name}} recorded"
+    },
+    "incoming": {
+      "title": "Register an incoming letter",
+      "subtitle": "It goes to its recipients at once with an IN reference. Each finds it in their To-Do.",
+      "fromSection": "From",
+      "party": "External party",
+      "partyHint": "Not in the list? Ask the correspondence admin to add it.",
+      "ref": "Their reference",
+      "date": "Their date",
+      "toSection": "To",
+      "toHint": "Departments go to their head; people get it directly.",
+      "scan": "Scanned letter",
+      "scanHint": "PDF or images",
+      "scanPlaceholder": "Attach the scan",
+      "register": "Register and send",
+      "registered": "Letter registered and sent"
+    },
+    "parties": {
+      "title": "External parties",
+      "subtitle": "Who outgoing memos go to and incoming letters come from.",
+      "add": "Add a party",
+      "edit": "Edit party",
+      "search": "Find by name, short code or email",
+      "kind": "Type",
+      "allKinds": "All types",
+      "inUse": "In use",
+      "all": "All",
+      "count_one": "1 party",
+      "count_other": "{{count}} parties",
+      "noMatch": "No party matches.",
+      "empty": "No parties yet. Add the ministries, companies and banks you write to.",
+      "off": "Switched off",
+      "letters_one": "1 letter",
+      "letters_other": "{{count}} letters",
+      "editIt": "Edit {{name}}",
+      "saved": "{{name}} saved",
+      "added": "{{name}} added",
+      "name": "Name (English)",
+      "nameAr": "Name (Arabic)",
+      "shortCode": "Short code",
+      "shortCodeHint": "Like MOF, for finding it fast",
+      "email": "Email",
+      "contact": "Contact person",
+      "address": "Address",
+      "activeLabel": "In use",
+      "activeHint": "Switched off, it is no longer offered; letters that name it keep it.",
+      "kinds": {
+        "ministry": "Ministry",
+        "government": "Government body",
+        "company": "Company",
+        "bank": "Bank",
+        "court": "Court",
+        "other": "Other"
+      }
     }
   },
   "create": {
@@ -2857,6 +2950,8 @@
     "service": "Request a service",
     "serviceHint": "Every service in the Service Portal",
     "often": "You use often",
-    "delegate": "Delegate my approvals"
+    "delegate": "Delegate my approvals",
+    "incoming": "Register incoming letter",
+    "incomingHint": "A letter from a ministry, company or bank"
   }
 }

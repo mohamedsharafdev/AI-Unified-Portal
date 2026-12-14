@@ -68,6 +68,7 @@ import { AttachmentView } from './AttachmentView';
 import { MemoPreview } from './MemoPreview';
 import { MemoTemplatePick } from './MemoTemplatePick';
 import { type DirectAction, MemoWorkflow, type StudioWorkflow, type Transfer, TransferModal, type WorkflowChoice } from './MemoRoute';
+import { Dispatches, IncomingFrom } from './MemoExternal';
 import { RecipientPicker } from './RecipientPicker';
 import { type FileVersion, type MemoView, previewStamp, type Target } from './types';
 import { useRecipientCopy } from './useRecipientCopy';
@@ -84,10 +85,13 @@ type Patch = Partial<{
   documentDate: string;
   dueAt: string | null;
   tags: string[];
+  external: boolean;
 }>;
 
 const targets = (m: MemoView, kind: 'to' | 'cc'): Target[] =>
-  m.recipients.filter((r) => r.kind === kind).map((r) => (r.unitId ? { unitId: r.unitId } : { userId: r.userId! }));
+  m.recipients
+    .filter((r) => r.kind === kind)
+    .map((r): Target => (r.unitId ? { unitId: r.unitId } : r.partyId ? { partyId: r.partyId } : { userId: r.userId! }));
 
 /**
  * The memo page: the details on one side, the memo as it will be sent on the other, the approval
@@ -149,7 +153,8 @@ function MemoScreen({ m }: { m: MemoView }) {
   const [tracking, setTracking] = useState(false);
   // The preview shows the memo (-1) or one of its attachments; arrows on it step between them.
   const { files, scanning, add: addFiles } = useMemoFiles(m.id);
-  const [view, setView] = useState(-1);
+  // An incoming letter has no memo of ours: the scan (its first attachment) is shown first.
+  const [view, setView] = useState(m.direction === 'incoming' ? 0 : -1);
   // A linked memo shown in the preview instead of this one.
   const [linked, setLinked] = useState<MemoLink | null>(null);
   const [emailing, setEmailing] = useState(false);
@@ -178,6 +183,7 @@ function MemoScreen({ m }: { m: MemoView }) {
     documentDate: m.documentDate,
     dueAt: m.dueAt ? m.dueAt.slice(0, 10) : '',
     tags: m.tags,
+    external: m.direction === 'outgoing',
   }));
   const pending = useRef<Patch>({});
   // Saving the details: a moment after the last change, or at once before an action (send, transfer, sign).
@@ -263,7 +269,8 @@ function MemoScreen({ m }: { m: MemoView }) {
 
   const editable = m.editable;
   const draft = m.state === 'draft';
-  const fromName = (lng === 'ar' && m.from.nameAr) || m.from.name;
+  // Incoming: the party that sent it; otherwise the author's department.
+  const fromName = m.external ? (lng === 'ar' && m.external.nameAr) || m.external.name : (lng === 'ar' && m.from.nameAr) || m.from.name;
   // The preview changes with the saved details and the current Word version.
   const stamp = previewStamp(m, approval.data?.decisions.length);
 
@@ -543,7 +550,7 @@ function MemoScreen({ m }: { m: MemoView }) {
       {/* Approval stages only (CC is never here); the full picture is one click away. */}
       <Card className={classes.strip} padding="xs">
         <Group justify="space-between" wrap="nowrap" gap="sm">
-          <Group gap={8} wrap="nowrap" className={classes.stripRow}>
+          <Group gap={8} wrap="nowrap" className={classes.stripRow} tabIndex={0} role="group" aria-label={t('cts.track.path')}>
             <Group gap={6} className={classes.stripLabel} wrap="nowrap">
               <IconRoute size={16} aria-hidden />
               {t('cts.track.path')}
@@ -581,6 +588,9 @@ function MemoScreen({ m }: { m: MemoView }) {
         </Alert>
       )}
 
+      <IncomingFrom m={m} />
+      <Dispatches m={m} />
+
       {mine && (
         <Card className={classes.received} padding="sm" data-purpose={mine.purpose}>
           <Group justify="space-between" gap="sm">
@@ -615,6 +625,29 @@ function MemoScreen({ m }: { m: MemoView }) {
           </div>
           <Stack gap="md" p="md" className={classes.detailsBody}>
             {draft && <MemoTemplatePick memoId={m.id} editable={editable} />}
+            {m.direction !== 'incoming' && (editable || m.direction === 'outgoing') && (
+              <div>
+                <Text size="sm" fw={500} mb={4} id="memo-kind">
+                  {t('cts.external.kind')}
+                </Text>
+                <SegmentedControl
+                  fullWidth
+                  aria-labelledby="memo-kind"
+                  value={d.external ? 'outgoing' : 'internal'}
+                  onChange={(v) => {
+                    const external = v === 'outgoing';
+                    // Switching back to internal drops the parties; switching out keeps the copies.
+                    const keep = (xs: Target[]) => (external ? xs.filter((x) => !('unitId' in x)) : xs.filter((x) => !('partyId' in x)));
+                    change({ external, to: external ? [] : keep(d.to), cc: keep(d.cc) }, { external, to: external ? [] : keep(d.to), cc: keep(d.cc) });
+                  }}
+                  disabled={!editable}
+                  data={[
+                    { value: 'internal', label: t('cts.external.internal') },
+                    { value: 'outgoing', label: t('cts.external.outgoing') },
+                  ]}
+                />
+              </div>
+            )}
             <TextInput
               label={t('cts.details.from')}
               description={
@@ -628,18 +661,34 @@ function MemoScreen({ m }: { m: MemoView }) {
               required
               classNames={{ input: classes.locked }}
             />
-            <RecipientPicker
-              single
-              label={t('cts.details.to')}
-              required
-              value={d.to}
-              exclude={d.cc}
-              onChange={(to) => change({ to })}
-              // The department's manager is the one who acts on it, unless someone else is chosen.
-              onPick={(u) => u?.headUserId && change({ designatedUserId: u.headUserId })}
-              disabled={!editable}
-              placeholder={t('cts.pick.placeholder')}
-            />
+            {m.direction === 'incoming' ? (
+              <RecipientPicker people label={t('cts.details.to')} value={d.to} onChange={() => undefined} disabled />
+            ) : d.external ? (
+              <RecipientPicker
+                partiesOnly
+                label={t('cts.details.to')}
+                description={t('cts.external.toHint')}
+                required
+                value={d.to}
+                exclude={d.cc}
+                onChange={(to) => change({ to })}
+                disabled={!editable}
+                placeholder={t('cts.external.pickParty')}
+              />
+            ) : (
+              <RecipientPicker
+                single
+                label={t('cts.details.to')}
+                required
+                value={d.to}
+                exclude={d.cc}
+                onChange={(to) => change({ to })}
+                // The department's manager is the one who acts on it, unless someone else is chosen.
+                onPick={(u) => u?.headUserId && change({ designatedUserId: u.headUserId })}
+                disabled={!editable}
+                placeholder={t('cts.pick.placeholder')}
+              />
+            )}
             <UserPicker
               nameOnly
               label={t('cts.details.designated')}
@@ -658,6 +707,7 @@ function MemoScreen({ m }: { m: MemoView }) {
               }
               value={d.cc}
               people
+              parties={d.external}
               exclude={d.to}
               onChange={(cc) => change({ cc })}
               disabled={!editable}

@@ -36,6 +36,7 @@ const RequestPage = lazy(() =>
   })),
 );
 const MemoPage = lazy(() => import('../features/cts/MemoPage').then((m) => ({ default: m.MemoPage })));
+const IncomingPage = lazy(() => import('../features/cts/IncomingPage').then((m) => ({ default: m.IncomingPage })));
 const VerifyPage = lazy(() => import('../features/cts/VerifyPage').then((m) => ({ default: m.VerifyPage })));
 // The public check behind a memo's QR code: no sign-in.
 const verifyCode = /^\/verify\/([A-Za-z0-9_-]{1,64})\/?$/.exec(window.location.pathname)?.[1];
@@ -76,6 +77,7 @@ const DashboardPage = studio(() => import('../studio/admin/InsightsPages'), 'Das
 const ReportPage = studio(() => import('../studio/admin/InsightsPages'), 'ReportPage');
 const SettingsPage = studio(() => import('../studio/admin/SettingsPage'), 'SettingsPage');
 const MemoTemplatesPage = studio(() => import('../studio/admin/MemoTemplatesPage'), 'MemoTemplatesPage');
+const PartiesPage = studio(() => import('../studio/admin/PartiesPage'), 'PartiesPage');
 
 // One loading boundary for every screen sits around the page in the Layout: navigations run as
 // transitions, so the screen you are on stays until the next one is ready (no blank flash).
@@ -116,6 +118,7 @@ const routes = () =>
             { path: '/services/:code', element: page(<ServicePage />) },
             { path: '/drafts/:id', element: page(<DraftPage />) },
             { path: '/requests/:id', element: page(<RequestPage />) },
+            { path: '/memos/incoming', element: page(<IncomingPage />) },
             { path: '/memos/:id', element: page(<MemoPage />) },
             { path: '/tasks/inbox', element: page(<InboxPage />) },
             {
@@ -164,6 +167,7 @@ const routes = () =>
             { path: '/studio/reports/:app', element: page(<ReportPage />) },
             { path: '/studio/settings', element: page(<SettingsPage />) },
             { path: '/studio/memo-templates', element: page(<MemoTemplatesPage />) },
+            { path: '/studio/parties', element: page(<PartiesPage />) },
             { path: '*', element: <NotFound /> },
           ],
         },
