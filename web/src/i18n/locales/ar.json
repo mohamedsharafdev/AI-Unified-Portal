@@ -2157,7 +2157,10 @@
       "overdue": "متأخرة",
       "lateBy": "تجاوز الموعد {{time}}",
       "noneLate": "لا شيء متأخر.",
-      "oldest": "الأقدم انتظاراً: {{time}}"
+      "oldest": "الأقدم انتظاراً: {{time}}",
+      "showAll": "اعرض كل ما ينتظرك",
+      "showOverdue": "اعرض المتأخر فقط",
+      "openDecisions": "افتح قراراتك"
     },
     "bulk": {
       "select": "تحديد",
@@ -2209,6 +2212,21 @@
       "internal": "داخلي",
       "incoming": "وارد",
       "outgoing": "صادر"
+    },
+    "due": {
+      "overdue": "متأخر",
+      "near": "قرب موعده",
+      "onTime": "في الوقت"
+    },
+    "filters": {
+      "active": "الفلاتر على القائمة",
+      "remove": "إزالة الفلتر: {{name}}",
+      "showing_zero": "لا شيء معروض",
+      "showing_one": "عنصر واحد معروض",
+      "showing_two": "عنصران معروضان",
+      "showing_few": "{{count}} عناصر معروضة",
+      "showing_many": "{{count}} عنصرًا معروضًا",
+      "showing_other": "{{count}} عنصر معروض"
     }
   },
   "newRequest": {

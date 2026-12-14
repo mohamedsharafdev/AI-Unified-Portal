@@ -61,7 +61,7 @@ export function RequesterFigures({ now }: { now: number }) {
 
   return (
     <div className={classes.figures} role="region" aria-label={t('home.req.label')} tabIndex={0}>
-      <FigureTile label={t('home.fig.myOpen')} value={n(openItems.length)}>
+      <FigureTile label={t('home.fig.myOpen')} value={n(openItems.length)} to="/tasks/open">
         <StackBar
           parts={[
             { tone: 'warn', value: back.length },
@@ -75,7 +75,7 @@ export function RequesterFigures({ now }: { now: number }) {
           ]}
         />
       </FigureTile>
-      <FigureTile label={t('home.req.yourTurn')} value={n(back.length + drafts)}>
+      <FigureTile label={t('home.req.yourTurn')} value={n(back.length + drafts)} to={back.length === 0 && drafts > 0 ? '/tasks/draft' : '/tasks/open'}>
         {back[0] ? (
           <Link to={`/requests/${back[0].id}`} className={classes.lateCallout} data-tone="warn">
             <span className={classes.lateDot} aria-hidden />
@@ -91,7 +91,7 @@ export function RequesterFigures({ now }: { now: number }) {
         )}
         {drafts > 0 && <Legend items={[{ text: t('home.req.drafts', { count: drafts, n: n(drafts) }) }]} />}
       </FigureTile>
-      <FigureTile label={t('home.req.sentWeek')} value={n(week[6]!)} note={t('home.fig.today')}>
+      <FigureTile label={t('home.req.sentWeek')} value={n(week[6]!)} note={t('home.fig.today')} to="/tasks/open">
         <Columns values={week} />
         <Legend spread items={[{ text: weekday }, { text: t('home.fig.todayShort') }]} />
       </FigureTile>
@@ -99,6 +99,7 @@ export function RequesterFigures({ now }: { now: number }) {
         label={t('home.req.approvedMonth')}
         value={approvedPct === null ? '–' : `${n(approvedPct)}%`}
         note={month.length ? t('home.fig.ofTotal', { a: n(approved), b: n(month.length) }) : t('home.req.noneClosed')}
+        to="/tasks/completed"
       >
         <Meter percent={approvedPct ?? 0} />
         <Legend spread items={[{ tone: 'bad', text: t('home.req.rejected', { n: n(rejected) }) }, { text: t('home.req.approved', { n: n(approved) }) }]} />

@@ -16,7 +16,7 @@ import { StateBadge } from '../../components/StateBadge';
 import { useUserNames } from '../../components/useUserNames';
 import { CompletedCard, MyRequestsCard } from '../home/RequestCards';
 import { RequestView } from '../request/RequestPage';
-import { InboxFigures, urgencyOf } from './InboxFigures';
+import { InboxFigures, type Urgency, urgencyOf } from './InboxFigures';
 import { QuickOpenContext } from '../lists/quickOpen';
 import { RequesterFigures } from './RequesterFigures';
 import { StudioFigures, useStudioMaker } from './StudioFigures';
@@ -56,6 +56,9 @@ export function InboxPage() {
     if (hash === '#mine-requests') document.getElementById('mine-requests')?.scrollIntoView({ block: 'start' });
   }, [hash]);
   const filter = params.get('show') ?? 'all';
+  // The deadline filter, set from the figures above the list (overdue, near the deadline, on time).
+  const dueParam = params.get('due');
+  const due: Urgency | null = dueParam === 'overdue' || dueParam === 'near' || dueParam === 'onTime' ? dueParam : null;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState('');
   const wide = useMediaQuery('(min-width: 75em)', false, { getInitialValueInEffect: false });
@@ -159,6 +162,7 @@ export function InboxPage() {
     (i) =>
       (filter === 'all' || moduleOf(i.sysClassName) === filter) &&
       (direction === 'all' || directions[i.taskId] === direction) &&
+      (!due || (i.sla ? urgencyOf(i.sla, now) : 'onTime') === due) &&
       (!needle || i.number.toLowerCase().includes(needle) || i.title.toLowerCase().includes(needle) || nameOf(i.requestedBy).toLowerCase().includes(needle)),
   );
 
@@ -272,7 +276,16 @@ export function InboxPage() {
       {roleKnown && (
         <>
           {figSet === 'approvals' ? (
-            <InboxFigures approvals={approvals.data?.pages.flat() ?? []} assigned={tasks.data?.pages.flatMap((p) => p.items).length ?? 0} now={now} />
+            <InboxFigures
+              approvals={approvals.data?.pages.flat() ?? []}
+              assigned={tasks.data?.pages.flatMap((p) => p.items).length ?? 0}
+              now={now}
+              due={due}
+              onDue={(d) => {
+                setParam('due', d);
+                document.getElementById('inbox-waiting')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+            />
           ) : figSet === 'studio' ? (
             <StudioFigures me={studio.me} now={now} />
           ) : (
@@ -320,6 +333,23 @@ export function InboxPage() {
                 />
                 {filter === 'cts' && <CtsDirectionChips counts={directionCounts(ctsIds, directions)} value={direction} onChange={(v) => setParam('dir', v)} />}
               </Group>
+              {due && (
+                <Group gap="xs" className={classes.activeFilters} aria-label={t('inbox.filters.active')} role="group">
+                  <Button
+                    size="compact-sm"
+                    variant="light"
+                    radius="xl"
+                    rightSection={<IconX size={14} aria-hidden />}
+                    onClick={() => setParam('due', null)}
+                    aria-label={t('inbox.filters.remove', { name: t(`inbox.due.${due}`) })}
+                  >
+                    {t(`inbox.due.${due}`)}
+                  </Button>
+                  <Text size="sm" c="var(--app-text-muted)" aria-live="polite">
+                    {t('inbox.filters.showing', { count: shown.length })}
+                  </Text>
+                </Group>
+              )}
               {/* Choosing several only helps when there are several. */}
               {selectable.length > 1 && (
                 <Group gap="sm" className={classes.bulk} wrap="nowrap">

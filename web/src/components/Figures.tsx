@@ -1,4 +1,4 @@
-import { Card, Text } from '@mantine/core';
+import { Card, Text, UnstyledButton } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import classes from './Figures.module.css';
@@ -11,12 +11,19 @@ import classes from './Figures.module.css';
 
 export type Tone = 'bad' | 'warn' | 'brand' | 'muted';
 
-/** One figure in a tile: a label, a big number (with a quiet note beside it) and a picture below. Opens `to` when given. */
+/**
+ * One figure in a tile: a label, a big number (with a quiet note beside it) and a picture below.
+ * The whole tile opens `to`, or runs `onPick` (a filter, say) with `active` marking the picked
+ * one. Links and buttons inside the tile stay their own targets above it.
+ */
 export function FigureTile({
   label,
   value,
   note,
   to,
+  onPick,
+  active,
+  actionLabel,
   tone,
   children,
 }: {
@@ -24,6 +31,10 @@ export function FigureTile({
   value: ReactNode;
   note?: ReactNode;
   to?: string;
+  onPick?: () => void;
+  active?: boolean;
+  /** What the tile does, for screen readers ("Show the overdue ones"); defaults to the label. */
+  actionLabel?: string;
   /** bad: the figure itself is a warning (overdue work). */
   tone?: 'bad';
   children?: ReactNode;
@@ -40,12 +51,16 @@ export function FigureTile({
       {children}
     </>
   );
-  return to ? (
-    <Card component={Link} to={to} className={classes.tile} data-link>
+  const action = actionLabel ?? label;
+  return (
+    <Card className={classes.tile} data-link={to || onPick ? '' : undefined} data-active={active || undefined}>
+      {to ? (
+        <Link to={to} className={classes.cover} aria-label={action} />
+      ) : onPick ? (
+        <UnstyledButton className={classes.cover} onClick={onPick} aria-label={action} aria-pressed={active ?? false} />
+      ) : null}
       {body}
     </Card>
-  ) : (
-    <Card className={classes.tile}>{body}</Card>
   );
 }
 
@@ -84,16 +99,33 @@ export function Columns({ values }: { values: number[] }) {
   );
 }
 
-/** Keys under a figure. An entry without a tone is plain text (for scale ends such as "0%" and "Goal 90%"). */
-export function Legend({ items, spread }: { items: { tone?: Tone; text: string }[]; spread?: boolean }) {
+/**
+ * Keys under a figure. An entry without a tone is plain text (for scale ends such as "0%" and
+ * "Goal 90%"); an entry with `onPick` is a button of its own (filter by that part).
+ */
+export function Legend({ items, spread }: { items: { tone?: Tone; text: string; onPick?: () => void; active?: boolean; label?: string }[]; spread?: boolean }) {
   return (
     <span className={classes.legend} data-spread={spread ? '' : undefined}>
-      {items.map((x) => (
-        <span key={x.text}>
-          {x.tone && <i data-tone={x.tone} aria-hidden />}
-          {x.text}
-        </span>
-      ))}
+      {items.map((x) =>
+        x.onPick ? (
+          <UnstyledButton
+            key={x.text}
+            className={classes.legendPick}
+            onClick={x.onPick}
+            aria-pressed={x.active ?? false}
+            aria-label={x.label}
+            data-active={x.active || undefined}
+          >
+            {x.tone && <i data-tone={x.tone} aria-hidden />}
+            {x.text}
+          </UnstyledButton>
+        ) : (
+          <span key={x.text}>
+            {x.tone && <i data-tone={x.tone} aria-hidden />}
+            {x.text}
+          </span>
+        ),
+      )}
     </span>
   );
 }

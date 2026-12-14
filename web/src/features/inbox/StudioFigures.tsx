@@ -52,7 +52,7 @@ export function StudioFigures({ me: studioMe, now }: { me?: StudioMe; now: numbe
 
   return (
     <div className={classes.figures} role="region" aria-label={t('home.studio.label')} tabIndex={0}>
-      <FigureTile label={t('home.studio.designing')} value={n(designing.length + back.length)}>
+      <FigureTile label={t('home.studio.designing')} value={n(designing.length + back.length)} to="/studio">
         <StackBar
           parts={[
             { tone: 'warn', value: back.length },
@@ -66,7 +66,7 @@ export function StudioFigures({ me: studioMe, now }: { me?: StudioMe; now: numbe
           ]}
         />
       </FigureTile>
-      <FigureTile label={t('home.studio.toReview')} value={n(toReview.length)}>
+      <FigureTile label={t('home.studio.toReview')} value={n(toReview.length)} to="/studio">
         {first ? (
           <Link to={`/studio/changes/${first.id}`} className={classes.lateCallout} data-tone="warn">
             <span className={classes.lateDot} aria-hidden />
@@ -79,10 +79,10 @@ export function StudioFigures({ me: studioMe, now }: { me?: StudioMe; now: numbe
           <Legend items={[{ text: t('home.studio.nothingToReview') }]} />
         )}
       </FigureTile>
-      <FigureTile label={t('home.studio.inReview')} value={n(myInReview.length)}>
+      <FigureTile label={t('home.studio.inReview')} value={n(myInReview.length)} to="/studio">
         <Legend items={[{ text: myInReview.length ? t('home.studio.waitingPublisher') : t('home.studio.noneSent') }]} />
       </FigureTile>
-      <FigureTile label={t('home.studio.live')} value={n(live)} note={t('home.studio.publishedMonth', { n: n(publishedMonth) })}>
+      <FigureTile label={t('home.studio.live')} value={n(live)} note={t('home.studio.publishedMonth', { n: n(publishedMonth) })} to="/studio">
         <Link to="/studio" className={classes.figLink}>
           {t('home.studio.open')}
         </Link>

@@ -2090,7 +2090,10 @@
       "overdue": "Overdue",
       "lateBy": "{{time}} past the deadline",
       "noneLate": "Nothing is late.",
-      "oldest": "Oldest waiting: {{time}}"
+      "oldest": "Oldest waiting: {{time}}",
+      "showAll": "Show everything waiting",
+      "showOverdue": "Show only the overdue ones",
+      "openDecisions": "Open your decisions"
     },
     "bulk": {
       "select": "Select",
@@ -2142,6 +2145,17 @@
       "internal": "Internal",
       "incoming": "Incoming",
       "outgoing": "Outgoing"
+    },
+    "due": {
+      "overdue": "Overdue",
+      "near": "Near the deadline",
+      "onTime": "On time"
+    },
+    "filters": {
+      "active": "Filters on the list",
+      "remove": "Remove filter: {{name}}",
+      "showing_one": "{{count}} shown",
+      "showing_other": "{{count}} shown"
     }
   },
   "newRequest": {

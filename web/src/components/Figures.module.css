@@ -1,4 +1,5 @@
 .tile {
+  position: relative;
   display: grid;
   gap: 10px;
   align-content: start;
@@ -16,9 +17,58 @@
     }
   }
 
+  &[data-active] {
+    box-shadow:
+      0 0 0 2px var(--mantine-color-brand-6),
+      var(--mantine-shadow-sm);
+  }
+
+  /* Targets inside the tile sit above its cover. */
+  & a:not(.cover),
+  & button:not(.cover) {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+/* The whole tile as one target (a link or a button); its focus ring is the tile's. */
+.cover {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  cursor: pointer;
+
   &:focus-visible {
     outline: 2px solid var(--mantine-color-brand-6);
     outline-offset: 2px;
+  }
+}
+
+/* A legend entry that filters: a quiet pill that fills when picked. */
+.legendPick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline: -4px;
+  padding: 2px 6px;
+  border-radius: var(--mantine-radius-xl);
+  font-size: inherit;
+  color: inherit;
+
+  @mixin hover {
+    background: var(--app-nav-active-bg);
+  }
+
+  &[data-active] {
+    background: var(--app-nav-active-bg);
+    color: var(--mantine-color-brand-7);
+    font-weight: 600;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 1px;
   }
 }
 

@@ -19,7 +19,21 @@ export const urgencyOf = (i: Pick<InboxItem, 'slaDueAt' | 'slaWarningAt'>, now: 
  * The Inbox's four figures: what waits (by deadline), what is late (the latest named),
  * your decisions this week, and how many you decided on time this month.
  */
-export function InboxFigures({ approvals, assigned, now }: { approvals: InboxItem[]; assigned: number; now: number }) {
+export function InboxFigures({
+  approvals,
+  assigned,
+  now,
+  due,
+  onDue,
+}: {
+  approvals: InboxItem[];
+  assigned: number;
+  now: number;
+  /** The deadline filter on the list below, if any. */
+  due: Urgency | null;
+  /** Filters the list below (null shows everything). */
+  onDue: (d: Urgency | null) => void;
+}) {
   const { t } = useTranslation();
   const { api, language } = useSession();
   const tz = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
@@ -40,7 +54,7 @@ export function InboxFigures({ approvals, assigned, now }: { approvals: InboxIte
 
   return (
     <div className={classes.figures} role="region" aria-label={t('inbox.tile.label')} tabIndex={0}>
-      <FigureTile label={t('home.fig.waiting')} value={n(waiting)}>
+      <FigureTile label={t('home.fig.waiting')} value={n(waiting)} onPick={() => onDue(null)} actionLabel={t('inbox.tile.showAll')}>
         <StackBar
           parts={[
             { tone: 'bad', value: split.overdue },
@@ -50,13 +64,20 @@ export function InboxFigures({ approvals, assigned, now }: { approvals: InboxIte
         />
         <Legend
           items={[
-            { tone: 'bad', text: t('home.fig.overdue', { n: n(split.overdue) }) },
-            { tone: 'warn', text: t('home.fig.near', { n: n(split.near) }) },
-            { tone: 'brand', text: t('home.fig.onTime', { n: n(split.onTime) }) },
+            { tone: 'bad', text: t('home.fig.overdue', { n: n(split.overdue) }), onPick: () => onDue('overdue'), active: due === 'overdue' },
+            { tone: 'warn', text: t('home.fig.near', { n: n(split.near) }), onPick: () => onDue('near'), active: due === 'near' },
+            { tone: 'brand', text: t('home.fig.onTime', { n: n(split.onTime) }), onPick: () => onDue('onTime'), active: due === 'onTime' },
           ]}
         />
       </FigureTile>
-      <FigureTile label={t('inbox.tile.overdue')} value={n(split.overdue)} tone={split.overdue ? 'bad' : undefined}>
+      <FigureTile
+        label={t('inbox.tile.overdue')}
+        value={n(split.overdue)}
+        tone={split.overdue ? 'bad' : undefined}
+        onPick={() => onDue(due === 'overdue' ? null : 'overdue')}
+        active={due === 'overdue'}
+        actionLabel={t('inbox.tile.showOverdue')}
+      >
         {late[0] ? (
           <Link to={`/requests/${late[0].taskId}`} className={classes.lateCallout}>
             <span className={classes.lateDot} aria-hidden />
@@ -72,7 +93,13 @@ export function InboxFigures({ approvals, assigned, now }: { approvals: InboxIte
         )}
         {oldest && <Legend items={[{ text: t('inbox.tile.oldest', { time: duration(now - Date.parse(oldest), language) }) }]} />}
       </FigureTile>
-      <FigureTile label={t('home.fig.week')} value={d ? n(week.at(-1)?.count ?? 0) : '–'} note={t('home.fig.today')}>
+      <FigureTile
+        label={t('home.fig.week')}
+        value={d ? n(week.at(-1)?.count ?? 0) : '–'}
+        note={t('home.fig.today')}
+        to="/tasks/actions"
+        actionLabel={t('inbox.tile.openDecisions')}
+      >
         <Columns values={week.map((x) => x.count)} />
         <Legend spread items={[{ text: week[0] ? weekday(week[0].date) : '' }, { text: t('home.fig.todayShort') }]} />
       </FigureTile>
@@ -80,6 +107,8 @@ export function InboxFigures({ approvals, assigned, now }: { approvals: InboxIte
         label={t('home.fig.onTimeMonth')}
         value={onTimePct === null ? '–' : `${n(onTimePct)}%`}
         note={d && d.month.withDeadline ? t('home.fig.ofTotal', { a: n(d.month.onTime), b: n(d.month.withDeadline) }) : t('home.fig.noDeadlines')}
+        to="/tasks/actions"
+        actionLabel={t('inbox.tile.openDecisions')}
       >
         <Meter percent={onTimePct ?? 0} goal={ON_TIME_GOAL} />
         <Legend spread items={[{ text: `${n(0)}%` }, { text: t('home.fig.goal', { n: n(ON_TIME_GOAL) }) }]} />
