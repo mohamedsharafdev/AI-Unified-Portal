@@ -59,7 +59,8 @@ test('Internal memo: write, approve from the inbox, official number, delivered f
   // The decision is one bar at the foot of the memo; the path above marks the step it is on.
   await expect(omar.getByRole('listitem').and(omar.locator('[aria-current="step"]'))).toContainText('Line manager');
   await omar.getByRole('button', { name: /^Approve$/ }).click();
-  await expect(omar.getByRole('button', { name: /^Approve$/ })).toHaveCount(0);
+  // Decided: back on the inbox, and the quick view of that memo is gone with it.
+  await expect(omar).toHaveURL(/\/tasks\/inbox$/);
 
   // Then the head of Sales (Faisal), from the memo page.
   const faisal = await signIn(browser, 'faisal', 'en');
@@ -104,5 +105,6 @@ test('Internal memo: write, approve from the inbox, official number, delivered f
   await sara.waitForURL(/\/memos\//);
   await expect(sara.getByText('Sent to you for action')).toBeVisible();
   await sara.getByRole('button', { name: 'Mark as done' }).click();
-  await expect(sara.getByText(/^Done on /)).toBeVisible();
+  // Marked done: back where she came from, not left on the memo.
+  await expect(sara).toHaveURL(/\/tasks\/inbox$/);
 });

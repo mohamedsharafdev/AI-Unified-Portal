@@ -2499,7 +2499,7 @@
       "onSend": "Gets it when sent",
       "whoLater": "Decided when it reaches this stage",
       "returnedTo": "Returned to {{name}}",
-      "revising": "Returned to them to correct",
+      "revising": "Back with the author to correct",
       "planned": "Starts when sent"
     },
     "attach": {

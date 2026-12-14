@@ -148,10 +148,10 @@ test('End to end: add an employee, design the service and flow, request, approve
   // The designer picks who reviews it.
   await huda.getByPlaceholder('Choose who reviews it').click();
   await huda.getByRole('option', { name: /Sara Khalil/ }).click();
-  await huda.getByRole('button', { name: 'Send for review', exact: true }).click();
-  await expect(huda.getByText('No problems found. Ready for review.')).toBeVisible();
-  await expect(huda.getByText('Waiting for review')).toBeVisible();
   const changeUrl = new URL(huda.url()).pathname;
+  await huda.getByRole('button', { name: 'Send for review', exact: true }).click();
+  // Sent: back on the application's page, not left in the designer.
+  await huda.waitForURL(/\/studio\/apps\//);
   const sara = await signIn(browser, 'sara', 'en');
   await go(sara, changeUrl);
   await sara.getByRole('link', { name: 'Review and publish' }).click();

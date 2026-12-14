@@ -198,7 +198,7 @@ export function InboxPage() {
   // decision); below the wide breakpoint the CSS stacks it under the list.
   const paneOpen = !!openId;
   // What was open here is no longer waiting (approved, returned, marked done): the quick view closes with it.
-  const listed = !approvals.isPending && !tasks.isPending && !approvals.isFetching && !tasks.isFetching && !moreWaiting;
+  const listed = !approvals.isPending && !tasks.isPending && !approvals.isFetching && !tasks.isFetching;
   // Only what was seen waiting can leave it: a request opened from "My requests" was never in this list.
   const [seenWaiting, setSeenWaiting] = useState<string | null>(null);
   const inList = !!openId && waiting.some((i) => i.taskId === openId);

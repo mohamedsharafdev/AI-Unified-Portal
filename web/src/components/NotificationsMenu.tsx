@@ -109,6 +109,8 @@ export function NotificationsMenu() {
   const ctsIds = [
     ...(approvals.data ?? []).map((i) => ({ id: i.taskId, c: i.sysClassName })),
     ...(todo.data?.items ?? []).map((i) => ({ id: i.id, c: i.sysClassName })),
+    ...(done.data?.items ?? []).map((i) => ({ id: i.id, c: i.sysClassName })),
+    ...(mineOpen.data?.items ?? []).map((i) => ({ id: i.id, c: i.sysClassName })),
   ]
     .filter((x) => x.c.startsWith('cts_'))
     .map((x) => x.id);
@@ -146,7 +148,7 @@ export function NotificationsMenu() {
         key: `d:${i.id}`,
         kind: state === 'rejected' ? 'rejected' : state === 'approved' ? 'approved' : 'finished',
         href: `/requests/${i.id}`,
-        number: i.number ?? '',
+        number: numberOf(i.id, i.number),
         title: i.shortDescription,
         who: null,
         at: i.closedAt ?? i.updatedAt,
@@ -158,7 +160,7 @@ export function NotificationsMenu() {
         key: `r:${i.id}:${i.updatedAt}`,
         kind: 'returned',
         href: `/requests/${i.id}`,
-        number: i.number ?? '',
+        number: numberOf(i.id, i.number),
         title: i.shortDescription,
         who: null,
         at: i.updatedAt,

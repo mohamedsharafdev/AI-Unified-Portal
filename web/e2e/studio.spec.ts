@@ -103,12 +103,15 @@ test('Studio: build, check, review and publish a new service; it appears under S
   // The designer picks who reviews it.
   await huda.getByPlaceholder('Choose who reviews it').click();
   await huda.getByRole('option', { name: /Sara Khalil/ }).click();
+  const changeUrl = new URL(huda.url()).pathname + new URL(huda.url()).search;
   await huda.getByRole('button', { name: 'Send for review', exact: true }).click();
+  // Sent: back on the application's page, not left in the designer.
+  await huda.waitForURL(/\/studio\/apps\//);
+  await go(huda, changeUrl);
   await expect(huda.getByText('Waiting for review')).toBeVisible();
   await expect(huda.getByText('No problems found. Ready for review.')).toBeVisible();
   await shot(huda, 's07-sent-for-review');
   await expectAccessible(huda, 'review step');
-  const changeUrl = new URL(huda.url()).pathname + new URL(huda.url()).search;
 
   // Publisher: someone else reviews and publishes.
   const sara = await signIn(browser, 'sara', 'en');
