@@ -641,7 +641,13 @@ function MemoScreen({ m }: { m: MemoView }) {
               disabled={!editable}
               placeholder={t('cts.pick.placeholder')}
             />
-            <UserPicker label={t('cts.details.designated')} value={d.designatedUserId} onChange={(v) => change({ designatedUserId: v })} disabled={!editable} />
+            <UserPicker
+              nameOnly
+              label={t('cts.details.designated')}
+              value={d.designatedUserId}
+              onChange={(v) => change({ designatedUserId: v })}
+              disabled={!editable}
+            />
             <RecipientPicker
               label={
                 <Group gap={8} component="span">

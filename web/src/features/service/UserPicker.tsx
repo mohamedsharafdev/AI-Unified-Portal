@@ -19,6 +19,7 @@ export function UserPicker({
   id,
   name,
   exclude = [],
+  nameOnly = false,
 }: {
   value: string | null;
   onChange: (id: string | null) => void;
@@ -30,6 +31,8 @@ export function UserPicker({
   id?: string;
   name?: string;
   exclude?: string[];
+  /** The field shows the name alone (the memo's designated person); the list adds the email to tell people apart. */
+  nameOnly?: boolean;
 }) {
   const { t } = useTranslation();
   const api = useApi();
@@ -44,7 +47,9 @@ export function UserPicker({
   });
   // The field always shows the name alone (it must not change when the search results do); the list adds the email to tell people apart.
   const emails = new Map((results.data ?? []).map((u) => [u.id, u.email]));
-  const data = (results.data ?? []).filter((u) => !exclude.includes(u.id)).map((u) => ({ value: u.id, label: u.displayName }));
+  const data = (results.data ?? [])
+    .filter((u) => !exclude.includes(u.id))
+    .map((u) => ({ value: u.id, label: nameOnly ? u.displayName : `${u.displayName} · ${u.email}` }));
   if (value && !data.some((d) => d.value === value)) data.unshift({ value, label: nameOf(value) });
 
   return (
@@ -64,18 +69,22 @@ export function UserPicker({
       searchValue={search}
       onSearchChange={setSearch}
       filter={({ options }) => options}
-      renderOption={({ option }) => (
-        <Group gap={8} wrap="nowrap" justify="space-between" w="100%">
-          <Text size="sm" truncate="end">
-            <bdi>{option.label}</bdi>
-          </Text>
-          {emails.get(option.value) && (
-            <Text size="xs" c="var(--app-text-muted)" truncate="end" data-ltr-number>
-              {emails.get(option.value)}
-            </Text>
-          )}
-        </Group>
-      )}
+      renderOption={
+        nameOnly
+          ? ({ option }) => (
+              <Group gap={8} wrap="nowrap" justify="space-between" w="100%">
+                <Text size="sm" truncate="end">
+                  <bdi>{option.label}</bdi>
+                </Text>
+                {emails.get(option.value) && (
+                  <Text size="xs" c="var(--app-text-muted)" truncate="end" data-ltr-number>
+                    {emails.get(option.value)}
+                  </Text>
+                )}
+              </Group>
+            )
+          : undefined
+      }
       placeholder={t('form.userPlaceholder')}
       nothingFoundMessage={q.length >= 2 && !results.isFetching ? '—' : undefined}
       rightSection={results.isFetching ? <Loader size={14} /> : undefined}
