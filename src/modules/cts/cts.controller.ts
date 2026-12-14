@@ -83,6 +83,12 @@ export class CtsController {
     return this.memos.transfer(id, body);
   }
 
+  /** Memos and cases to link, found by any part of their number, reference or title. */
+  @Get('link-search')
+  linkSearch(@Query('q') q?: string, @Query('memo') memo?: string) {
+    return this.memos.linkSearch(q ?? '', memo && /^[0-9a-f-]{36}$/i.test(memo) ? memo : undefined);
+  }
+
   /** Memos and cases linked to the memo (both ways); link one; remove a link made here. */
   @Get('letters/:id/links')
   links(@Param('id', ParseUUIDPipe) id: string) {

@@ -131,7 +131,7 @@ export function TransferModal({
           value={x.people}
           onChange={(people) => setX({ ...x, people })}
         />
-        <RecipientPicker label={t('cts.details.cc')} value={x.cc} onChange={(cc) => setX({ ...x, cc })} placeholder={t('cts.pick.placeholder')} />
+        <RecipientPicker people label={t('cts.details.cc')} value={x.cc} onChange={(cc) => setX({ ...x, cc })} placeholder={t('cts.pick.placeholderBoth')} />
         <Select
           label={t('cts.route.purposeLabel')}
           required

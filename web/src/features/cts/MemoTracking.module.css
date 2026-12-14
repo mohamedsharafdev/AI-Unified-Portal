@@ -126,6 +126,8 @@
   }
 
   &[data-tone='next'] {
+    --tone: var(--app-border-strong);
+
     border-style: dashed;
     border-top-style: solid;
     background: color-mix(in srgb, var(--app-surface) 70%, transparent);
@@ -174,6 +176,12 @@
   .card[data-tone='next'] & {
     color: var(--app-text-muted);
   }
+}
+
+/* Not their turn yet: the whole card steps back, grey. */
+.card[data-tone='next'] .who {
+  opacity: 0.6;
+  filter: grayscale(1);
 }
 
 .when {

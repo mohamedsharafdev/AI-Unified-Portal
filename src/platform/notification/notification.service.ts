@@ -145,6 +145,9 @@ export class NotificationService {
       )
     ).rows[0];
     if (!task) return 0;
+    // An item known by an official reference (a memo) is named by it, not by its task number.
+    const reference = (await tx.query<{ ref: string | null }>(`SELECT app.task_reference($1, $2) AS ref`, [tenantId, taskId])).rows[0]?.ref;
+    if (reference) task.number = reference;
     const cfg = await tx.query<{ notifications_enabled: boolean }>(
       `SELECT notifications_enabled FROM app.class_config WHERE tenant_id = $1 AND sys_class_name = $2`,
       [tenantId, task.sys_class_name],

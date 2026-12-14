@@ -46,10 +46,14 @@ describe('docx engine', () => {
   });
 
   it('appends the approvals table at the bottom of the last page: name, department, and date with time in one cell', () => {
-    const out = renderDocx(minimalDocx(['Body']), {}, table([
-      { stage: 'Manager', name: 'Omar Haddad', department: 'Sales', date: '10 Dec 2026', time: '09:15' },
-      { stage: 'Finance', name: 'Sara Khalil', department: 'Finance', date: '10 Dec 2026', time: '10:00' },
-    ]));
+    const out = renderDocx(
+      minimalDocx(['Body']),
+      {},
+      table([
+        { stage: 'Manager', name: 'Omar Haddad', department: 'Sales', date: '10 Dec 2026', time: '09:15' },
+        { stage: 'Finance', name: 'Sara Khalil', department: 'Finance', date: '10 Dec 2026', time: '10:00' },
+      ]),
+    );
     const xml = strFromU8(unzipSync(out)['word/document.xml']!);
     expect(xml.indexOf('<w:tbl>')).toBeLessThan(xml.lastIndexOf('<w:sectPr'));
     expect(xml).toContain('w:tblpYSpec="bottom"');
@@ -60,10 +64,14 @@ describe('docx engine', () => {
     expect(xml).not.toContain('<w:drawing>');
   });
 
-  it('uses the letter\'s own font in the table', () => {
+  it("uses the letter's own font in the table", () => {
     const files = unzipSync(minimalDocx(['Body']));
-    files['word/document.xml'] = strToU8(strFromU8(files['word/document.xml']!).replace('<w:r>', '<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/></w:rPr>'));
-    const xml = strFromU8(unzipSync(renderDocx(zipSync(files), {}, table([{ stage: '', name: 'Omar', department: '', date: 'd', time: 't' }])))['word/document.xml']!);
+    files['word/document.xml'] = strToU8(
+      strFromU8(files['word/document.xml']!).replace('<w:r>', '<w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/></w:rPr>'),
+    );
+    const xml = strFromU8(
+      unzipSync(renderDocx(zipSync(files), {}, table([{ stage: '', name: 'Omar', department: '', date: 'd', time: 't' }])))['word/document.xml']!,
+    );
     expect(xml.match(/<w:rFonts w:ascii="Calibri"/g)!.length).toBeGreaterThan(3);
   });
 
@@ -80,5 +88,21 @@ describe('docx engine', () => {
     const files = unzipSync(minimalDocx(['x']));
     files['word/vbaProject.bin'] = new Uint8Array([1]);
     expect(() => readPlaceholders(zipSync(files))).toThrow(/macros/);
+  });
+
+  it('prints the subject in bold, in its own run, keeping the words around it as the template has them', () => {
+    const files = unzipSync(minimalDocx(['x']));
+    const xml = strFromU8(files['word/document.xml']!).replace(
+      /<w:p><w:r><w:t xml:space="preserve">x<\/w:t><\/w:r><\/w:p>/,
+      '<w:p><w:r><w:rPr><w:rFonts w:ascii="Arial"/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">Subject: {{subject}} (end) {{from}}</w:t></w:r></w:p>',
+    );
+    files['word/document.xml'] = strToU8(xml);
+    const out = strFromU8(unzipSync(renderDocx(zipSync(files), { subject: 'Budget & plan', from: 'Finance' }))['word/document.xml']!);
+    // Bold run: fonts first, then bold, then the rest of the run's properties.
+    expect(out).toContain('<w:rPr><w:rFonts w:ascii="Arial"/><w:b/><w:bCs/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">Budget &amp; plan</w:t></w:r>');
+    // The label before it and the words after it are not bold; other values are not bold.
+    expect(out).toContain('<w:t xml:space="preserve">Subject: </w:t></w:r><w:r><w:rPr><w:rFonts');
+    expect(out).toContain('<w:t xml:space="preserve"> (end) Finance</w:t>');
+    expect(bodyText(renderDocx(zipSync(files), { subject: 'Budget', from: 'F' }))).toContain('Subject: Budget (end) F');
   });
 });

@@ -197,6 +197,13 @@ export function InboxPage() {
   // Once open, the pane stays mounted whatever the width (a resize must not throw away a half-typed
   // decision); below the wide breakpoint the CSS stacks it under the list.
   const paneOpen = !!openId;
+  // What was open here is no longer waiting (approved, returned, marked done): the quick view closes with it.
+  const listed = !approvals.isPending && !tasks.isPending && !approvals.isFetching && !tasks.isFetching && !moreWaiting;
+  const gone = !!openId && listed && !waiting.some((i) => i.taskId === openId);
+  useEffect(() => {
+    if (gone) setParam('open', null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gone]);
 
   const { pending, decide: decideNow, undo, rejectKey, setRejectKey } = useQuickDecisions();
   const decide = useCallback(

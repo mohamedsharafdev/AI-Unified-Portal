@@ -2368,6 +2368,7 @@
       "departments": "Departments",
       "people": "People",
       "nothing": "No department found",
+      "placeholderBoth": "Add a department or a person…",
       "placeholder": "Add a department…"
     },
     "priority": {
@@ -2398,6 +2399,8 @@
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
       "latest": "Latest",
+      "typeWord": "Word file",
+      "typePdf": "PDF file",
       "attachments_one": "{{count}} attachment",
       "attachments_other": "{{count}} attachments",
       "updating": "Updating…"
@@ -2494,7 +2497,10 @@
       "read": "Read",
       "unread": "Not opened yet",
       "onSend": "Gets it when sent",
-      "whoLater": "Decided when it reaches this stage"
+      "whoLater": "Decided when it reaches this stage",
+      "returnedTo": "Returned to {{name}}",
+      "revising": "Returned to them to correct",
+      "planned": "Starts when sent"
     },
     "attach": {
       "title": "Attachments and links",

@@ -55,7 +55,17 @@ const parts = (files: Files) =>
 export const xmlEscape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const xmlUnescape = (s: string) =>
   s.replace(/&(lt|gt|quot|apos|amp|#\d+|#x[0-9a-fA-F]+);/g, (_, e: string) =>
-    e === 'lt' ? '<' : e === 'gt' ? '>' : e === 'quot' ? '"' : e === 'apos' ? "'" : e === 'amp' ? '&' : String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1))),
+    e === 'lt'
+      ? '<'
+      : e === 'gt'
+        ? '>'
+        : e === 'quot'
+          ? '"'
+          : e === 'apos'
+            ? "'"
+            : e === 'amp'
+              ? '&'
+              : String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1))),
   );
 
 interface TextNode {
@@ -101,6 +111,17 @@ const runText = (s: string) =>
     .map((l) => xmlEscape(l))
     .join('</w:t><w:br/><w:t xml:space="preserve">');
 
+/** Values the memo prints in bold, whatever the template's own run looks like (the subject). */
+const BOLD_VALUES = new Set(['subject']);
+
+/** A run's properties with bold added, in the schema's order (after the style and fonts, before the rest). */
+function boldRPr(rPr: string): string {
+  if (/<w:b\/>|<w:b /.test(rPr)) return rPr;
+  if (!rPr) return '<w:rPr><w:b/><w:bCs/></w:rPr>';
+  const lead = /^<w:rPr>(?:<w:rStyle\b[^>]*\/>)?(?:<w:rFonts\b[^>]*\/>)?/.exec(rPr)![0];
+  return `${lead}<w:b/><w:bCs/>${rPr.slice(lead.length)}`;
+}
+
 function fill(xml: string, values: Record<string, string>): string {
   const { nodes, text, offsets } = scan(xml);
   if (!nodes.length) return xml;
@@ -132,8 +153,8 @@ function fill(xml: string, values: Record<string, string>): string {
       for (let i = a + 1; i < b; i++) next[i] = '';
       next[b] = next[b]!.slice(to - offsets[b]!);
     }
-    // Mark the spot; the value is put in after escaping.
-    next[a] = next[a]!.replace('\uE000', `\uE001${encodeURIComponent(value)}\uE002`);
+    // Mark the spot (b: bold, n: as the template has it); the value is put in after escaping.
+    next[a] = next[a]!.replace('\uE000', `\uE001${BOLD_VALUES.has(m[1]!.trim()) ? 'b' : 'n'}${encodeURIComponent(value)}\uE002`);
   }
   let out = '';
   let last = 0;
@@ -144,7 +165,14 @@ function fill(xml: string, values: Record<string, string>): string {
       out += xml.slice(n.start, n.end);
       return;
     }
-    const body = xmlEscape(next[i]!).replace(/\uE001([^\uE002]*)\uE002/g, (_, v: string) => runText(decodeURIComponent(v)));
+    // The run this text sits in (its properties are kept by a bold value's own run).
+    const runAt = Math.max(xml.lastIndexOf('<w:r>', n.start), xml.lastIndexOf('<w:r ', n.start));
+    const rPr = /<w:rPr>[\s\S]*?<\/w:rPr>/.exec(xml.slice(runAt, n.start))?.[0] ?? '';
+    const body = xmlEscape(next[i]!).replace(/\uE001([bn])([^\uE002]*)\uE002/g, (_, kind: string, v: string) => {
+      const text = runText(decodeURIComponent(v));
+      // A bold value is its own run, so the words around it keep the template's look.
+      return kind === 'b' ? `</w:t></w:r><w:r>${boldRPr(rPr)}<w:t xml:space="preserve">${text}</w:t></w:r><w:r>${rPr}<w:t xml:space="preserve">` : text;
+    });
     out += `<w:t xml:space="preserve">${body}</w:t>`;
   });
   return out + xml.slice(last);
@@ -187,10 +215,7 @@ function signatureTableXml(t: SignatureTable, fonts = ''): string {
     `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${head ? '<w:shd w:val="clear" w:color="auto" w:fill="EEF3F2"/>' : ''}<w:vAlign w:val="center"/></w:tcPr>${content}</w:tc>`;
   const para = (inner: string, center = false) => `<w:p>${pPr(center ? '<w:jc w:val="center"/>' : '')}${inner}</w:p>`;
   const border = (side: string) => `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="9AA7A5"/>`;
-  const head =
-    `<w:tr><w:trPr><w:tblHeader/></w:trPr>` +
-    cols.map((c) => cell(c.w, para(run(t.columns[c.key], true), true), true)).join('') +
-    `</w:tr>`;
+  const head = `<w:tr><w:trPr><w:tblHeader/></w:trPr>` + cols.map((c) => cell(c.w, para(run(t.columns[c.key], true), true), true)).join('') + `</w:tr>`;
   const rows = t.rows.length
     ? t.rows
         .map((r) => {

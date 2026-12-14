@@ -27,15 +27,18 @@ export function useRecipientCopy(m: MemoView | undefined, onError: (message: str
       .then((v) => qc.setQueryData(['cts', 'memo', id], v))
       .catch(() => undefined);
   }, [api, id, unread, qc]);
-  const markDone = async () => {
-    if (!id) return;
+  /** True when the copy is marked done. */
+  const markDone = async (): Promise<boolean> => {
+    if (!id) return false;
     setFinishing(true);
     try {
       qc.setQueryData(['cts', 'memo', id], await api.post<MemoView>(`/cts/letters/${id}/done`));
       notify(t('cts.received.doneSaved'), 'green');
       await qc.invalidateQueries({ queryKey: ['tasks'] });
+      return true;
     } catch (e) {
       onError(errorMessage(e, t));
+      return false;
     } finally {
       setFinishing(false);
     }

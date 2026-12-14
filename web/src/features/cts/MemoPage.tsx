@@ -21,6 +21,7 @@ import {
   IconArrowsMaximize,
   IconDeviceFloppy,
   IconArrowsMinimize,
+  IconFileTypeDoc,
   IconHistory,
   IconMinus,
   IconPlus,
@@ -44,7 +45,7 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 import { useGoBack } from '../../app/useGoBack';
@@ -167,6 +168,18 @@ function MemoScreen({ m }: { m: MemoView }) {
   const [fit, setFit] = useState<'width' | 'page'>('page');
   const [zoom, setZoom] = useState(1);
   const [showVersions, setShowVersions] = useState(false);
+  // The versions list closes on a click anywhere outside it (and outside its button).
+  const versionsPanel = useRef<HTMLDivElement>(null);
+  const versionsButton = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!showVersions) return;
+    const away = (e: MouseEvent) => {
+      const el = e.target as Node;
+      if (!versionsPanel.current?.contains(el) && !versionsButton.current?.contains(el)) setShowVersions(false);
+    };
+    document.addEventListener('mousedown', away);
+    return () => document.removeEventListener('mousedown', away);
+  }, [showVersions]);
   const [version, setVersion] = useState<string | null>(null);
   const [tracking, setTracking] = useState(false);
   // The preview shows the memo (-1) or one of its attachments; arrows on it step between them.
@@ -175,7 +188,7 @@ function MemoScreen({ m }: { m: MemoView }) {
   // A linked memo shown in the preview instead of this one.
   const [linked, setLinked] = useState<MemoLink | null>(null);
   const [emailing, setEmailing] = useState(false);
-  const [workflow, setWorkflow] = useState<WorkflowChoice>('none');
+  const [chosenWorkflow, setWorkflow] = useState<WorkflowChoice>('none');
   const [transfer, setTransfer] = useState<Transfer | null>(null);
   // Direct actions taken without a Studio workflow, and copies sent by approvers: on the path and in tracking.
   const [acted, setActed] = useState<{ kind: DirectAction; people: string[]; purpose?: string; at: string }[]>([]);
@@ -246,6 +259,8 @@ function MemoScreen({ m }: { m: MemoView }) {
     // While it waits on approvers, follow their decisions.
     refetchInterval: m.ctsState === 'awaiting_approval' ? 10_000 : false,
   });
+  // Once sent, the workflow is the memo's own approval flow (it is not kept on the page, so it is read from the approval).
+  const workflow: WorkflowChoice = approval.data && chosenWorkflow === 'none' ? 'flow:memo' : chosenWorkflow;
   const versions = useQuery({
     queryKey: ['cts', 'versions', m.id, m.currentVersion?.versionNo],
     queryFn: () => api.get<FileVersion[]>(`/cts/letters/${m.id}/versions`),
@@ -431,8 +446,13 @@ function MemoScreen({ m }: { m: MemoView }) {
   // A recipient opening the memo has read it (a CC copy ends there); one for action is marked done.
   const { mine, markDone: markCopyDone, finishing } = useRecipientCopy(m, setError);
   const markDone = async () => {
-    await markCopyDone();
+    const ok = await markCopyDone();
     await refresh();
+    return ok;
+  };
+  // The "Mark as done" button: the work is finished, so you are back where you came from.
+  const markDoneAndLeave = async () => {
+    if (await markDone()) goBack();
   };
 
   // Who holds the memo now, when it is someone else: a reminder goes to them.
@@ -442,6 +462,25 @@ function MemoScreen({ m }: { m: MemoView }) {
     .filter((u) => u !== me.id);
   const holderName = holders.length ? holders.map((u) => nameOf(u)).join(lng === 'ar' ? '، ' : ', ') : null;
   const completed = m.ctsState === 'closed' || logged.some((x) => x.kind === 'complete');
+  // Workflow and attachments: at the foot of the details while writing; first for a reader, who needs them at a glance.
+  const detailsTail = (
+    <>
+      <MemoWorkflow department={m.from.name ?? ''} value={workflow} onChange={setWorkflow} workflows={STUDIO_WORKFLOWS} editable={editable && draft} />
+      <MemoAttachments
+        memoId={m.id}
+        editable={editable}
+        files={files}
+        onFiles={setFiles}
+        viewing={linked ? -2 : view}
+        onOpen={(i) => {
+          setLinked(null);
+          setView(i);
+        }}
+        showingLink={linked?.taskId ?? null}
+        onShowLink={setLinked}
+      />
+    </>
+  );
   // Complete and More actions close every action row, in every stage.
   const completeButton = !completed && (
     <CompleteAction
@@ -570,7 +609,7 @@ function MemoScreen({ m }: { m: MemoView }) {
               </Text>
             </div>
             {mine.purpose === 'action' && !mine.doneAt && (
-              <Button leftSection={<IconCheck size={16} />} onClick={() => void markDone()} loading={finishing}>
+              <Button leftSection={<IconCheck size={16} />} onClick={() => void markDoneAndLeave()} loading={finishing}>
                 {t('cts.received.markDone')}
               </Button>
             )}
@@ -592,6 +631,7 @@ function MemoScreen({ m }: { m: MemoView }) {
           </div>
           <Stack gap="md" p="md" className={classes.detailsBody}>
             {draft && <MemoTemplatePick memoId={m.id} editable={editable} />}
+            {!editable && detailsTail}
             <TextInput
               label={t('cts.details.from')}
               description={
@@ -628,10 +668,11 @@ function MemoScreen({ m }: { m: MemoView }) {
                 </Group>
               }
               value={d.cc}
+              people
               exclude={d.to}
               onChange={(cc) => change({ cc })}
               disabled={!editable}
-              placeholder={t('cts.pick.placeholder')}
+              placeholder={t('cts.pick.placeholderBoth')}
             />
             <div className={`${classes.two} ${classes.choices}`}>
               <div>
@@ -710,20 +751,7 @@ function MemoScreen({ m }: { m: MemoView }) {
                 placeholder={t('cts.details.tagsPlaceholder')}
               />
             </div>
-            <MemoWorkflow department={m.from.name ?? ''} value={workflow} onChange={setWorkflow} workflows={STUDIO_WORKFLOWS} editable={editable && draft} />
-            <MemoAttachments
-              memoId={m.id}
-              editable={editable}
-              files={files}
-              onFiles={setFiles}
-              viewing={linked ? -2 : view}
-              onOpen={(i) => {
-                setLinked(null);
-                setView(i);
-              }}
-              showingLink={linked?.taskId ?? null}
-              onShowLink={setLinked}
-            />
+            {editable && detailsTail}
           </Stack>
         </Card>
 
@@ -781,7 +809,7 @@ function MemoScreen({ m }: { m: MemoView }) {
             <div className={classes.floatTools}>
               <Group gap={6} wrap="nowrap">
                 {m.currentVersion && (
-                  <div className={classes.pill}>
+                  <div className={classes.pill} ref={versionsButton}>
                     <UnstyledButton
                       className={classes.pillBtn}
                       aria-label={`v${version ?? m.currentVersion.versionNo} · ${t('cts.preview.versions')}`}
@@ -881,7 +909,7 @@ function MemoScreen({ m }: { m: MemoView }) {
             </div>
             {/* The versions, in a small list on the page's side: who saved each and when; a click shows it. */}
             {showVersions && m.currentVersion && (
-              <div className={classes.versions} role="dialog" aria-label={t('cts.preview.versions')}>
+              <div className={classes.versions} role="dialog" aria-label={t('cts.preview.versions')} ref={versionsPanel}>
                 <Group justify="space-between" gap={4} className={classes.versionsHead}>
                   <Text size="sm" fw={600}>
                     {t('cts.preview.versions')}
@@ -903,6 +931,12 @@ function MemoScreen({ m }: { m: MemoView }) {
                         onClick={() => setVersion(latest ? null : String(v.versionNo))}
                       >
                         <span className={classes.versionNo}>v{v.versionNo}</span>
+                        {/* What the version is: a Word file or a PDF. */}
+                        {/\.pdf$/i.test(v.fileName) ? (
+                          <IconFileTypePdf size={20} stroke={1.6} color="var(--app-danger)" aria-label={t('cts.preview.typePdf')} role="img" />
+                        ) : (
+                          <IconFileTypeDoc size={20} stroke={1.6} color="var(--mantine-color-brand-6)" aria-label={t('cts.preview.typeWord')} role="img" />
+                        )}
                         <span className={classes.versionText}>
                           <Text size="sm" fw={500} truncate="end">
                             {nameOf(v.createdBy)}
@@ -1078,6 +1112,8 @@ function MemoScreen({ m }: { m: MemoView }) {
         memo={m}
         approval={approval.data}
         nameOf={nameOf}
+        planned={chosenFlow ? planned.map((x) => ({ key: x.key, label: x.label, who: x.who })) : []}
+        plannedTo={toNames}
         extra={[
           ...acted.map((x, i) => ({
             key: `act-${i}`,

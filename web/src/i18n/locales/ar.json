@@ -2467,6 +2467,7 @@
       "departments": "الإدارات",
       "people": "الأشخاص",
       "nothing": "لا توجد إدارة بهذا الاسم",
+      "placeholderBoth": "أضف إدارة أو موظفًا…",
       "placeholder": "أضف إدارة…"
     },
     "priority": {
@@ -2501,6 +2502,8 @@
       "zoomIn": "تكبير",
       "zoomOut": "تصغير",
       "latest": "الأحدث",
+      "typeWord": "ملف Word",
+      "typePdf": "ملف PDF",
       "attachments_zero": "لا مرفقات",
       "attachments_one": "مرفق واحد",
       "attachments_two": "مرفقان",
@@ -2601,7 +2604,10 @@
       "read": "قرأها",
       "unread": "لم يفتحها بعد",
       "onSend": "تصله عند الإرسال",
-      "whoLater": "يتحدد عند الوصول لهذه المرحلة"
+      "whoLater": "يتحدد عند الوصول لهذه المرحلة",
+      "returnedTo": "أعادها إلى {{name}}",
+      "revising": "أُعيدت إليه للتصحيح",
+      "planned": "يبدأ عند الإرسال"
     },
     "attach": {
       "title": "المرفقات والروابط",

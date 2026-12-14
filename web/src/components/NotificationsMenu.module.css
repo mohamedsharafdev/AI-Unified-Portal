@@ -137,7 +137,11 @@
 
 /* How many wait for you, on the bell: small, bold, readable numbers. */
 .badge :global(.mantine-Indicator-indicator) {
-  font-size: rem(12px);
+  min-width: 20px;
+  padding-inline: 5px;
+  font-size: rem(12.5px);
   font-weight: 700;
+  line-height: 1;
+  color: #fff;
   font-variant-numeric: tabular-nums;
 }

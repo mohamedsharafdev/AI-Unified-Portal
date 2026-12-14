@@ -631,6 +631,31 @@ export class CtsMemoService {
   }
 
   /**
+   * Memos and cases to link, found by any part of their number, official reference or title
+   * ("0012", "SAL/2026", "budget"). Only what the person may open (row-level security).
+   */
+  async linkSearch(rawQuery: string, memoId?: string): Promise<{ id: string; number: string; sysClassName: string; shortDescription: string }[]> {
+    const q = (rawQuery ?? '').trim().slice(0, 100);
+    if (q.length < 2) return [];
+    const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const { rows } = await currentTx().query<{
+      id: string;
+      number: string | null;
+      reference_no: string | null;
+      sys_class_name: string;
+      short_description: string;
+    }>(
+      `SELECT t.id, t.number, c.reference_no, t.sys_class_name, t.short_description
+         FROM app.task t LEFT JOIN app.cts_correspondence c ON c.tenant_id = t.tenant_id AND c.id = t.id
+        WHERE t.tenant_id = $1 AND t.sys_class_name <> 'cts_delivery' AND ($3::uuid IS NULL OR t.id <> $3)
+          AND (t.number ILIKE $2 OR t.short_description ILIKE $2 OR c.reference_no ILIKE $2)
+        ORDER BY t.created_at DESC, t.id DESC LIMIT 8`,
+      [currentDbContext().tenantId, like, memoId ?? null],
+    );
+    return rows.map((r) => ({ id: r.id, number: r.reference_no ?? r.number ?? '', sysClassName: r.sys_class_name, shortDescription: r.short_description }));
+  }
+
+  /**
    * Memos and cases linked to this memo, both ways (linked here, or linking here from another
    * memo): those the caller can open. A memo the caller only received shows from its copy's task.
    */

@@ -188,7 +188,15 @@ export function ServiceDesignPage() {
                 ctx={{ change: c, item, editable }}
                 designer={designer}
                 here={`/studio/changes/${c.id}/design/${versionId}?step=documents`}
-                onSubmit={(reviewerId) => act('validate').then((ok) => ok && act('submit', t('studio.change.submitted'), { reviewerId }))}
+                onSubmit={(reviewerId) =>
+                  act('validate')
+                    .then((ok) => ok && act('submit', t('studio.change.submitted'), { reviewerId }))
+                    // Sent for review: back to the service (or its application) the designer came from, not a step of the designer.
+                    .then((ok) => {
+                      if (ok) void navigate(item.publishedVersionNo ? servicePath : `/studio/apps/${c.appCode}`, { replace: true });
+                      return ok;
+                    })
+                }
               />
             </div>
 

@@ -33,7 +33,13 @@ export function MemoTracking({
   approval,
   nameOf,
   extra = [],
+  planned = [],
+  plannedTo = '',
 }: {
+  /** Before sending: the chosen workflow as it will run, drawn in full (grey: not started). */
+  planned?: { key: string; label: string; who?: string }[];
+  /** Before sending: who it will be delivered to (recipient and copies). */
+  plannedTo?: string;
   /** Actions taken outside an approval workflow (transfer, sign, copies), each as a level of the tree. */
   extra?: {
     key: string;
@@ -58,8 +64,8 @@ export function MemoTracking({
     userId: m.author.userId,
     name: m.author.name || nameOf(m.author.userId),
     role: from,
-    tone: m.state === 'draft' ? 'now' : 'done',
-    status: m.state === 'draft' ? t('cts.tracking.writing') : t('cts.tracking.wrote'),
+    tone: m.state === 'draft' || m.ctsState === 'returned' ? 'now' : 'done',
+    status: m.state === 'draft' ? t('cts.tracking.writing') : m.ctsState === 'returned' ? t('cts.tracking.revising') : t('cts.tracking.wrote'),
     when: at(m.createdAt),
   };
 
@@ -93,7 +99,13 @@ export function MemoTracking({
           name: nameOf(uid),
           role: (lng === 'ar' && st.nameAr) || st.name,
           tone,
-          status: d ? t(`approval.decision.${d.decision}`) : step.state === 'open' ? t('cts.tracking.waiting') : t('cts.tracking.notYet'),
+          status: d
+            ? d.decision === 'return'
+              ? t('cts.tracking.returnedTo', { name: m.author.name || nameOf(m.author.userId) })
+              : t(`approval.decision.${d.decision}`)
+            : step.state === 'open'
+              ? t('cts.tracking.waiting')
+              : t('cts.tracking.notYet'),
           when: at(d?.decided_at),
           note: d?.comment || null,
         };
@@ -154,14 +166,20 @@ export function MemoTracking({
               </Level>,
               ...extra.filter((x) => x.afterStage === s.key).map((x) => <ExtraLevel key={x.key} x={x} at={at} />),
             ])
-          : m.state === 'draft' &&
-            extra.length === 0 && (
-              <li className={classes.level}>
-                <Text size="sm" c="var(--app-text-muted)" ta="center" className={classes.hint}>
-                  {t('cts.track.afterSend')}
-                </Text>
-              </li>
-            )}
+          : m.state === 'draft' && planned.length > 0
+            ? planned.map((p) => (
+                <Level key={p.key} label={p.label}>
+                  <Card p={{ key: p.key, name: p.who || p.label, role: p.label, tone: 'next', status: t('cts.tracking.planned') }} />
+                </Level>
+              ))
+            : m.state === 'draft' &&
+              extra.length === 0 && (
+                <li className={classes.level}>
+                  <Text size="sm" c="var(--app-text-muted)" ta="center" className={classes.hint}>
+                    {t('cts.track.afterSend')}
+                  </Text>
+                </li>
+              )}
         {extra
           .filter((x) => !x.afterStage || !approval)
           .map((x) => (
@@ -170,6 +188,8 @@ export function MemoTracking({
         <Level label={t('cts.track.delivery')}>
           {delivered.length ? (
             delivered.map((p) => <Card key={p.key} p={p} />)
+          ) : plannedTo ? (
+            <Card p={{ key: 'planned-to', name: plannedTo, role: t('cts.track.delivery'), tone: 'next', status: t('cts.tracking.onSend') }} />
           ) : (
             <Text size="sm" c="var(--app-text-muted)">
               {t('cts.track.noRecipients')}

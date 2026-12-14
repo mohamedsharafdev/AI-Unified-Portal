@@ -195,6 +195,8 @@ export function NotificationsMenu() {
   // With no Inbox tab in the top bar, the bell carries how many wait for you (decisions and assigned work).
   const needsYou = (n: Note) => n.kind === 'decide' || n.kind === 'assigned' || n.kind === 'returned' || n.kind === 'review' || n.kind === 'sentBack';
   const waiting = notes.filter(needsYou).length;
+  // The number on the bell: what waits for you, else what is new; in red, at least readable at a glance.
+  const count = waiting || unread;
   const shown = show === 'action' ? notes.filter(needsYou) : notes;
   const today = new Date(now).toDateString();
   const requests = shown.filter((n) => !n.studio);
@@ -247,11 +249,11 @@ export function NotificationsMenu() {
       <Popover.Target>
         <Tooltip label={t('notifications.title')} disabled={opened}>
           <Indicator
-            disabled={!waiting && !unread}
-            label={waiting ? formatNumber(waiting, language) : undefined}
-            color={waiting ? 'red.7' : 'gold.4'}
-            size={waiting ? 18 : 9}
-            offset={waiting ? 6 : 9}
+            disabled={!count}
+            label={count > 99 ? `${formatNumber(99, language)}+` : formatNumber(count, language)}
+            color="red.7"
+            size={20}
+            offset={5}
             withBorder
             processing={false}
             className={classes.badge}

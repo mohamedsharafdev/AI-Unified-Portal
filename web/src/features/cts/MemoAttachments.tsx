@@ -5,7 +5,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import type { SearchResult } from '../../api/types';
 import { formatNumber } from '../../app/format';
 import { notify } from '../../app/notify';
 import { useSession } from '../../app/session';
@@ -78,11 +77,12 @@ export function MemoAttachments({
   const [q, setQ] = useState('');
   const [debounced] = useDebouncedValue(q.trim(), 250);
   const found = useQuery({
-    queryKey: ['search', 'link', debounced],
-    queryFn: () => api.get<SearchResult>('/search', { q: debounced, limit: 6 }),
+    queryKey: ['cts', 'link-search', debounced, memoId],
+    // Any part of the number, the reference or the title finds it.
+    queryFn: () => api.get<{ id: string; number: string; sysClassName: string; shortDescription: string }[]>('/cts/link-search', { q: debounced, memo: memoId }),
     enabled: open && debounced.length >= 2,
   });
-  const hits = (found.data?.tasks.items ?? []).filter((x) => x.id !== memoId && !links.some((l) => l.taskId === x.id));
+  const hits = (found.data ?? []).filter((x) => x.id !== memoId && !links.some((l) => l.taskId === x.id));
 
   return (
     <div className={classes.block}>
