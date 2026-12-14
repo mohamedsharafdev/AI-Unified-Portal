@@ -1,0 +1,197 @@
+{
+  "$comment": "Default Correspondence (CTS) notifications, English and Arabic. Added to a tenant from Studio > Notifications (Add missing defaults) and edited there afterwards. Variables: {{task.number}} (the memo's official number once it has one), {{task.short_description}} (the subject), {{task.link}}, {{recipient.display_name}} and the event's fields as {{event.<field>}}.",
+  "templates": [
+    {
+      "code": "cts.approval-needed",
+      "name": "Memo approval needed",
+      "nameAr": "مطلوب اعتماد مذكرة",
+      "description": "Tells approvers a memo is waiting for their decision.",
+      "eventType": "approval.step_opened.v1",
+      "sysClassName": "cts_correspondence",
+      "channel": "email",
+      "recipients": [
+        "approvers"
+      ],
+      "bodies": [
+        {
+          "locale": "en",
+          "subject": "Memo waiting for your approval: {{task.short_description}}",
+          "body": "<p>Dear {{recipient.display_name}},</p><p>The memo <strong>{{task.short_description}}</strong> ({{task.number}}) is waiting for your decision as <em>{{event.stage_name}}</em>.</p><p><a href=\"{{task.link}}\">Open the memo</a></p>"
+        },
+        {
+          "locale": "ar",
+          "subject": "مذكرة بانتظار اعتمادك: {{task.short_description}}",
+          "body": "<div dir=\"rtl\"><p>عزيزي/عزيزتي {{recipient.display_name}}،</p><p>المذكرة <strong>{{task.short_description}}</strong> ({{task.number}}) بانتظار قرارك بصفتك <em>{{event.stage_name_ar}}</em>.</p><p><a href=\"{{task.link}}\">فتح المذكرة</a></p></div>"
+        }
+      ]
+    },
+    {
+      "code": "cts.approval-needed-teams",
+      "name": "Memo approval needed (Teams)",
+      "nameAr": "مطلوب اعتماد مذكرة (Teams)",
+      "description": "The same message in Microsoft Teams.",
+      "eventType": "approval.step_opened.v1",
+      "sysClassName": "cts_correspondence",
+      "channel": "teams",
+      "recipients": [
+        "approvers"
+      ],
+      "bodies": [
+        {
+          "locale": "en",
+          "body": "The memo {{task.short_description}} ({{task.number}}) is waiting for your decision as {{event.stage_name}}: {{task.link}}"
+        },
+        {
+          "locale": "ar",
+          "body": "المذكرة {{task.short_description}} ({{task.number}}) بانتظار قرارك بصفتك {{event.stage_name_ar}}: {{task.link}}"
+        }
+      ]
+    },
+    {
+      "code": "cts.returned",
+      "name": "Memo returned",
+      "nameAr": "إعادة مذكرة",
+      "description": "Tells the author a memo was sent back for changes.",
+      "eventType": "approval.returned.v1",
+      "sysClassName": "cts_correspondence",
+      "channel": "email",
+      "recipients": [
+        "requester"
+      ],
+      "bodies": [
+        {
+          "locale": "en",
+          "subject": "Your memo was returned: {{task.short_description}}",
+          "body": "<p>Dear {{recipient.display_name}},</p><p>Your memo <strong>{{task.short_description}}</strong> was sent back to you at <em>{{event.stage_name}}</em>. Make the changes asked for, then send it again.</p><p><a href=\"{{task.link}}\">Open the memo</a></p>"
+        },
+        {
+          "locale": "ar",
+          "subject": "أُعيدت إليك المذكرة: {{task.short_description}}",
+          "body": "<div dir=\"rtl\"><p>عزيزي/عزيزتي {{recipient.display_name}}،</p><p>أُعيدت إليك المذكرة <strong>{{task.short_description}}</strong> عند <em>{{event.stage_name_ar}}</em>. أجرِ التعديلات المطلوبة ثم أرسلها مرة أخرى.</p><p><a href=\"{{task.link}}\">فتح المذكرة</a></p></div>"
+        }
+      ]
+    },
+    {
+      "code": "cts.approved",
+      "name": "Memo approved and sent",
+      "nameAr": "اعتماد المذكرة وإرسالها",
+      "description": "Tells the author every approver agreed and the memo went to its recipients.",
+      "eventType": "approval.completed.v1",
+      "sysClassName": "cts_correspondence",
+      "channel": "email",
+      "condition": "outcome == 'approved'",
+      "recipients": [
+        "requester"
+      ],
+      "bodies": [
+        {
+          "locale": "en",
+          "subject": "Your memo was approved: {{task.short_description}}",
+          "body": "<p>Dear {{recipient.display_name}},</p><p>Your memo <strong>{{task.short_description}}</strong> was approved. It gets its official number and goes to its recipients now.</p><p><a href=\"{{task.link}}\">Open the memo</a></p>"
+        },
+        {
+          "locale": "ar",
+          "subject": "تم اعتماد مذكرتك: {{task.short_description}}",
+          "body": "<div dir=\"rtl\"><p>عزيزي/عزيزتي {{recipient.display_name}}،</p><p>تم اعتماد مذكرتك <strong>{{task.short_description}}</strong>. تأخذ الآن رقمها الرسمي وتُرسل إلى المستلمين.</p><p><a href=\"{{task.link}}\">فتح المذكرة</a></p></div>"
+        }
+      ]
+    },
+    {
+      "code": "cts.rejected",
+      "name": "Memo rejected",
+      "nameAr": "رفض المذكرة",
+      "description": "Tells the author the memo was rejected.",
+      "eventType": "approval.completed.v1",
+      "sysClassName": "cts_correspondence",
+      "channel": "email",
+      "condition": "outcome == 'rejected'",
+      "recipients": [
+        "requester"
+      ],
+      "bodies": [
+        {
+          "locale": "en",
+          "subject": "Your memo was rejected: {{task.short_description}}",
+          "body": "<p>Dear {{recipient.display_name}},</p><p>Your memo <strong>{{task.short_description}}</strong> was rejected and will not be sent.</p><p><a href=\"{{task.link}}\">Open the memo</a></p>"
+        },
+        {
+          "locale": "ar",
+          "subject": "تم رفض مذكرتك: {{task.short_description}}",
+          "body": "<div dir=\"rtl\"><p>عزيزي/عزيزتي {{recipient.display_name}}،</p><p>تم رفض مذكرتك <strong>{{task.short_description}}</strong> ولن تُرسل.</p><p><a href=\"{{task.link}}\">فتح المذكرة</a></p></div>"
+        }
+      ]
+    },
+    {
+      "code": "cts.received",
+      "name": "A memo for you",
+      "nameAr": "مذكرة واردة إليك",
+      "description": "Tells each recipient a memo was sent to them (for action or for information).",
+      "eventType": "task.created.v1",
+      "sysClassName": "cts_delivery",
+      "channel": "email",
+      "recipients": [
+        "assignee"
+      ],
+      "bodies": [
+        {
+          "locale": "en",
+          "subject": "Memo {{task.number}}: {{task.short_description}}",
+          "body": "<p>Dear {{recipient.display_name}},</p><p>The memo <strong>{{task.number}}</strong> ({{task.short_description}}) was sent to you. Open it to read it and, if it asks for action, mark it done when you finish.</p><p><a href=\"{{task.link}}\">Open the memo</a></p>"
+        },
+        {
+          "locale": "ar",
+          "subject": "مذكرة {{task.number}}: {{task.short_description}}",
+          "body": "<div dir=\"rtl\"><p>عزيزي/عزيزتي {{recipient.display_name}}،</p><p>أُرسلت إليك المذكرة <strong>{{task.number}}</strong> ({{task.short_description}}). افتحها للاطلاع عليها، وإن طُلب منك إجراء فاعتمد إنجازه عند الانتهاء.</p><p><a href=\"{{task.link}}\">فتح المذكرة</a></p></div>"
+        }
+      ]
+    },
+    {
+      "code": "cts.approval-late",
+      "name": "Memo approval still late",
+      "nameAr": "تأخر اعتماد مذكرة",
+      "description": "Reminds approvers again while a memo waits past its deadline.",
+      "eventType": "sla.reminder.v1",
+      "sysClassName": "cts_correspondence",
+      "channel": "email",
+      "recipients": [
+        "approvers"
+      ],
+      "bodies": [
+        {
+          "locale": "en",
+          "subject": "Reminder: memo still waiting for you: {{task.short_description}}",
+          "body": "<p>Dear {{recipient.display_name}},</p><p>The memo <strong>{{task.short_description}}</strong> ({{task.number}}) is past its deadline and still waiting for your decision.</p><p><a href=\"{{task.link}}\">Open the memo</a></p>"
+        },
+        {
+          "locale": "ar",
+          "subject": "تذكير: مذكرة ما زالت بانتظارك: {{task.short_description}}",
+          "body": "<div dir=\"rtl\"><p>عزيزي/عزيزتي {{recipient.display_name}}،</p><p>المذكرة <strong>{{task.short_description}}</strong> ({{task.number}}) تجاوزت مهلتها وما زالت بانتظار قرارك.</p><p><a href=\"{{task.link}}\">فتح المذكرة</a></p></div>"
+        }
+      ]
+    },
+    {
+      "code": "cts.action-late",
+      "name": "Memo action still late",
+      "nameAr": "تأخر إجراء على مذكرة",
+      "description": "Reminds the person a memo was sent to for action while it is past its deadline.",
+      "eventType": "sla.reminder.v1",
+      "sysClassName": "cts_delivery",
+      "channel": "email",
+      "recipients": [
+        "assignee"
+      ],
+      "bodies": [
+        {
+          "locale": "en",
+          "subject": "Reminder: memo {{task.number}} needs your action",
+          "body": "<p>Dear {{recipient.display_name}},</p><p>The memo <strong>{{task.number}}</strong> ({{task.short_description}}) is past its deadline and still waiting for your action.</p><p><a href=\"{{task.link}}\">Open the memo</a></p>"
+        },
+        {
+          "locale": "ar",
+          "subject": "تذكير: المذكرة {{task.number}} بانتظار إجرائك",
+          "body": "<div dir=\"rtl\"><p>عزيزي/عزيزتي {{recipient.display_name}}،</p><p>المذكرة <strong>{{task.number}}</strong> ({{task.short_description}}) تجاوزت مهلتها وما زالت بانتظار إجرائك.</p><p><a href=\"{{task.link}}\">فتح المذكرة</a></p></div>"
+        }
+      ]
+    }
+  ]
+}

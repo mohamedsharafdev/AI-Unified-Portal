@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApprovalService } from '../../src/platform/approval/approval.service';
-import { NotificationAdminService } from '../../src/platform/notification/notification-admin.service';
+import { defaultTemplateSets, NotificationAdminService } from '../../src/platform/notification/notification-admin.service';
 import { NotificationConsumer } from '../../src/platform/notification/notification.consumer';
 import { NotificationService } from '../../src/platform/notification/notification.service';
 import { loadConfig } from '../../src/platform/shared/config/config';
@@ -92,5 +92,22 @@ describe('notification templates in the Studio', () => {
     expect((await asStudioAdmin(() => admin.list())).length).toBe(before + defaults.templates.length);
     const p = admin.preview({ channel: 'email', bodies: (defaults.templates[4] as { bodies: unknown[] }).bodies });
     expect(p[1]!.subject).toBe('تم رفض طلبك CW-2026-000123');
+  });
+
+  it("adds each module's missing default templates once, and every module with work items ships some", async () => {
+    const sets = defaultTemplateSets();
+    const classes = new Set(sets.flatMap((x) => x.templates.map((tpl) => tpl.sysClassName)));
+    // Each module's own items: Case requests, memos and the copies sent to people.
+    for (const c of ['workflow_case', 'cts_correspondence', 'cts_delivery']) expect(classes, c).toContain(c);
+    const known = await pool('app_migrator').query<{ sys_class_name: string }>(`SELECT sys_class_name FROM app.class_registry`);
+    for (const c of classes) if (c) expect(known.rows.map((r) => r.sys_class_name)).toContain(c);
+
+    const first = await asStudioAdmin(() => admin.installDefaults());
+    expect(first.added).toEqual(expect.arrayContaining(['cts.approval-needed', 'cts.received', 'cts.action-late']));
+    // The Case Workflow set was added above under the same codes: left as it is.
+    expect(first.added).not.toContain('cw.received');
+    expect((await asStudioAdmin(() => admin.installDefaults())).added).toEqual([]);
+    const late = admin.preview({ channel: 'email', bodies: sets.find((x) => x.module === 'cts')!.templates.find((x) => x.code === 'cts.action-late')!.bodies });
+    expect(late[1]!.subject).toBe('تذكير: المذكرة CW-2026-000123 بانتظار إجرائك');
   });
 });

@@ -17,7 +17,7 @@ import {
   TextInput,
   Title,
 } from '@mantine/core';
-import { IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconPlus, IconRestore, IconTrash } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -96,6 +96,24 @@ export function NotificationsPage() {
     const app = apps.data?.find((a) => a.code === cls?.appCode);
     return (i18n.language === 'ar' && app?.nameAr) || app?.name || cls?.label || c;
   };
+  const qc = useQueryClient();
+  const [installing, setInstalling] = useState(false);
+  // Each module ships default messages (English and Arabic); add the ones this organisation does not have.
+  const installDefaults = async () => {
+    setInstalling(true);
+    try {
+      const r = await api.post<{ added: string[] }>('/studio/notifications/defaults', {});
+      await qc.invalidateQueries({ queryKey: ['studio', 'notifications', 'templates'] });
+      notify(
+        r.added.length ? t('studio.notifications.defaultsAdded', { count: r.added.length }) : t('studio.notifications.defaultsNone'),
+        r.added.length ? 'green' : undefined,
+      );
+    } catch (e) {
+      notify(errorMessage(e, t), 'red');
+    } finally {
+      setInstalling(false);
+    }
+  };
   const groups = new Map<string, Template[]>();
   for (const tpl of templates.data ?? []) groups.set(classLabel(tpl.sysClassName), [...(groups.get(classLabel(tpl.sysClassName)) ?? []), tpl]);
   return (
@@ -105,9 +123,14 @@ export function NotificationsPage() {
         title={t('studio.notifications.title')}
         subtitle={t('studio.notifications.subtitle')}
         actions={
-          <Button leftSection={<IconPlus size={18} />} onClick={() => navigate('/studio/notifications/new')}>
-            {t('studio.notifications.new')}
-          </Button>
+          <Group gap="sm">
+            <Button variant="default" leftSection={<IconRestore size={18} />} loading={installing} onClick={() => void installDefaults()}>
+              {t('studio.notifications.addDefaults')}
+            </Button>
+            <Button leftSection={<IconPlus size={18} />} onClick={() => navigate('/studio/notifications/new')}>
+              {t('studio.notifications.new')}
+            </Button>
+          </Group>
         }
       />
       <Tabs value={tab} onChange={(v) => setParams(v === 'log' ? { tab: 'log' } : {}, { replace: true })}>

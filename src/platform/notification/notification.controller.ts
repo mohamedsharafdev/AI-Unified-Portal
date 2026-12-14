@@ -51,6 +51,13 @@ export class NotificationStudioController {
     return this.admin.setActive(id, parseBody(z.object({ active: z.boolean() }).strict(), body).active);
   }
 
+  /** Adds the default templates of every module that are missing (by code). */
+  @Post('defaults')
+  @HttpCode(200)
+  installDefaults() {
+    return this.admin.installDefaults();
+  }
+
   @Post('preview')
   preview(@Body() body: unknown) {
     return this.admin.preview(body);

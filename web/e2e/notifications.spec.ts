@@ -14,6 +14,12 @@ test('Notifications: default set, edit, preview, sent messages', async ({ browse
   await omar.getByRole('link', { name: /Notifications/ }).click();
   await expect(omar.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
   await expect(omar.getByRole('link', { name: /Request rejected/ })).toBeVisible();
+  // Each module's default messages: the missing ones are added once (Correspondence's among them).
+  await omar.getByRole('button', { name: 'Add missing defaults' }).click();
+  await expect(omar.getByText(/default messages? added|Every default message is already here/).first()).toBeVisible();
+  await expect(omar.getByRole('link', { name: /Memo approval needed/ }).first()).toBeVisible();
+  await omar.getByRole('button', { name: 'Add missing defaults' }).click();
+  await expect(omar.getByText('Every default message is already here').first()).toBeVisible();
   await shot(omar, 'n01-notifications');
   await expectAccessible(omar, 'notifications');
   await omar.getByRole('link', { name: /Request rejected/ }).click();

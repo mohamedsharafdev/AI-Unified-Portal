@@ -1304,7 +1304,11 @@
       "previewOf": "Preview ({{lang}})",
       "save": "Save",
       "saved": "Notification saved",
-      "arabicMissing": "No Arabic text yet: Arabic readers will get the English text."
+      "arabicMissing": "No Arabic text yet: Arabic readers will get the English text.",
+      "addDefaults": "Add missing defaults",
+      "defaultsAdded_one": "{{count}} default message added",
+      "defaultsAdded_other": "{{count}} default messages added",
+      "defaultsNone": "Every default message is already here"
     },
     "insights": {
       "title": "Dashboard",

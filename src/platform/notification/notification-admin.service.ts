@@ -1,3 +1,5 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { currentDbContext, currentTx } from '../shared/database/request-context';
@@ -64,6 +66,24 @@ export interface TemplateView {
   updatedAt: string;
 }
 
+type DefaultSet = { module: string; templates: z.infer<typeof templateInput>[] };
+const defaultSets = new Map<string, DefaultSet[]>();
+
+/** The default templates each module ships with (definitions/<module>/notifications.json), read once. */
+export function defaultTemplateSets(root = path.join(process.cwd(), 'definitions')): DefaultSet[] {
+  let sets = defaultSets.get(root);
+  if (!sets) {
+    sets = readdirSync(root, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && existsSync(path.join(root, d.name, 'notifications.json')))
+      .map((d) => {
+        const doc = JSON.parse(readFileSync(path.join(root, d.name, 'notifications.json'), 'utf8')) as { templates: unknown[] };
+        return { module: d.name, templates: doc.templates.map((x) => templateInput.parse(x)) };
+      });
+    defaultSets.set(root, sets);
+  }
+  return sets;
+}
+
 const SAMPLE = {
   task: { number: 'CW-2026-000123', short_description: 'Business cards for the Jeddah office', link: 'https://portal.example/requests/…', state: 'in_progress' },
   recipient: { display_name: 'Noura Al Shehri' },
@@ -112,6 +132,27 @@ export class NotificationAdminService {
       if (isPgError(e, '42501')) throw forbidden('notification_admin_required', 'Only Studio admins edit notification templates');
       throw e;
     }
+  }
+
+  /**
+   * Adds each module's default templates (definitions/<module>/notifications.json) that the tenant
+   * does not have yet, by code; templates already there, changed or switched off, are left alone.
+   */
+  async installDefaults(): Promise<{ added: string[] }> {
+    await this.require();
+    const { tenantId } = currentDbContext();
+    const have = new Set(
+      (await currentTx().query<{ code: string }>(`SELECT code FROM app.notification_template WHERE tenant_id = $1`, [tenantId])).rows.map((r) => r.code),
+    );
+    const added: string[] = [];
+    for (const { templates } of defaultTemplateSets()) {
+      for (const tpl of templates) {
+        if (have.has(tpl.code)) continue;
+        await this.create(tpl);
+        added.push(tpl.code);
+      }
+    }
+    return { added };
   }
 
   async update(id: string, input: unknown): Promise<TemplateView> {

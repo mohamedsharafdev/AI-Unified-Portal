@@ -1332,7 +1332,15 @@
       "previewOf": "معاينة ({{lang}})",
       "save": "حفظ",
       "saved": "تم حفظ الإشعار",
-      "arabicMissing": "لا يوجد نص عربي بعد: سيصل النص الإنجليزي لقراء العربية."
+      "arabicMissing": "لا يوجد نص عربي بعد: سيصل النص الإنجليزي لقراء العربية.",
+      "addDefaults": "إضافة الرسائل الافتراضية الناقصة",
+      "defaultsAdded_zero": "لم تُضف رسائل",
+      "defaultsAdded_one": "أُضيفت رسالة افتراضية واحدة",
+      "defaultsAdded_two": "أُضيفت رسالتان افتراضيتان",
+      "defaultsAdded_few": "أُضيفت {{count}} رسائل افتراضية",
+      "defaultsAdded_many": "أُضيفت {{count}} رسالة افتراضية",
+      "defaultsAdded_other": "أُضيفت {{count}} رسالة افتراضية",
+      "defaultsNone": "كل الرسائل الافتراضية موجودة بالفعل"
     },
     "insights": {
       "title": "لوحة المتابعة",

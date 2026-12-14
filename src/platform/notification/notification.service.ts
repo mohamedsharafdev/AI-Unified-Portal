@@ -229,6 +229,14 @@ export class NotificationService {
       if (s === 'requester') out.add(task.opened_by);
       else if (s === 'assignee' && task.assigned_to) out.add(task.assigned_to);
       else if (s === 'approvers' && Array.isArray(payload.approvers)) payload.approvers.forEach((a) => typeof a === 'string' && out.add(a));
+      else if (s === 'approvers' && typeof payload.stage_ref === 'string') {
+        // Deadline events name the step: whoever still has to decide it.
+        const { rows } = await tx.query<{ user_id: string }>(
+          `SELECT user_id FROM app.approval_step_approver WHERE tenant_id = $1 AND step_id = $2 AND pending`,
+          [tenantId, payload.stage_ref],
+        );
+        rows.forEach((r) => out.add(r.user_id));
+      }
       else if (s.startsWith('user:')) out.add(s.slice(5));
       else if (s.startsWith('group:')) {
         const { rows } = await tx.query<{ user_id: string }>(

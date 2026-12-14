@@ -155,6 +155,7 @@
     "POST /api/v1/studio/documents/templates/:id/publish",
     "POST /api/v1/studio/groups",
     "POST /api/v1/studio/groups/:id/members",
+    "POST /api/v1/studio/notifications/defaults",
     "POST /api/v1/studio/notifications/preview",
     "POST /api/v1/studio/notifications/templates",
     "POST /api/v1/studio/people",

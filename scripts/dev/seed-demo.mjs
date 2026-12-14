@@ -279,10 +279,9 @@ for (const file of ['job-change-request.json', 'fish-quotation.json', 'annual-le
   await asStudio(sara, 'publisher', () => studio.publish(change.id, 'Loaded from Git'));
 }
 
-// Default Case Workflow notifications (EN/AR), edited afterwards in the Studio.
+// Every module's default notifications (EN/AR: Case Workflow, Correspondence), edited afterwards in the Studio.
 const notifications = new notificationAdminMod.NotificationAdminService();
-const defaults = JSON.parse(readFileSync(path.join(root, 'definitions/case-workflow/notifications.json'), 'utf8'));
-for (const tpl of defaults.templates) await asStudio(omar, 'admin', () => notifications.create(tpl));
+await asStudio(omar, 'admin', () => notifications.installDefaults());
 
 await db.onApplicationShutdown();
 console.log(`demo tenant ready: open the portal with ?tenant=demo (IdP ${IDP_ISSUER})`);
