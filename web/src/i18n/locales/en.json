@@ -1107,7 +1107,30 @@
       "reviewQuestion": "Is the access of {{name}} still right for their job?",
       "note": "Note",
       "saveReview": "Save review",
-      "reviewed": "Review recorded"
+      "reviewed": "Review recorded",
+      "matrices": {
+        "title": "Approval matrices",
+        "count_one": "{{count}} matrix",
+        "count_other": "{{count}} matrices",
+        "summary_one": "Appears in {{count}} approval matrix, at {{stages}} stage(s).",
+        "summary_other": "Appears in {{count}} approval matrices, at {{stages}} stage(s).",
+        "none": "Not an approver in any approval matrix.",
+        "status": {
+          "published": "Published v{{no}}",
+          "draft": "Draft v{{no}}"
+        },
+        "where": {
+          "route": "Routing rule",
+          "escalation": "Escalation"
+        },
+        "via": {
+          "user": "Named directly",
+          "group": "Through group {{name}}",
+          "role": "Through role {{name}}",
+          "manager": "As a manager ({{count}} reports)",
+          "department_head": "As head of a department"
+        }
+      }
     },
     "directory": {
       "title": "Directory",

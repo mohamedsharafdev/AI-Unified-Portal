@@ -102,6 +102,7 @@
     "GET /api/v1/tasks/todo",
     "GET /api/v1/workflows/:taskId",
     "GET /api/v1/workflows/inbox",
+    "GET /api/v1/workflows/matrices/person/:userId",
     "GET /api/v1/workflows/my-actions",
     "GET /api/v1/workflows/my-decisions",
     "GET /api/v1/workflows/returned-to-me",

@@ -1126,7 +1126,38 @@
       "reviewQuestion": "هل ما زالت صلاحيات {{name}} مناسبة لعمله؟",
       "note": "ملاحظة",
       "saveReview": "حفظ المراجعة",
-      "reviewed": "تم تسجيل المراجعة"
+      "reviewed": "تم تسجيل المراجعة",
+      "matrices": {
+        "title": "مصفوفات الاعتماد",
+        "count_zero": "لا مصفوفات",
+        "count_one": "مصفوفة واحدة",
+        "count_two": "مصفوفتان",
+        "count_few": "{{count}} مصفوفات",
+        "count_many": "{{count}} مصفوفة",
+        "count_other": "{{count}} مصفوفة",
+        "summary_zero": "لا يظهر في أي مصفوفة.",
+        "summary_one": "يظهر في مصفوفة اعتماد واحدة، في {{stages}} مرحلة.",
+        "summary_two": "يظهر في مصفوفتي اعتماد، في {{stages}} مرحلة.",
+        "summary_few": "يظهر في {{count}} مصفوفات اعتماد، في {{stages}} مرحلة.",
+        "summary_many": "يظهر في {{count}} مصفوفة اعتماد، في {{stages}} مرحلة.",
+        "summary_other": "يظهر في {{count}} مصفوفة اعتماد، في {{stages}} مرحلة.",
+        "none": "ليس معتمدًا في أي مصفوفة اعتماد.",
+        "status": {
+          "published": "منشورة v{{no}}",
+          "draft": "مسودة v{{no}}"
+        },
+        "where": {
+          "route": "قاعدة توجيه",
+          "escalation": "تصعيد"
+        },
+        "via": {
+          "user": "بالاسم مباشرة",
+          "group": "عبر المجموعة {{name}}",
+          "role": "عبر الدور {{name}}",
+          "manager": "كمدير ({{count}} موظفين تحت إدارته)",
+          "department_head": "كرئيس إدارة"
+        }
+      }
     },
     "directory": {
       "title": "الدليل",

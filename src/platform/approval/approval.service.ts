@@ -222,6 +222,26 @@ export interface DecisionGuard {
   check(input: { taskId: string; stageKey: string; decision: Decision }): Promise<{ field: string; message: string }[]>;
 }
 
+export interface PersonVia {
+  /** How the person gets the stage: named, through a group or a role, or by position. */
+  type: 'user' | 'group' | 'role' | 'manager' | 'department_head';
+  /** The group or role name; for manager, how many people report to them. */
+  label: string | null;
+}
+export interface PersonMatrix {
+  definitionId: string;
+  code: string;
+  name: string;
+  versionNo: number;
+  status: 'published' | 'draft';
+  stages: { key: string; name: string; nameAr: string | null; where: 'stage' | 'route' | 'escalation'; via: PersonVia[] }[];
+}
+/** Where a person appears as an approver (GET /workflows/matrices/person/:userId). */
+export interface PersonMatrices {
+  matrices: PersonMatrix[];
+  stageCount: number;
+}
+
 @Injectable()
 export class DecisionGuardRegistry {
   private readonly guards = new Map<string, DecisionGuard>();
@@ -306,6 +326,96 @@ export class ApprovalService {
     const { tenantId } = this.ctx();
     const r = await currentTx().query(`DELETE FROM app.approval_definition_version WHERE tenant_id = $1 AND id = $2 AND status = 'draft'`, [tenantId, versionId]);
     if (r.rowCount === 0) throw notFound('Draft approval definition version');
+  }
+
+  /**
+   * Where one person appears as an approver: every approval flow (matrix) with a stage that names them
+   * directly, through a group or role they hold, or by position (manager, department head). Studio admins
+   * and auditors only. Published and draft versions are both shown, marked by status.
+   */
+  async matricesOfPerson(userId: string): Promise<PersonMatrices> {
+    const tx = currentTx();
+    const { tenantId } = this.ctx();
+    const ok = await tx.query<{ ok: boolean }>(`SELECT app.ctx_is_people_admin() OR (app.ctx_has_role('studio.auditor') AND app.studio_has_role('auditor', NULL, NULL)) AS ok`);
+    if (!ok.rows[0]?.ok) throw forbidden('people_reader_required', 'Only Studio admins and auditors see people administration');
+    const person = await tx.query<{ id: string }>(`SELECT id FROM app.app_user WHERE tenant_id = $1 AND id = $2 AND NOT is_system`, [tenantId, userId]);
+    if (!person.rows[0]) throw notFound('Person');
+    const groups = (
+      await tx.query<{ id: string; name: string }>(
+        `SELECT g.id, g.name FROM app.app_group_member m JOIN app.app_group g ON g.tenant_id = m.tenant_id AND g.id = m.group_id
+          WHERE m.tenant_id = $1 AND m.user_id = $2 AND g.active`,
+        [tenantId, userId],
+      )
+    ).rows;
+    const roles = new Set(
+      (
+        await tx.query<{ role: string }>(
+          `SELECT g.role FROM app.app_role_grant g WHERE g.tenant_id = $1 AND g.user_id = $2
+           UNION
+           SELECT g.role FROM app.app_role_grant g JOIN app.app_group_member m ON m.tenant_id = g.tenant_id AND m.group_id = g.group_id
+            WHERE g.tenant_id = $1 AND m.user_id = $2`,
+          [tenantId, userId],
+        )
+      ).rows.map((r) => r.role),
+    );
+    const reports = Number(
+      (await tx.query<{ n: string }>(`SELECT count(*) AS n FROM app.app_user WHERE tenant_id = $1 AND manager_id = $2 AND active`, [tenantId, userId])).rows[0]?.n ?? 0,
+    );
+    const heads = (
+      await tx.query<{ ok: boolean }>(`SELECT EXISTS (SELECT 1 FROM app.org_unit WHERE tenant_id = $1 AND head_user_id = $2 AND active) AS ok`, [tenantId, userId])
+    ).rows[0]?.ok;
+    const groupName = new Map(groups.map((g) => [g.id, g.name]));
+    const via = (r: ApproverRule): PersonVia | null => {
+      switch (r.type) {
+        case 'user':
+          return r.userId === userId ? { type: 'user', label: null } : null;
+        case 'group':
+          return groupName.has(r.groupId) ? { type: 'group', label: groupName.get(r.groupId)! } : null;
+        case 'role':
+          return roles.has(r.role) ? { type: 'role', label: r.role } : null;
+        case 'manager_of_requester':
+          return reports > 0 ? { type: 'manager', label: String(reports) } : null;
+        case 'department_head':
+          return heads ? { type: 'department_head', label: null } : null;
+        default:
+          return null;
+      }
+    };
+    const rows = (
+      await tx.query<{ id: string; code: string; name: string; version_no: number; status: string; spec: ApprovalSpec }>(
+        `SELECT d.id, d.code, d.name, v.version_no, v.status, v.spec
+           FROM app.approval_definition d JOIN app.approval_definition_version v ON v.tenant_id = d.tenant_id AND v.definition_id = d.id
+          WHERE d.tenant_id = $1 AND d.active AND v.status IN ('published', 'draft')
+          ORDER BY d.name, v.version_no DESC`,
+        [tenantId],
+      )
+    ).rows;
+    // The published version counts; a draft only when it is newer, since that is what the next publish brings.
+    const seen = new Map<string, number>();
+    const matrices: PersonMatrix[] = [];
+    for (const r of rows) {
+      const stages: PersonMatrix['stages'] = [];
+      for (const st of r.spec.stages ?? []) {
+        const found: PersonMatrix['stages'] = [];
+        const add = (where: PersonMatrix['stages'][number]['where'], rules: ApproverRule[] | undefined) => {
+          const hits = (rules ?? []).map(via).filter((x): x is PersonVia => !!x);
+          if (hits.length) found.push({ key: st.key, name: st.name, nameAr: st.nameAr ?? null, where, via: hits });
+        };
+        add('stage', st.approvers);
+        (st.routes ?? []).forEach((rt) => add('route', rt.approvers));
+        add('escalation', st.escalation?.approvers);
+        stages.push(...found);
+      }
+      if (!stages.length) continue;
+      const rank = r.status === 'published' ? 2 : 1;
+      if ((seen.get(r.id) ?? 0) >= rank) continue;
+      seen.set(r.id, rank);
+      const at = matrices.findIndex((m) => m.definitionId === r.id);
+      const entry: PersonMatrix = { definitionId: r.id, code: r.code, name: r.name, versionNo: r.version_no, status: r.status as 'published' | 'draft', stages };
+      if (at >= 0) matrices[at] = entry;
+      else matrices.push(entry);
+    }
+    return { matrices, stageCount: matrices.reduce((n, m) => n + m.stages.length, 0) };
   }
 
   /** One definition version with its definition (Studio, export, validation). */

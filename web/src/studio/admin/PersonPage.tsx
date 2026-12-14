@@ -15,6 +15,7 @@ import classes from '../Studio.module.css';
 import { ActivityPanel } from './InsightsPages';
 import { Muted, SourceBadge, usePeopleAdmin, useUnits } from './AdminShared';
 import { type PersonDetail, treeOrder, unitName } from './peopleApi';
+import { PersonMatrices } from './PersonMatrices';
 
 /** One person: department and manager (from the directory or corrected here), access, reviews, and switching access off. */
 export function PersonPage() {
@@ -48,6 +49,7 @@ export function PersonPage() {
               <Account person={p} admin={admin} />
             </Stack>
             <Stack gap="md">
+              <PersonMatrices userId={p.id} />
               <Access person={p} admin={admin} />
               <ActivityPanel userId={p.id} />
             </Stack>

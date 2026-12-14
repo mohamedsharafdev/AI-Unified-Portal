@@ -25,6 +25,12 @@ function validTimeZone(tz: string | undefined): string {
 export class ApprovalController {
   constructor(private readonly approvals: ApprovalService) {}
 
+  /** Studio admins and auditors: the approval flows a person appears in, and at which stages. */
+  @Get('matrices/person/:userId')
+  matricesOfPerson(@Param('userId', ParseUUIDPipe) userId: string) {
+    return this.approvals.matricesOfPerson(userId);
+  }
+
   @Get('inbox')
   inbox(@Query('limit') limit?: string, @Query('afterOpenedAt') afterOpenedAt?: string, @Query('afterStepId') afterStepId?: string) {
     const after = afterOpenedAt && afterStepId ? { openedAt: afterOpenedAt, stepId: afterStepId } : undefined;
