@@ -33,6 +33,11 @@ export interface TaskTypeHandler {
    * the request and passed the virus scan). Returns field errors; empty means fine.
    */
   validateSubmit?(tx: PoolClient, key: TaskKey, request: RequestData, form: FormSchema): Promise<{ field: string; code: string; message: string }[]>;
+  /**
+   * Optional: the approval definition version to start for this task instead of the service's own
+   * (a memo's author picks one of the published flows). NULL: the service's own.
+   */
+  approvalDefinitionFor?(tx: PoolClient, key: TaskKey): Promise<string | null>;
 }
 
 @Injectable()

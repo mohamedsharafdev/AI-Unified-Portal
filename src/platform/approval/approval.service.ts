@@ -418,6 +418,29 @@ export class ApprovalService {
     return { matrices, stageCount: matrices.reduce((n, m) => n + m.stages.length, 0) };
   }
 
+  /**
+   * The newest published version of each active definition made in a Studio app (or shared), with
+   * its stages: what an author can pick from. Shared flows are offered to every app.
+   */
+  async publishedFlows(appCode: string): Promise<{ versionId: string; definitionId: string; code: string; name: string; stages: { key: string; name: string; nameAr: string | null }[] }[]> {
+    const { rows } = await currentTx().query<{ id: string; code: string; name: string; version_id: string; spec: ApprovalSpec }>(
+      `SELECT DISTINCT ON (d.id) d.id, d.code, d.name, v.id AS version_id, v.spec
+         FROM app.approval_definition d JOIN app.approval_definition_version v ON v.tenant_id = d.tenant_id AND v.definition_id = d.id
+        WHERE d.tenant_id = $1 AND d.active AND v.status = 'published' AND (d.app_code = $2 OR d.shared)
+        ORDER BY d.id, v.version_no DESC`,
+      [this.ctx().tenantId, appCode],
+    );
+    return rows
+      .map((r) => ({
+        versionId: r.version_id,
+        definitionId: r.id,
+        code: r.code,
+        name: r.name,
+        stages: (r.spec.stages ?? []).map((st) => ({ key: st.key, name: st.name, nameAr: st.nameAr ?? null })),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
   /** One definition version with its definition (Studio, export, validation). */
   async getDefinitionVersion(versionId: string): Promise<DefinitionVersionView | null> {
     const { rows } = await currentTx().query<DefinitionVersionRow>(

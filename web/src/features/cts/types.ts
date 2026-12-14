@@ -22,6 +22,8 @@ export interface MemoView {
   documentDate: string;
   dueAt: string | null;
   tags: string[];
+  /** The Studio flow chosen for this memo; null: the memo service's own. */
+  workflowVersionId: string | null;
   from: { unitId: string | null; name: string | null; nameAr: string | null; shortCode: string | null };
   author: { userId: string; name: string };
   recipients: MemoRecipient[];

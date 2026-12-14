@@ -34,6 +34,8 @@ export const detailsInput = z
     documentDate: z.iso.date().optional(),
     dueAt: z.iso.datetime({ offset: true }).nullable().optional(),
     tags: z.array(tag).max(20).optional(),
+    /** One of the Studio flows offered by workflows(); null: the memo service's own. */
+    workflowVersionId: uuid.nullable().optional(),
   })
   .strict();
 
@@ -76,6 +78,8 @@ export interface MemoView {
   documentDate: string;
   dueAt: string | null;
   tags: string[];
+  /** The Studio flow chosen for this memo; null: the memo service's own. */
+  workflowVersionId: string | null;
   from: {
     unitId: string | null;
     name: string | null;
@@ -118,6 +122,7 @@ interface LetterRow {
   document_date: string;
   due_at: Date | null;
   tags: string[];
+  workflow_version_id: string | null;
   reference_no: string | null;
   form_data: Record<string, unknown>;
   from_unit_id: string | null;
@@ -174,6 +179,7 @@ export class CtsMemoService {
       documentDate: r.document_date,
       dueAt: r.due_at?.toISOString() ?? null,
       tags: r.tags,
+      workflowVersionId: r.workflow_version_id,
       from: {
         unitId: r.from_unit_id,
         name: r.unit_name,
@@ -304,6 +310,12 @@ export class CtsMemoService {
     if (d.documentDate !== undefined) set('document_date', d.documentDate);
     if (d.dueAt !== undefined) set('due_at', d.dueAt);
     if (d.tags !== undefined) set('tags', [...new Set(d.tags)]);
+    if (d.workflowVersionId !== undefined) {
+      const offered = d.workflowVersionId === null ? null : (await this.workflows(id)).find((w) => w.versionId === d.workflowVersionId);
+      if (d.workflowVersionId !== null && !offered) throw invalid('cts_workflow_unknown', 'That workflow is not offered for memos');
+      // The memo service's own flow is the default: it is stored as no choice.
+      set('workflow_version_id', offered?.own ? null : d.workflowVersionId);
+    }
     if (sets.length) await tx.query(`UPDATE app.cts_correspondence SET ${sets.join(', ')} WHERE tenant_id = $1 AND id = $2`, params);
 
     if (d.to !== undefined || d.cc !== undefined || d.designatedUserId !== undefined) {
@@ -441,13 +453,12 @@ export class CtsMemoService {
    * The approval route the Studio defines for this memo's service, as it would run for its author:
    * each stage with who would approve. Shown before sending so the author can see (and pick) it.
    */
-  async route(id: string): Promise<{ key: string; name: string; nameAr: string | null; approvers: string[] }[]> {
+  async route(id: string, workflowVersionId?: string): Promise<{ key: string; name: string; nameAr: string | null; approvers: string[] }[]> {
     const memo = await this.row(id);
-    const { rows } = await currentTx().query<{ sv: string | null }>(
-      `SELECT service_version_id AS sv FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2`,
-      [currentDbContext().tenantId, id],
-    );
-    const flowId = rows[0]?.sv ? (await this.catalog.getVersion(rows[0].sv)).approvalDefinitionVersionId : null;
+    const own = await this.ownFlow(id);
+    // A flow picked from the offered list; otherwise the memo service's own.
+    const picked = workflowVersionId ? (await this.workflows(id)).find((w) => w.versionId === workflowVersionId) : undefined;
+    const flowId = picked?.versionId ?? own;
     const flow = flowId ? await this.approvals.getDefinitionVersion(flowId) : null;
     if (!flow) return [];
     const run = await this.approvals.dryRun(flow.spec, memo.opened_by ?? currentDbContext().userId!, memo.form_data ?? {});
@@ -459,6 +470,30 @@ export class CtsMemoService {
         nameAr: s.nameAr ?? null,
         approvers: s.approvers,
       }));
+  }
+
+  /** The memo service's own approval flow (a definition version), if it has one. */
+  private async ownFlow(id: string): Promise<string | null> {
+    const { rows } = await currentTx().query<{ sv: string | null }>(
+      `SELECT service_version_id AS sv FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2`,
+      [currentDbContext().tenantId, id],
+    );
+    return rows[0]?.sv ? (await this.catalog.getVersion(rows[0].sv)).approvalDefinitionVersionId : null;
+  }
+
+  /**
+   * The approval workflows an author can pick for this memo: the memo service's own flow and the
+   * flows published in the Studio's Correspondence app (or shared), with their stages.
+   */
+  async workflows(id: string): Promise<{ versionId: string; name: string; own: boolean; stages: { key: string; name: string; nameAr: string | null }[] }[]> {
+    const own = await this.ownFlow(id);
+    const flows = await this.approvals.publishedFlows('cts');
+    const out = flows.map((f) => ({ versionId: f.versionId, name: f.name, own: f.versionId === own, stages: f.stages }));
+    if (own && !out.some((f) => f.own)) {
+      const v = await this.approvals.getDefinitionVersion(own);
+      if (v) out.unshift({ versionId: own, name: v.name, own: true, stages: (v.spec.stages ?? []).map((st) => ({ key: st.key, name: st.name, nameAr: st.nameAr ?? null })) });
+    }
+    return out.sort((a, b) => Number(b.own) - Number(a.own) || a.name.localeCompare(b.name));
   }
 
   // ------------------------------------------------------------------ internals
@@ -749,7 +784,7 @@ export class CtsMemoService {
     const { rows } = await currentTx().query<LetterRow>(
       `SELECT c.id, t.number, t.state, coalesce(t.priority, dv.priority) AS priority, coalesce(t.short_description, dv.short_description) AS short_description,
               coalesce(t.opened_by, dv.opened_by) AS opened_by, coalesce(t.created_at, c.created_at) AS created_at,
-              c.direction, c.cts_state, c.classification, c.document_date::text AS document_date, c.due_at, c.tags, c.reference_no,
+              c.direction, c.cts_state, c.classification, c.document_date::text AS document_date, c.due_at, c.tags, c.reference_no, c.workflow_version_id,
               c.form_data, c.from_unit_id, o.name AS unit_name, o.name_ar AS unit_name_ar, o.short_code AS unit_short_code
          FROM app.cts_correspondence c
          LEFT JOIN app.task t ON t.tenant_id = c.tenant_id AND t.id = c.id

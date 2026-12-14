@@ -65,7 +65,7 @@ test('a memo transferred without a workflow reaches the person, and a returned m
   await layla.locator('input[type=file][accept*=".docx"]').setInputFiles(path.join(here, 'support/memo.docx'));
   await expect(layla.getByText('New version saved')).toBeVisible();
   await layla.getByRole('combobox', { name: 'Workflow' }).click();
-  await layla.getByRole('option', { name: 'Memo approval' }).click();
+  await layla.getByRole('option', { name: /^Memo approval/ }).click();
   await layla.getByRole('button', { name: 'Start workflow' }).click();
   await layla.waitForURL(/\/tasks\/inbox/, { timeout: 15_000 });
 

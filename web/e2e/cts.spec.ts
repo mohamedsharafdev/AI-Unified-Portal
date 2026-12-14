@@ -33,7 +33,7 @@ test('Internal memo: write, approve from the inbox, official number, delivered f
   await expectAccessible(layla, 'memo page');
   // The memo's approval workflow from the Studio, then start it.
   await layla.getByRole('combobox', { name: 'Workflow' }).click();
-  await layla.getByRole('option', { name: 'Memo approval' }).click();
+  await layla.getByRole('option', { name: /^Memo approval/ }).click();
   await layla.getByRole('button', { name: 'Start workflow' }).click();
   // Sent: back on her home page.
   await layla.waitForURL(/\/tasks\/inbox/, { timeout: 15_000 });
@@ -60,7 +60,7 @@ test('Internal memo: write, approve from the inbox, official number, delivered f
   await expect(omar.getByRole('listitem').and(omar.locator('[aria-current="step"]'))).toContainText('Line manager');
   await omar.getByRole('button', { name: /^Approve$/ }).click();
   // Decided: back on the inbox, and the quick view of that memo is gone with it.
-  await expect(omar).toHaveURL(/\/tasks\/inbox$/);
+  await expect(omar).toHaveURL(/\/tasks\/inbox(\?tenant=demo)?$/);
 
   // Then the head of Sales (Faisal), from the memo page.
   const faisal = await signIn(browser, 'faisal', 'en');
@@ -106,5 +106,5 @@ test('Internal memo: write, approve from the inbox, official number, delivered f
   await expect(sara.getByText('Sent to you for action')).toBeVisible();
   await sara.getByRole('button', { name: 'Mark as done' }).click();
   // Marked done: back where she came from, not left on the memo.
-  await expect(sara).toHaveURL(/\/tasks\/inbox$/);
+  await expect(sara).toHaveURL(/\/tasks\/inbox(\?tenant=demo)?$/);
 });

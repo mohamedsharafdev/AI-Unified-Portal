@@ -72,8 +72,14 @@ export class CtsController {
 
   /** The memo as it will be sent (details filled in, approvals so far), as a PDF. ?version=n */
   @Get('letters/:id/route')
-  route(@Param('id', ParseUUIDPipe) id: string) {
-    return this.memos.route(id);
+  route(@Param('id', ParseUUIDPipe) id: string, @Query('workflow') workflow?: string) {
+    return this.memos.route(id, workflow && /^[0-9a-f-]{36}$/i.test(workflow) ? workflow : undefined);
+  }
+
+  /** The approval workflows the author can pick for this memo (Studio flows and the service's own). */
+  @Get('letters/:id/workflows')
+  workflows(@Param('id', ParseUUIDPipe) id: string) {
+    return this.memos.workflows(id);
   }
 
   /** Transfer without an approval workflow: { people, cc, purpose, comment }; the memo is sent to them at once. */

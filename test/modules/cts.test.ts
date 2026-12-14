@@ -390,6 +390,36 @@ describe('CTS: correspondence tables and visibility', () => {
       expect(pdf?.subarray(0, 5).toString()).toBe('%PDF-');
       if (process.env.CTS_PREVIEW_OUT) writeFileSync(process.env.CTS_PREVIEW_OUT, pdf!);
     }, 60_000);
+
+    it("offers the flows published for Correspondence, and starts the one the author picked instead of the service's own", async () => {
+      const spec = { stages: [{ key: 'finance', name: 'Finance review', approvers: [{ type: 'user', userId: u.reader }] }] };
+      const flow = await asUser(t, t.bob, () => approvals.createDefinitionVersion('memo-purchase', 'Purchase memo approval', spec, 'cts'), admin);
+      // A flow still in draft is not offered.
+      const d = await asUser(t, t.alice, () => tasks.createRequest('memo', { formData: { subject: 'Pick a flow' }, companyId: t.companyA, submit: false }));
+      expect((await asUser(t, t.alice, () => memos().workflows(d.id))).map((w) => w.name)).toEqual(['Memo']);
+      await asUser(t, u.admin2!, () => approvals.publishDefinitionVersion(flow.versionId), admin);
+      const offered = await asUser(t, t.alice, () => memos().workflows(d.id));
+      expect(offered.map((w) => [w.name, w.own])).toEqual([
+        ['Memo', true],
+        ['Purchase memo approval', false],
+      ]);
+      expect(offered[1]!.stages.map((x) => x.key)).toEqual(['finance']);
+      await expect(asUser(t, t.alice, () => memos().update(d.id, { workflowVersionId: '0198a000-0000-7000-8000-000000000000' }))).rejects.toMatchObject({
+        response: { code: 'cts_workflow_unknown' },
+      });
+      // The route shown before sending follows the pick.
+      const planned = await asUser(t, t.alice, () => memos().route(d.id, flow.versionId));
+      expect(planned.map((x) => x.key)).toEqual(['finance']);
+      const v = await asUser(t, t.alice, () => memos().update(d.id, { workflowVersionId: flow.versionId }));
+      expect(v.workflowVersionId).toBe(flow.versionId);
+      await asUser(t, t.alice, () => tasks.submitDraft(d.id, { subject: 'Pick a flow' }));
+      const run = await asUser(t, t.alice, () => approvals.forTask(d.id));
+      expect(run!.instance.stages.map((x) => x.key)).toEqual(['finance']);
+      // Picking the service's own flow stores no choice.
+      const o = await asUser(t, t.alice, () => tasks.createRequest('memo', { formData: { subject: 'Own flow' }, companyId: t.companyA, submit: false }));
+      const own = (await asUser(t, t.alice, () => memos().workflows(o.id))).find((w) => w.own)!;
+      await expect(asUser(t, t.alice, () => memos().update(o.id, { workflowVersionId: own.versionId }))).resolves.toMatchObject({ workflowVersionId: null });
+    }, 60_000);
   });
   describe('lifecycle', () => {
     const pump = new EventPump();

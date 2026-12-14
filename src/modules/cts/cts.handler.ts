@@ -85,6 +85,15 @@ export class CtsCorrespondenceHandler implements TaskTypeHandler {
     };
   }
 
+  /** The Studio flow the author chose for this memo; none: the memo service's own flow. */
+  async approvalDefinitionFor(tx: PoolClient, key: TaskKey): Promise<string | null> {
+    const { rows } = await tx.query<{ workflow_version_id: string | null }>(
+      `SELECT workflow_version_id FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2`,
+      [key.tenantId, key.taskId],
+    );
+    return rows[0]?.workflow_version_id ?? null;
+  }
+
   private async row(tx: PoolClient, key: TaskKey): Promise<CorrespondenceRow | undefined> {
     const { rows } = await tx.query<CorrespondenceRow>(
       `SELECT direction, service_version_id, form_version_id, form_data, cts_state, classification, from_unit_id,

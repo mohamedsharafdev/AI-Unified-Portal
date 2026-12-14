@@ -117,7 +117,7 @@ export class BaseTaskService {
     await handler.saveRequest(tx, { tenantId, taskId }, request, true);
     if (a.submit) {
       await this.checkSubmit(handler, { tenantId, taskId }, request, svc.form);
-      await this.startWorkflow(svc, taskId, userId, data);
+      await this.startWorkflow(svc, taskId, userId, data, handler);
     }
     return this.get(taskId);
   }
@@ -145,7 +145,7 @@ export class BaseTaskService {
     await handler.saveRequest(tx, { tenantId: task.tenant_id, taskId }, { ...request, formData: data }, false);
     await this.checkSubmit(handler, { tenantId: task.tenant_id, taskId }, { ...request, formData: data }, svc.form);
     await tx.query(`UPDATE app.task SET state = 'open' WHERE tenant_id = $1 AND id = $2`, [task.tenant_id, taskId]);
-    await this.startWorkflow(svc, taskId, task.opened_by, data);
+    await this.startWorkflow(svc, taskId, task.opened_by, data, handler);
     return this.get(taskId);
   }
 
@@ -309,9 +309,11 @@ export class BaseTaskService {
     }));
   }
 
-  private async startWorkflow(svc: PublishedService, taskId: string, requesterId: string, formData: Record<string, unknown>): Promise<void> {
-    if (!svc.approvalDefinitionVersionId) return;
-    await this.approvals.start({ taskId, definitionVersionId: svc.approvalDefinitionVersionId, requesterId, context: formData });
+  private async startWorkflow(svc: PublishedService, taskId: string, requesterId: string, formData: Record<string, unknown>, handler: TaskTypeHandler): Promise<void> {
+    const chosen = handler.approvalDefinitionFor ? await handler.approvalDefinitionFor(currentTx(), { tenantId: currentDbContext().tenantId, taskId }) : null;
+    const definitionVersionId = chosen ?? svc.approvalDefinitionVersionId;
+    if (!definitionVersionId) return;
+    await this.approvals.start({ taskId, definitionVersionId, requesterId, context: formData });
   }
 
   private async checkSubmit(handler: TaskTypeHandler, key: { tenantId: string; taskId: string }, request: RequestData, form: FormSchema): Promise<void> {

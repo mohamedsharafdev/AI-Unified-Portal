@@ -86,42 +86,6 @@ type Patch = Partial<{
   tags: string[];
 }>;
 
-// Example Studio workflows for the mock-up (the memo's own flow is real; tags are departments).
-const STUDIO_WORKFLOWS: StudioWorkflow[] = [
-  { id: 'memo', name: 'Memo approval', nameAr: 'اعتماد مذكرة', tags: [], own: true },
-  {
-    id: 'purchase',
-    name: 'Purchase memo',
-    nameAr: 'مذكرة شراء',
-    tags: [
-      { en: 'Sales', ar: 'المبيعات' },
-      { en: 'Procurement', ar: 'المشتريات' },
-    ],
-    stages: [
-      { name: 'Line manager', who: 'Omar Haddad' },
-      { name: 'Head of department', who: 'Faisal Al Harbi' },
-      { name: 'Finance review', who: 'Sara Khalil' },
-    ],
-  },
-  {
-    id: 'client',
-    name: 'Client offer memo',
-    nameAr: 'مذكرة عرض لعميل',
-    tags: [{ en: 'Sales', ar: 'المبيعات' }],
-    stages: [
-      { name: 'Head of department', who: 'Faisal Al Harbi' },
-      { name: 'Legal review', who: 'Shared services' },
-    ],
-  },
-  {
-    id: 'hr',
-    name: 'HR circular',
-    nameAr: 'تعميم موارد بشرية',
-    tags: [{ en: 'Human resources', ar: 'الموارد البشرية' }],
-    stages: [{ name: 'HR head', who: 'Mariam Al Qahtani' }],
-  },
-];
-
 const targets = (m: MemoView, kind: 'to' | 'cc'): Target[] =>
   m.recipients.filter((r) => r.kind === kind).map((r) => (r.unitId ? { unitId: r.unitId } : { userId: r.userId! }));
 
@@ -261,15 +225,33 @@ function MemoScreen({ m }: { m: MemoView }) {
     refetchInterval: m.ctsState === 'awaiting_approval' ? 10_000 : false,
   });
   // Once sent, the workflow is the memo's own approval flow (it is not kept on the page, so it is read from the approval).
-  const workflow: WorkflowChoice = approval.data && chosenWorkflow === 'none' ? 'flow:memo' : chosenWorkflow;
   const versions = useQuery({
     queryKey: ['cts', 'versions', m.id, m.currentVersion?.versionNo],
     queryFn: () => api.get<FileVersion[]>(`/cts/letters/${m.id}/versions`),
   });
   // The approval route the Studio defines, resolved for this author (shown on the path before sending).
+  // The Studio flows this memo can use (its service's own and those published for Correspondence).
+  const flowsQ = useQuery({
+    queryKey: ['cts', 'workflows', m.id],
+    queryFn: () =>
+      api.get<{ versionId: string; name: string; own: boolean; stages: { key: string; name: string; nameAr: string | null }[] }[]>(
+        `/cts/letters/${m.id}/workflows`,
+      ),
+    enabled: m.state === 'draft' || !!approval.data,
+  });
+  const flows: StudioWorkflow[] = (flowsQ.data ?? []).map((w) => ({ id: w.versionId, name: w.name, tags: [], own: w.own }));
+  const ownFlow = flows.find((w) => w.own);
+  // Once sent, the memo's flow is the one it started with: its service's own, or the one the author picked.
+  const sentFlow = approval.data ? (m.workflowVersionId ?? ownFlow?.id) : undefined;
+  const workflow: WorkflowChoice = sentFlow && chosenWorkflow === 'none' ? `flow:${sentFlow}` : chosenWorkflow;
+  const pickedId = workflow.startsWith('flow:') ? workflow.slice(5) : undefined;
   const route = useQuery({
-    queryKey: ['cts', 'route', m.id],
-    queryFn: () => api.get<{ key: string; name: string; nameAr: string | null; approvers: string[] }[]>(`/cts/letters/${m.id}/route`),
+    queryKey: ['cts', 'route', m.id, pickedId],
+    queryFn: () =>
+      api.get<{ key: string; name: string; nameAr: string | null; approvers: string[] }[]>(
+        `/cts/letters/${m.id}/route`,
+        pickedId ? { workflow: pickedId } : undefined,
+      ),
     enabled: m.state === 'draft',
   });
   const nameOf = useUserNames([
@@ -359,6 +341,8 @@ function MemoScreen({ m }: { m: MemoView }) {
     setSending(true);
     try {
       await flushSave();
+      // The flow the author picked is stored with the memo; the platform starts it on submit.
+      await api.put(`/cts/letters/${m.id}`, { workflowVersionId: pickedId ?? null });
       await api.post(`/tasks/${m.id}/submit`, { formData: { subject: d.subject } });
       notify(t('cts.sent'), 'green');
       await handedOn();
@@ -406,16 +390,14 @@ function MemoScreen({ m }: { m: MemoView }) {
   // Who it goes to, and who gets a copy.
   const toNames = [namesOf('to'), ccNames && `${t('cts.kind.cc')}: ${ccNames}`].filter(Boolean).join(' · ');
   const sent = ['sent', 'closed'].includes(m.ctsState);
-  const chosenFlow = workflow.startsWith('flow:') ? STUDIO_WORKFLOWS.find((w) => `flow:${w.id}` === workflow) : undefined;
+  const chosenFlow = pickedId ? flows.find((w) => w.id === pickedId) : undefined;
   const planned: { key: string; label: string; who?: string; tone: Tone }[] = chosenFlow
-    ? chosenFlow.own
-      ? (route.data ?? []).map((st) => ({
-          key: `plan-${st.key}`,
-          label: (lng === 'ar' && st.nameAr) || st.name,
-          who: st.approvers.map((u) => nameOf(u)).join(' · '),
-          tone: 'next' as Tone,
-        }))
-      : (chosenFlow.stages ?? []).map((st, i) => ({ key: `plan-${i}`, label: st.name, who: st.who, tone: 'next' as Tone }))
+    ? (route.data ?? []).map((st) => ({
+        key: `plan-${st.key}`,
+        label: (lng === 'ar' && st.nameAr) || st.name,
+        who: st.approvers.map((u) => nameOf(u)).join(' · '),
+        tone: 'next' as Tone,
+      }))
     : acted.map((x, i) => ({
         key: `act-${i}`,
         label: t(`cts.workflow.action.${x.kind}`),
@@ -466,7 +448,7 @@ function MemoScreen({ m }: { m: MemoView }) {
   // Workflow and attachments: at the foot of the details while writing; first for a reader, who needs them at a glance.
   const detailsTail = (
     <>
-      <MemoWorkflow department={m.from.name ?? ''} value={workflow} onChange={setWorkflow} workflows={STUDIO_WORKFLOWS} editable={editable && draft} />
+      <MemoWorkflow department={m.from.name ?? ''} value={workflow} onChange={setWorkflow} workflows={flows} editable={editable && draft} />
       <MemoAttachments
         memoId={m.id}
         editable={editable}
