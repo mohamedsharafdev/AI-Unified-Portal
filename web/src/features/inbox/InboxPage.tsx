@@ -199,7 +199,11 @@ export function InboxPage() {
   const paneOpen = !!openId;
   // What was open here is no longer waiting (approved, returned, marked done): the quick view closes with it.
   const listed = !approvals.isPending && !tasks.isPending && !approvals.isFetching && !tasks.isFetching && !moreWaiting;
-  const gone = !!openId && listed && !waiting.some((i) => i.taskId === openId);
+  // Only what was seen waiting can leave it: a request opened from "My requests" was never in this list.
+  const [seenWaiting, setSeenWaiting] = useState<string | null>(null);
+  const inList = !!openId && waiting.some((i) => i.taskId === openId);
+  if (inList && seenWaiting !== openId) setSeenWaiting(openId);
+  const gone = !!openId && listed && !inList && seenWaiting === openId;
   useEffect(() => {
     if (gone) setParam('open', null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
