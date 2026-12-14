@@ -2508,6 +2508,7 @@
       "link": "Link memo or case",
       "searchHint": "Number or words from a memo or case",
       "nothing": "Nothing found",
+      "scanning": "Scanning {{count}} file(s) before they appear",
       "none": "No attachments or links yet",
       "remove": "Remove",
       "pager": "Memo and attachments",

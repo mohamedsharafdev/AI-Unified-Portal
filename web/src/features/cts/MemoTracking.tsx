@@ -121,7 +121,7 @@ export function MemoTracking({
       userId: r.userId,
       name: (lng === 'ar' && r.nameAr) || r.name,
       role: t(`cts.inbox.${purpose}`),
-      tag: t(`cts.kind.${r.kind}`),
+      tag: r.kind === 'to' ? undefined : t(`cts.kind.${r.kind}`),
       tone,
       status: r.doneAt ? t('cts.tracking.done') : r.readAt ? t('cts.tracking.read') : sent ? t('cts.tracking.unread') : t('cts.tracking.onSend'),
       when: at(r.doneAt ?? r.readAt),

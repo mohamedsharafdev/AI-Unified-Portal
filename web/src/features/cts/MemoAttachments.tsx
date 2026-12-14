@@ -37,7 +37,8 @@ export function MemoAttachments({
   memoId,
   editable,
   files,
-  onFiles,
+  scanning,
+  onAdd,
   viewing,
   onOpen,
   showingLink,
@@ -46,7 +47,10 @@ export function MemoAttachments({
   memoId: string;
   editable: boolean;
   files: File[];
-  onFiles: (f: File[]) => void;
+  /** Files still being scanned (they appear once clean). */
+  scanning: number;
+  /** Files picked to attach: they are saved with the memo. */
+  onAdd: (f: File[]) => void | Promise<void>;
   /** The attachment shown in the preview now (-1: the memo). */
   viewing: number;
   onOpen: (i: number) => void;
@@ -79,7 +83,8 @@ export function MemoAttachments({
   const found = useQuery({
     queryKey: ['cts', 'link-search', debounced, memoId],
     // Any part of the number, the reference or the title finds it.
-    queryFn: () => api.get<{ id: string; number: string; sysClassName: string; shortDescription: string }[]>('/cts/link-search', { q: debounced, memo: memoId }),
+    queryFn: () =>
+      api.get<{ id: string; number: string; sysClassName: string; shortDescription: string }[]>('/cts/link-search', { q: debounced, memo: memoId }),
     enabled: open && debounced.length >= 2,
   });
   const hits = (found.data ?? []).filter((x) => x.id !== memoId && !links.some((l) => l.taskId === x.id));
@@ -150,10 +155,10 @@ export function MemoAttachments({
         onChange={(e) => {
           const picked = [...(e.currentTarget.files ?? [])];
           e.currentTarget.value = '';
-          onFiles([...files, ...picked]);
+          void onAdd(picked);
         }}
       />
-      {files.length + links.length === 0 ? (
+      {files.length + links.length + scanning === 0 ? (
         <Text size="xs" c="var(--app-text-muted)">
           {t('cts.attach.none')}
         </Text>
@@ -168,19 +173,15 @@ export function MemoAttachments({
                 </Text>
               </UnstyledButton>
               <span className={classes.meta}>{size(f.size, lng)}</span>
-              {editable && (
-                <ActionIcon
-                  variant="subtle"
-                  color="gray"
-                  size="sm"
-                  aria-label={t('cts.attach.remove')}
-                  onClick={() => onFiles(files.filter((_, j) => j !== i))}
-                >
-                  <IconTrash size={14} />
-                </ActionIcon>
-              )}
             </li>
           ))}
+          {scanning > 0 && (
+            <li className={classes.item}>
+              <Text size="xs" c="var(--app-text-muted)">
+                {t('cts.attach.scanning', { count: scanning })}
+              </Text>
+            </li>
+          )}
           {links.map((l) => {
             const label = (
               <>

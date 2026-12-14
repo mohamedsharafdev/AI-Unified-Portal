@@ -58,6 +58,7 @@ import { errorMessage, QueryState } from '../../components/QueryState';
 import { useUserNames } from '../../components/useUserNames';
 import { UserPicker } from '../service/UserPicker';
 import { type MemoLink, MemoAttachments } from './MemoAttachments';
+import { useMemoFiles } from './useMemoFiles';
 import { MemoDecisionBar } from './MemoDecisionBar';
 import { MemoEmail } from './MemoEmail';
 import { CompleteAction, MoreActions } from './MemoMoreActions';
@@ -183,7 +184,7 @@ function MemoScreen({ m }: { m: MemoView }) {
   const [version, setVersion] = useState<string | null>(null);
   const [tracking, setTracking] = useState(false);
   // The preview shows the memo (-1) or one of its attachments; arrows on it step between them.
-  const [files, setFiles] = useState<File[]>([]);
+  const { files, scanning, add: addFiles } = useMemoFiles(m.id);
   const [view, setView] = useState(-1);
   // A linked memo shown in the preview instead of this one.
   const [linked, setLinked] = useState<MemoLink | null>(null);
@@ -470,7 +471,8 @@ function MemoScreen({ m }: { m: MemoView }) {
         memoId={m.id}
         editable={editable}
         files={files}
-        onFiles={setFiles}
+        scanning={scanning}
+        onAdd={addFiles}
         viewing={linked ? -2 : view}
         onOpen={(i) => {
           setLinked(null);
