@@ -414,7 +414,7 @@ function Editor({ initial, catalog }: { initial: Template; catalog: Catalog }) {
               onChange={(v) => set({ recipients: [...v, ...groups] })}
             >
               <Group gap="md" mt={6}>
-                {(['requester', 'approvers', 'assignee'] as const).map((r) => (
+                {(['requester', 'approvers', 'assignee', 'watchers'] as const).map((r) => (
                   <Checkbox key={r} value={r} label={t(`studio.notifications.to.${r}`)} />
                 ))}
               </Group>

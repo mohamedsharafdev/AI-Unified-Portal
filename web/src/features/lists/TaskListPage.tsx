@@ -1,11 +1,12 @@
 import { Button, Card, Center, Stack } from '@mantine/core';
 import { IconTrash } from '@tabler/icons-react';
-import { useInfiniteQuery, useQueries, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
-import type { ApprovalView, Page, TaskView } from '../../api/types';
+import type { Page, TaskView } from '../../api/types';
 import { formatDate } from '../../app/format';
 import { notify } from '../../app/notify';
+import { useApprovalViews } from '../../api/useApprovalViews';
 import { useSession } from '../../app/session';
 import { ConfirmAction } from '../../components/ConfirmAction';
 import { EmptyState } from '../../components/EmptyState';
@@ -48,13 +49,10 @@ export function TaskListPage({ kind }: { kind: ListKind }) {
   const preview = usePreview();
   // Finished requests show how they ended (approved or rejected), not just "Closed".
   const closed = kind === 'completed' || kind === 'archived';
-  const outcomes = useQueries({
-    queries: (closed ? items : []).map((r) => ({
-      queryKey: ['tasks', 'approval', r.id],
-      queryFn: () => api.get<ApprovalView>(`/workflows/${r.id}`).catch(() => null),
-      staleTime: 60_000,
-    })),
-  });
+  const outcomes = useApprovalViews(
+    (closed ? items : []).map((r) => r.id),
+    { staleTime: 60_000 },
+  );
   const quick = kind !== 'draft';
   // Requests, completed and archived work: the same module filter as the inbox (All, Case, CTS, ITSM).
   const byModule = kind === 'open' || kind === 'completed' || kind === 'archived';

@@ -58,6 +58,30 @@ export class TaskController {
     return this.tasks.updateDraft(id, b.formData, b.shortDescription);
   }
 
+  /** My own marks on the item: { follow, star }. */
+  @Get('tasks/:id/marks')
+  marks(@Param('id', ParseUUIDPipe) id: string) {
+    return this.tasks.marks(id);
+  }
+
+  /** Flag it to follow up, or star it as a favourite (PUT sets, DELETE clears). */
+  @Put('tasks/:id/marks/:kind')
+  mark(@Param('id', ParseUUIDPipe) id: string, @Param('kind') kind: string) {
+    return this.tasks.setMark(id, kind, true);
+  }
+
+  @Delete('tasks/:id/marks/:kind')
+  unmark(@Param('id', ParseUUIDPipe) id: string, @Param('kind') kind: string) {
+    return this.tasks.setMark(id, kind, false);
+  }
+
+  /** The signed-in person opened the item: Self portal no longer shows it as unread. */
+  @Post('tasks/:id/seen')
+  @HttpCode(204)
+  async seen(@Param('id', ParseUUIDPipe) id: string) {
+    await this.tasks.markSeen(id);
+  }
+
   @Delete('tasks/:id/draft')
   @HttpCode(204)
   async discardDraft(@Param('id', ParseUUIDPipe) id: string) {

@@ -36,6 +36,7 @@ const size = (n: number, lng: string) =>
 export function MemoAttachments({
   memoId,
   editable,
+  canLink,
   files,
   scanning,
   onAdd,
@@ -46,6 +47,8 @@ export function MemoAttachments({
 }: {
   memoId: string;
   editable: boolean;
+  /** Only the memo's author links other memos or cases. */
+  canLink: boolean;
   files: File[];
   /** Files still being scanned (they appear once clean). */
   scanning: number;
@@ -101,50 +104,52 @@ export function MemoAttachments({
               {t('cts.attach.files')}
             </Button>
           )}
-          <Popover opened={open} onChange={setOpen} position="bottom-end" width={360} shadow="md" withinPortal trapFocus>
-            <Popover.Target>
-              <Button size="xs" variant="default" leftSection={<IconLink size={14} />} onClick={() => setOpen((o) => !o)} loading={linking === 'add'}>
-                {t('cts.attach.link')}
-              </Button>
-            </Popover.Target>
-            <Popover.Dropdown p="xs">
-              <TextInput
-                size="sm"
-                data-autofocus
-                leftSection={<IconSearch size={15} />}
-                rightSection={found.isFetching ? <Loader size={14} /> : undefined}
-                placeholder={t('cts.attach.searchHint')}
-                value={q}
-                onChange={(e) => setQ(e.currentTarget.value)}
-                aria-label={t('cts.attach.link')}
-              />
-              <div className={classes.hits} role="listbox">
-                {hits.map((h) => (
-                  <UnstyledButton
-                    key={h.id}
-                    className={classes.hit}
-                    role="option"
-                    onClick={() => {
-                      setOpen(false);
-                      setQ('');
-                      void change('add', () => api.post<MemoLink[]>(`/cts/letters/${memoId}/links`, { taskId: h.id }));
-                    }}
-                  >
-                    {isMemo(h.sysClassName) ? <IconFileText size={16} aria-hidden /> : <IconBriefcase size={16} aria-hidden />}
-                    <span className={classes.num}>{h.number}</span>
-                    <Text size="sm" truncate="end">
-                      <bdi>{h.shortDescription}</bdi>
+          {canLink && (
+            <Popover opened={open} onChange={setOpen} position="bottom-end" width={360} shadow="md" withinPortal trapFocus>
+              <Popover.Target>
+                <Button size="xs" variant="default" leftSection={<IconLink size={14} />} onClick={() => setOpen((o) => !o)} loading={linking === 'add'}>
+                  {t('cts.attach.link')}
+                </Button>
+              </Popover.Target>
+              <Popover.Dropdown p="xs">
+                <TextInput
+                  size="sm"
+                  data-autofocus
+                  leftSection={<IconSearch size={15} />}
+                  rightSection={found.isFetching ? <Loader size={14} /> : undefined}
+                  placeholder={t('cts.attach.searchHint')}
+                  value={q}
+                  onChange={(e) => setQ(e.currentTarget.value)}
+                  aria-label={t('cts.attach.link')}
+                />
+                <div className={classes.hits} role="listbox">
+                  {hits.map((h) => (
+                    <UnstyledButton
+                      key={h.id}
+                      className={classes.hit}
+                      role="option"
+                      onClick={() => {
+                        setOpen(false);
+                        setQ('');
+                        void change('add', () => api.post<MemoLink[]>(`/cts/letters/${memoId}/links`, { taskId: h.id }));
+                      }}
+                    >
+                      {isMemo(h.sysClassName) ? <IconFileText size={16} aria-hidden /> : <IconBriefcase size={16} aria-hidden />}
+                      <span className={classes.num}>{h.number}</span>
+                      <Text size="sm" truncate="end">
+                        <bdi>{h.shortDescription}</bdi>
+                      </Text>
+                    </UnstyledButton>
+                  ))}
+                  {debounced.length >= 2 && !found.isFetching && hits.length === 0 && (
+                    <Text size="sm" c="dimmed" p="xs">
+                      {t('cts.attach.nothing')}
                     </Text>
-                  </UnstyledButton>
-                ))}
-                {debounced.length >= 2 && !found.isFetching && hits.length === 0 && (
-                  <Text size="sm" c="dimmed" p="xs">
-                    {t('cts.attach.nothing')}
-                  </Text>
-                )}
-              </div>
-            </Popover.Dropdown>
-          </Popover>
+                  )}
+                </div>
+              </Popover.Dropdown>
+            </Popover>
+          )}
         </Group>
       </Group>
       <input

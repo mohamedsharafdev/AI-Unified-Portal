@@ -85,7 +85,7 @@ describe('CTS: correspondence tables and visibility', () => {
 
   beforeAll(async () => {
     t = await createTenant('cts');
-    u = await addUsers(t, ['admin2', 'manager', 'reader', 'outsider', 'ctsadmin']);
+    u = await addUsers(t, ['admin2', 'manager', 'reader', 'outsider', 'ctsadmin', 'stranger']);
     unit = (await m().query<{ id: string }>(`INSERT INTO app.org_unit (tenant_id, name, name_ar) VALUES ($1, 'Finance', 'المالية') RETURNING id`, [t.tenantId]))
       .rows[0]!.id;
     await m().query(`UPDATE app.app_user SET org_unit_id = $3, org_unit_source = 'manual' WHERE tenant_id = $1 AND id = $2`, [t.tenantId, t.alice, unit]);
@@ -243,7 +243,8 @@ describe('CTS: correspondence tables and visibility', () => {
     const b = await write('Second');
     expect(await ref(b.id)).toBe('IT/2026/0002');
     // A new year starts again at 1 (Dubai time: 31 Dec 21:00 UTC is already 1 Jan).
-    const c = await write('New year');
+    // (A draft: a memo sent takes its reference at once, on the day it is sent.)
+    const c = await asUser(t, t.alice, () => tasks.createRequest('memo', { formData: { subject: 'New year' }, companyId: t.companyA, submit: false }));
     expect(await ref(c.id, '2026-12-31T21:00:00Z')).toBe('IT/2027/0001');
 
     // Its own code wins once set; the reference never changes after it is given.
@@ -460,7 +461,10 @@ describe('CTS: correspondence tables and visibility', () => {
       await recipient(r.id, 'designated', 'user_id', u.reader!, 1);
       await recipient(r.id, 'cc', 'user_id', u.outsider!, 1);
       await pump.drain(t.tenantId);
-      expect(await letterRow(r.id)).toMatchObject({ cts_state: 'awaiting_approval', reference_no: null });
+      // Sent: it has its official reference from the first approver on.
+      const sentRow = await letterRow(r.id);
+      expect(sentRow).toMatchObject({ cts_state: 'awaiting_approval' });
+      expect(sentRow.reference_no).toMatch(/^[A-Z]+\/\d{4}\/\d{4}$/);
       expect(await deliveries(r.id)).toEqual([]);
 
       const a = await asUser(t, u.manager!, () => approvals.forTask(r.id));
@@ -709,7 +713,69 @@ describe('CTS: correspondence tables and visibility', () => {
       expect(await found('7781')).toEqual([d[0]!.id]);
     }, 30_000);
 
-    it('marks a returned memo and closes a rejected one without a reference', async () => {
+    it('keeps every action on the record, lets CC follow the memo while it is approved, and marks unread work', async () => {
+      const memos = () => new CtsMemoService(new CtsWordService(database(), loadConfig()), approvals, catalog, loadConfig());
+      const r = await write('Budget transfer');
+      await recipient(r.id, 'cc', 'user_id', u.outsider!, 1);
+      await pump.drain(t.tenantId);
+
+      // The approver has it unread until they open it; the Self portal number counts it.
+      expect((await asUser(t, u.manager!, () => tasks.counters())).unread).toBeGreaterThan(0);
+      expect((await asUser(t, u.manager!, () => approvals.inbox())).find((i) => i.taskId === r.id)?.unread).toBe(true);
+      await asUser(t, u.manager!, () => tasks.markSeen(r.id));
+      expect((await asUser(t, u.manager!, () => approvals.inbox())).find((i) => i.taskId === r.id)?.unread).toBe(false);
+
+      // CC reads the memo and its record from the moment it is sent, before any approval.
+      const seenByCc = await asUser(t, u.outsider!, () => memos().view(r.id));
+      expect(seenByCc).toMatchObject({ id: r.id, subject: 'Budget transfer' });
+      await asUser(t, u.outsider!, () => tasks.markSeen(r.id));
+      // ...and follows it in notifications (watchers).
+      const watchers = await m().query<{ w: string }>(`SELECT app.task_watchers($1, $2) AS w`, [t.tenantId, r.id]);
+      expect(watchers.rows.map((x) => x.w)).toEqual([u.outsider]);
+
+      // Actions beside a decision are kept: a copy (its people can read the memo), a question, a part completed.
+      await asUser(t, u.manager!, () => memos().act(r.id, { kind: 'copy', people: [u.reader!], note: 'For your file' }));
+      await asUser(t, u.manager!, () => memos().act(r.id, { kind: 'consult', people: [t.alice], note: 'Which budget line?' }));
+      await expect(asUser(t, u.manager!, () => memos().act(r.id, { kind: 'consult', people: [u.reader!] }))).rejects.toMatchObject({
+        response: { code: 'cts_question_required' },
+      });
+      await expect(asUser(t, u.manager!, () => memos().act(r.id, { kind: 'copy', people: [] }))).rejects.toMatchObject({ response: { code: 'cts_people_required' } });
+      expect((await asUser(t, u.reader!, () => memos().view(r.id))).id).toBe(r.id);
+
+      // Only the author links other memos or cases.
+      const other = await write('Older memo');
+      await expect(asUser(t, u.manager!, () => memos().addLink(r.id, { taskId: other.id }))).rejects.toMatchObject({ response: { code: 'cts_link_author_only' } });
+
+      // A return, then a second round: both rounds stay on the record, with the comment.
+      let a = await asUser(t, u.manager!, () => approvals.forTask(r.id));
+      await asUser(t, u.manager!, () => approvals.decide({ taskId: r.id, stepId: a!.steps[0]!.id, decision: 'return', comment: 'Add the figures' }));
+      await pump.drain(t.tenantId);
+      await asUser(t, t.alice, () => approvals.resubmit(r.id));
+      await pump.drain(t.tenantId);
+      a = await asUser(t, u.manager!, () => approvals.forTask(r.id));
+      await asUser(t, u.manager!, () => approvals.decide({ taskId: r.id, stepId: a!.steps.find((x) => x.state === 'open')!.id, decision: 'approve' }));
+      await pump.drain(t.tenantId);
+
+      const h = await asUser(t, u.outsider!, () => memos().history(r.id));
+      expect(h.steps.map((x) => [x.round, x.state])).toEqual([
+        [1, 'returned'],
+        [2, 'approved'],
+      ]);
+      expect(h.decisions.map((d) => [d.decision, d.comment])).toEqual([
+        ['return', 'Add the figures'],
+        ['approve', ''],
+      ]);
+      expect(h.events.map((e) => [e.kind, e.people, e.note])).toEqual([
+        ['copy', [u.reader], 'For your file'],
+        ['consult', [t.alice], 'Which budget line?'],
+      ]);
+      expect(h.opened.map((o) => o.userId).sort()).toEqual([u.manager, u.outsider].sort());
+      expect(h.deliveries.length).toBeGreaterThan(0);
+      // Someone who has nothing to do with the memo reads none of it.
+      await expect(asUser(t, u.stranger!, () => memos().history(r.id))).rejects.toMatchObject({ response: { code: 'not_found' } });
+    }, 30_000);
+
+    it('marks a returned memo and closes a rejected one, which keeps the reference it was sent with', async () => {
       const r = await write('Returned then rejected');
       await pump.drain(t.tenantId);
       let a = await asUser(t, u.manager!, () => approvals.forTask(r.id));
@@ -723,7 +789,9 @@ describe('CTS: correspondence tables and visibility', () => {
       const open = a!.steps.find((s) => s.state === 'open')!;
       await asUser(t, u.manager!, () => approvals.decide({ taskId: r.id, stepId: open.id, decision: 'reject', comment: 'Not needed' }));
       await pump.drain(t.tenantId);
-      expect(await letterRow(r.id)).toMatchObject({ cts_state: 'closed', reference_no: null });
+      const closed = await letterRow(r.id);
+      expect(closed.cts_state).toBe('closed');
+      expect(closed.reference_no).toMatch(/^[A-Z]+\/\d{4}\/\d{4}$/);
     }, 30_000);
   });
 });

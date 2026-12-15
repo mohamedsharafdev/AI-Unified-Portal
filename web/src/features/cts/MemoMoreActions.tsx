@@ -2,10 +2,9 @@ import { ActionIcon, Button, Group, Menu, Tooltip, Popover, Stack, Textarea, Tex
 import { IconBell, IconCircleCheck, IconCopy, IconDots, IconFileTypePdf, IconMessageQuestion, IconPrinter } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useUserNames } from '../../components/useUserNames';
 import { UserPicker } from '../service/UserPicker';
 import { PeoplePicker } from './MemoRoute';
-import { RecipientPicker, useCtsUnits } from './RecipientPicker';
+import { RecipientPicker } from './RecipientPicker';
 import type { Target } from './types';
 import classes from './MemoDecisionBar.module.css';
 
@@ -141,8 +140,8 @@ export function MoreActions({
   onPdf,
   exclude = [],
 }: {
-  /** Send a copy for information to people and departments (their names, and a note). */
-  onCopy?: (to: string[], note: string) => void;
+  /** Send a copy for information to people and departments (their heads), with a note. */
+  onCopy?: (people: string[], units: string[], note: string) => void;
   /** A reminder: to whoever holds the memo now, or to yourself on a date when it waits on you. */
   remind?: { holderName: string | null; onRemind: (text: string) => void };
   /** Ask someone's opinion without moving the memo. */
@@ -151,7 +150,7 @@ export function MoreActions({
   onPdf?: () => void;
   exclude?: string[];
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [open, setOpen] = useState<MoreKind | null>(null);
   const [menu, setMenu] = useState(false);
   const [note, setNote] = useState('');
@@ -159,8 +158,6 @@ export function MoreActions({
   const [unitsPicked, setUnitsPicked] = useState<Target[]>([]);
   const [who, setWho] = useState<string | null>(null);
   const [date, setDate] = useState('');
-  const units = useCtsUnits();
-  const nameOf = useUserNames([...people, ...(who ? [who] : [])]);
 
   const close = () => {
     setOpen(null);
@@ -171,17 +168,16 @@ export function MoreActions({
     setDate('');
   };
 
-  const unitName = (x: Target) => {
-    const u = 'unitId' in x ? units.data?.find((y) => y.id === x.unitId) : undefined;
-    return (u && ((i18n.language === 'ar' && u.nameAr) || u.name)) || '';
-  };
-
   const box: Record<MoreKind, { label: string; ready: boolean; run: () => void; body: ReactNode }> = {
     copy: {
       label: t('cts.decide.copy'),
       ready: people.length + unitsPicked.length > 0,
       run: () => {
-        onCopy?.([...people.map((id) => nameOf(id)), ...unitsPicked.map(unitName)].filter(Boolean), note.trim());
+        onCopy?.(
+          people,
+          unitsPicked.flatMap((x) => ('unitId' in x ? [x.unitId] : [])),
+          note.trim(),
+        );
         close();
       },
       body: (
@@ -234,7 +230,7 @@ export function MoreActions({
       label: t('cts.more.consultSend'),
       ready: !!who && !!note.trim(),
       run: () => {
-        onConsult?.(nameOf(who), note.trim());
+        if (who) onConsult?.(who, note.trim());
         close();
       },
       body: (

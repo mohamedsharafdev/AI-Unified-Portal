@@ -192,6 +192,79 @@
           "body": "<div dir=\"rtl\"><p>عزيزي/عزيزتي {{recipient.display_name}}،</p><p>المذكرة <strong>{{task.number}}</strong> ({{task.short_description}}) تجاوزت مهلتها وما زالت بانتظار إجرائك.</p><p><a href=\"{{task.link}}\">فتح المذكرة</a></p></div>"
         }
       ]
+    },
+    {
+      "code": "cts.cc-progress",
+      "name": "Memo update for CC: next stage",
+      "nameAr": "تحديث مذكرة للنسخة: مرحلة جديدة",
+      "description": "Tells the people in copy that a memo moved on to its next stage.",
+      "eventType": "approval.step_opened.v1",
+      "sysClassName": "cts_correspondence",
+      "channel": "email",
+      "recipients": [
+        "watchers"
+      ],
+      "bodies": [
+        {
+          "locale": "en",
+          "subject": "Memo update: {{task.short_description}}",
+          "body": "<p>Dear {{recipient.display_name}},</p><p>The memo <strong>{{task.short_description}}</strong> ({{task.number}}) is now with <em>{{event.stage_name}}</em>.</p><p><small>You are in copy for information; nothing is asked of you.</small></p><p><a href=\"{{task.link}}\">Open the memo</a></p>"
+        },
+        {
+          "locale": "ar",
+          "subject": "تحديث مذكرة: {{task.short_description}}",
+          "body": "<div dir=\"rtl\"><p>عزيزي/عزيزتي {{recipient.display_name}}،</p><p>المذكرة <strong>{{task.short_description}}</strong> ({{task.number}}) الآن عند <em>{{event.stage_name_ar}}</em>.</p><p><small>أنت في النسخة للعلم فقط، ولا يُطلب منك أي إجراء.</small></p><p><a href=\"{{task.link}}\">فتح المذكرة</a></p></div>"
+        }
+      ]
+    },
+    {
+      "code": "cts.cc-returned",
+      "name": "Memo update for CC: returned",
+      "nameAr": "تحديث مذكرة للنسخة: أعيدت للكاتب",
+      "description": "Tells the people in copy that a memo went back to its author for changes.",
+      "eventType": "approval.returned.v1",
+      "sysClassName": "cts_correspondence",
+      "channel": "email",
+      "recipients": [
+        "watchers"
+      ],
+      "bodies": [
+        {
+          "locale": "en",
+          "subject": "Memo returned for changes: {{task.short_description}}",
+          "body": "<p>Dear {{recipient.display_name}},</p><p>The memo <strong>{{task.short_description}}</strong> ({{task.number}}) was returned to its author for changes.</p><p><small>You are in copy for information; nothing is asked of you.</small></p><p><a href=\"{{task.link}}\">Open the memo</a></p>"
+        },
+        {
+          "locale": "ar",
+          "subject": "أعيدت المذكرة للتعديل: {{task.short_description}}",
+          "body": "<div dir=\"rtl\"><p>عزيزي/عزيزتي {{recipient.display_name}}،</p><p>أعيدت المذكرة <strong>{{task.short_description}}</strong> ({{task.number}}) إلى كاتبها للتعديل.</p><p><small>أنت في النسخة للعلم فقط، ولا يُطلب منك أي إجراء.</small></p><p><a href=\"{{task.link}}\">فتح المذكرة</a></p></div>"
+        }
+      ]
+    },
+    {
+      "code": "cts.cc-closed",
+      "name": "Memo update for CC: decided",
+      "nameAr": "تحديث مذكرة للنسخة: صدر القرار",
+      "description": "Tells the people in copy that a memo was approved or rejected.",
+      "eventType": "approval.completed.v1",
+      "sysClassName": "cts_correspondence",
+      "channel": "email",
+      "recipients": [
+        "watchers"
+      ],
+      "condition": "outcome == 'approved' or outcome == 'rejected'",
+      "bodies": [
+        {
+          "locale": "en",
+          "subject": "Memo {{event.outcome}}: {{task.short_description}}",
+          "body": "<p>Dear {{recipient.display_name}},</p><p>The memo <strong>{{task.short_description}}</strong> ({{task.number}}) is {{event.outcome}}.</p><p><small>You are in copy for information; nothing is asked of you.</small></p><p><a href=\"{{task.link}}\">Open the memo</a></p>"
+        },
+        {
+          "locale": "ar",
+          "subject": "قرار المذكرة: {{task.short_description}}",
+          "body": "<div dir=\"rtl\"><p>عزيزي/عزيزتي {{recipient.display_name}}،</p><p>صدر القرار في المذكرة <strong>{{task.short_description}}</strong> ({{task.number}}).</p><p><small>أنت في النسخة للعلم فقط، ولا يُطلب منك أي إجراء.</small></p><p><a href=\"{{task.link}}\">فتح المذكرة</a></p></div>"
+        }
+      ]
     }
   ]
 }

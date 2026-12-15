@@ -1,16 +1,19 @@
-import { Alert, Button, Card, Divider, Group, RingProgress, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Alert, Button, Card, Divider, Group, Portal, RingProgress, Select, Stack, Text, TextInput } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import { IconAlertCircle, IconDeviceFloppy, IconEye, IconSend } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { ApiError } from '../../api/client';
-import type { FormSchema, ScanResult, TaskDetail } from '../../api/types';
+import type { AttachmentView, FormSchema, ScanResult, TaskDetail } from '../../api/types';
 import { notify } from '../../app/notify';
 import { useSession } from '../../app/session';
 import { errorMessage } from '../../components/QueryState';
 import classes from './RequestForm.module.css';
 import { uploadFile } from './AttachmentField';
+import { AttachmentViewContext, AttachmentViewer } from './AttachmentViewer';
+import { RequestPreview } from './RequestPreview';
 import { type FormValues, missingRequired, SCAN_SURE, type ScanMarks, SmartForm, submittableValues } from './SmartForm';
 
 type Target = { kind: 'new'; serviceCode: string } | { kind: 'draft'; taskId: string };
@@ -26,8 +29,11 @@ export function RequestForm({
   initial,
   companyId: fixedCompany,
   scan,
+  title,
 }: {
   target: Target;
+  /** The service's name: the preview's title until the requester types a summary. */
+  title?: string;
   form: FormSchema;
   initial: FormValues;
   companyId?: string;
@@ -44,6 +50,15 @@ export function RequestForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'draft' | 'submit' | null>(null);
+  // A file opened from the form shows beside it (large screens) or over the page (smaller ones).
+  const [viewing, setViewing] = useState<AttachmentView | null>(null);
+  const [viewList, setViewList] = useState<AttachmentView[]>([]);
+  const view = (f: AttachmentView, files: AttachmentView[]) => {
+    setViewing(f);
+    setViewList(files);
+  };
+  const wide = useMediaQuery('(min-width: 75em)', true, { getInitialValueInEffect: false });
+  const withPreview = wide && !scan;
   // One idempotency key per version of the form: a retry of the same content is applied once.
   const keyRef = useRef(crypto.randomUUID());
   // A new request becomes a draft quietly the first time files are added, so they can upload in place.
@@ -167,11 +182,15 @@ export function RequestForm({
       } else {
         task = await api.post<TaskDetail>(`/tasks/${existing}/submit`, { formData }, `${keyRef.current}:submit`);
       }
-      await qc.invalidateQueries({ queryKey: ['tasks'] });
-      await qc.invalidateQueries({ queryKey: ['counters'] });
+      // Not this draft's own page: refreshed now, it would show the request as sent and send the
+      // requester to it, racing the move to Self portal below.
+      void qc.invalidateQueries({ queryKey: ['tasks'], predicate: (q) => !(q.queryKey[1] === 'detail' && q.queryKey[2] === task.id) });
+      void qc.invalidateQueries({ queryKey: ['tasks', 'detail', task.id], refetchType: 'none' });
+      void qc.invalidateQueries({ queryKey: ['counters'] });
       if (mode === 'submit') {
         notify(t('service.submitted', { number: task.number ?? '' }), 'green');
-        navigate(`/requests/${task.id}`, { replace: true });
+        // Back to Self portal, where the new request shows under My requests.
+        navigate('/tasks/inbox', { replace: true });
       } else {
         notify(t('service.draftSaved'));
         if (target.kind === 'new') navigate(`/drafts/${task.id}`, { replace: true });
@@ -201,7 +220,7 @@ export function RequestForm({
   const read = scan ? Object.values(scan.result.fields) : [];
   const sure = read.length ? Math.round((read.reduce((a, v) => a + v.confidence, 0) / read.length) * 100) : 0;
 
-  return (
+  const formCard = (
     <Card
       className={classes.card}
       component="form"
@@ -314,5 +333,39 @@ export function RequestForm({
         </Text>
       </Stack>
     </Card>
+  );
+  const previewData = {
+    ...Object.fromEntries(form.fields.filter((f) => f.readOnly && f.prefill).map((f) => [f.key, values[f.key]])),
+    ...submittableValues(form, values),
+  };
+  return (
+    <AttachmentViewContext value={view}>
+      {withPreview ? (
+        <div className={classes.split}>
+          {formCard}
+          <RequestPreview
+            title={summary.trim() || title || ''}
+            form={form}
+            data={previewData}
+            taskId={target.kind === 'draft' ? target.taskId : draftId}
+            viewing={viewing}
+            viewList={viewList}
+            onMove={setViewing}
+            onClose={() => setViewing(null)}
+          />
+        </div>
+      ) : (
+        <>
+          {formCard}
+          {viewing && (
+            <Portal>
+              <div className={classes.overlay}>
+                <AttachmentViewer file={viewing} files={viewList} onMove={setViewing} onClose={() => setViewing(null)} fill />
+              </div>
+            </Portal>
+          )}
+        </>
+      )}
+    </AttachmentViewContext>
   );
 }

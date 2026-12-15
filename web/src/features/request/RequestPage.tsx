@@ -11,11 +11,12 @@ import {
   IconPrinter,
   IconX,
 } from '@tabler/icons-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useParams } from 'react-router';
 import { useGoBack } from '../../app/useGoBack';
+import { useMarkSeen } from '../../components/useMarkSeen';
 import { ApiError } from '../../api/client';
 import type { ApprovalView, AttachmentView, CaseView, DirectoryUser, FieldSpec, InboxItem, TaskDetail } from '../../api/types';
 import { formatDate, formatDateTime, formatNumber, localized } from '../../app/format';
@@ -59,6 +60,8 @@ export function RequestPage() {
  * (the Inbox preview): one column, what needs doing first, with a link to the full page.
  */
 export function RequestView({ id, variant = 'page', onClose }: { id: string; variant?: 'page' | 'pane'; onClose?: () => void }) {
+  // Opened: no longer unread in Self portal.
+  useMarkSeen(id);
   const { t } = useTranslation();
   const { api, me, language } = useSession();
   const [now] = useState(() => Date.now());
@@ -80,15 +83,21 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
   // Below the large screen there is no room beside the request: the file covers the screen instead.
   const wide = useMediaQuery('(min-width: 75em)', true, { getInitialValueInEffect: false });
   const isOpen = variant === 'page' && !!viewing;
+  const [pinned, setPinned] = useState(false);
+  const closeViewer = () => {
+    setViewing(null);
+    setPinned(false);
+  };
   useEffect(() => {
     if (!isOpen) return;
     const down = (e: PointerEvent) => {
       const target = e.target as Element | null;
-      if (!target || quickRef.current?.contains(target) || target.closest('[data-file-open]')) return;
+      // The approval preview (opened by itself, as on a memo) stays while the approver works beside it.
+      if (!target || pinned || quickRef.current?.contains(target) || target.closest('[data-file-open]')) return;
       setViewing(null);
     };
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setViewing(null);
+      if (e.key === 'Escape') closeViewer();
     };
     document.addEventListener('pointerdown', down);
     document.addEventListener('keydown', key);
@@ -96,7 +105,7 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
       document.removeEventListener('pointerdown', down);
       document.removeEventListener('keydown', key);
     };
-  }, [isOpen]);
+  }, [isOpen, pinned]);
   // Always fresh when opened: other people move the request on (decisions, closure).
   const task = useQuery({
     queryKey: ['tasks', 'detail', id, language],
@@ -138,6 +147,17 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
     enabled: variant === 'page' && !!task.data,
     staleTime: 10 * 60_000,
   });
+  // In the approval phase the request's first file opens by itself beside it, like the document on a memo.
+  const autoOpened = useRef(false);
+  const viewable = useMemo(() => (files.data ?? []).filter(canView), [files.data]);
+  const approving = !!approval.data?.myPendingStep;
+  useEffect(() => {
+    if (autoOpened.current || variant !== 'page' || !wide || !approving || viewable.length === 0) return;
+    autoOpened.current = true;
+    setViewing(viewable[0]!);
+    setViewList(viewable);
+    setPinned(true);
+  }, [variant, wide, approving, viewable]);
   const d = task.data;
   // Correspondence lives on the memo page (a delivery task opens its letter).
   const memoId = d?.sysClassName === 'cts_correspondence' ? d.id : d?.sysClassName === 'cts_delivery' ? d.parentId : null;
@@ -160,8 +180,11 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
 
   // After a decision, a resubmission, a completed task or a cancel: back where the person came from (on the full page).
   const acted = async () => {
-    await refresh();
-    if (variant === 'page') goBack();
+    // On the full page the person goes to Self portal at once; the lists refresh behind it.
+    if (variant === 'page') {
+      void refresh();
+      goBack();
+    } else await refresh();
   };
 
   const cancel = async () => {
@@ -513,8 +536,8 @@ export function RequestView({ id, variant = 'page', onClose }: { id: string; var
         {viewing ? (
           <QuickPanel portal={!wide}>
             <div ref={quickRef} className={classes.quick} data-overlay={!wide || undefined}>
-              <AttachmentViewer file={viewing} files={viewList} onMove={setViewing} onClose={() => setViewing(null)} fill />
-              {wide && (
+              <AttachmentViewer file={viewing} files={viewList} onMove={setViewing} onClose={closeViewer} fill />
+              {wide && !pinned && (
                 <Text size="xs" className={classes.closeHint}>
                   {t('request.closeHint')}
                 </Text>
@@ -588,7 +611,7 @@ function FileIcon({ type }: { type: string }) {
 }
 
 /** Answers with the labels of the form version the request was made with. */
-function Answers({
+export function Answers({
   taskId,
   fields,
   data,

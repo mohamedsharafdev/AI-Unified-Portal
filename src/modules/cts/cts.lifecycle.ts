@@ -70,7 +70,10 @@ export class CtsLifecycle implements OnModuleInit {
         return this.setState(tx, tenantId, taskId, 'returned');
       case 'approval.step_closed.v1':
         // The first approval (signature) gives the memo its official reference; later ones keep it.
-        if (p.outcome === 'approved') await tx.query(`SELECT app.cts_assign_reference($1, $2)`, [tenantId, taskId]);
+        if (p.outcome === 'approved') {
+          await tx.query(`SELECT app.cts_assign_reference($1, $2)`, [tenantId, taskId]);
+          await this.signedVersion(tx, tenantId, taskId);
+        }
         return;
       case 'approval.completed.v1': {
         const outcome = String(p.outcome);
@@ -79,6 +82,26 @@ export class CtsLifecycle implements OnModuleInit {
         return this.setState(tx, tenantId, taskId, 'cancelled');
       }
     }
+  }
+
+  /**
+   * After each approval, a new version of the memo: its text as it stands, with the approvals table
+   * frozen as it is now (the first approver alone, then the first two...). Shown as a PDF.
+   */
+  private async signedVersion(tx: PoolClient, tenantId: string, taskId: string): Promise<void> {
+    const a = await this.approvals.forTask(taskId);
+    const approved = oneSignatureEach((a?.decisions ?? []).filter((d) => d.decision === 'approve'));
+    const last = approved.at(-1);
+    if (!last) return;
+    // A memo still on its template (never written in Word) has no file to version yet.
+    await tx.query(
+      `INSERT INTO app.cts_file_version (tenant_id, correspondence_id, version_no, source, file_name, sha256, size_bytes, data, created_by, approvals)
+       SELECT v.tenant_id, v.correspondence_id, v.version_no + 1, 'approval', v.file_name, v.sha256, v.size_bytes, v.data, $3, $4::jsonb
+         FROM app.cts_file_version v
+        WHERE v.tenant_id = $1 AND v.correspondence_id = $2
+        ORDER BY v.version_no DESC LIMIT 1`,
+      [tenantId, taskId, last.actor_id, JSON.stringify(approved.map((d) => ({ userId: d.actor_id, decidedAt: d.decided_at })))],
+    );
   }
 
   private async onTaskState(tx: PoolClient, tenantId: string, taskId: string, p: Record<string, unknown>): Promise<void> {

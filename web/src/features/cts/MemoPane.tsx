@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useSession } from '../../app/session';
+import { useMarkSeen } from '../../components/useMarkSeen';
 import { QueryState } from '../../components/QueryState';
 import classes from './MemoPane.module.css';
 import { MemoPreview } from './MemoPreview';
@@ -24,6 +25,7 @@ export function MemoPane({ id, onClose }: { id: string; onClose?: () => void }) 
     // A decision moves the memo on a moment later (number, state): follow it.
     refetchInterval: (q) => (q.state.data?.ctsState === 'awaiting_approval' ? 10_000 : false),
   });
+  useMarkSeen(id, memo.data?.id);
   return (
     <QueryState isLoading={memo.isLoading} error={memo.error} retry={() => void memo.refetch()} notFound={t('cts.notFound')}>
       {memo.data && <Pane key={memo.data.id} m={memo.data} onClose={onClose} />}

@@ -29,4 +29,13 @@ describe('PDF from Word', () => {
     expect(p & 8).toBe(0);
     expect(p & 4).toBe(4);
   }, 120_000);
+
+  // LibreOffice's profile is kept between conversions; more conversions than profiles wait their turn.
+  it('converts several documents at once, again and again, on kept profiles', async (ctx) => {
+    if (!installed) ctx.skip();
+    const convert = libreOfficePdf(binary);
+    const first = await Promise.all(['One', 'Two', 'Three'].map((w) => convert(minimalDocx([w]))));
+    const again = await convert(minimalDocx(['Four']));
+    for (const pdf of [...first, again]) expect(pdf?.subarray(0, 5).toString()).toBe('%PDF-');
+  }, 240_000);
 });

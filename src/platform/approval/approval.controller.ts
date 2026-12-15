@@ -56,6 +56,24 @@ export class ApprovalController {
     return this.approvals.returnedToMe();
   }
 
+  /**
+   * Several requests' approvals in one call (lists show where each request stands): ids is a
+   * comma-separated list of up to 50 task ids; a request without an approval, or one the user may
+   * not see, comes back as null.
+   */
+  @Get('by-tasks')
+  async byTasks(@Query('ids') ids?: string) {
+    const list = [...new Set((ids ?? '').split(',').filter(Boolean))];
+    const uuid = z.string().uuid();
+    if (list.length > 50 || list.some((id) => !uuid.safeParse(id).success)) throw invalid('invalid_ids', 'ids must be up to 50 task ids, comma-separated');
+    const out: Record<string, unknown> = {};
+    for (const id of list) {
+      const r = await this.approvals.forTask(id);
+      out[id] = r ? { ...r, myPendingStep: await this.approvals.myPendingStep(id) } : null;
+    }
+    return out;
+  }
+
   @Get(':taskId')
   async get(@Param('taskId', ParseUUIDPipe) taskId: string) {
     const r = await this.approvals.forTask(taskId);

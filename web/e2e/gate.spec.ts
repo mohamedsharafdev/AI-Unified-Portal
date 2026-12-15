@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectAccessible, go, openMenuItem, signIn, openServices, openPortal } from './support/portal';
+import { expectAccessible, go, openMenuItem, signIn, openServices, openPortal, openSubmitted } from './support/portal';
 
 /**
  * Phase 2 gate: a user completes a request from the portal to closure, with no
@@ -7,16 +7,11 @@ import { expectAccessible, go, openMenuItem, signIn, openServices, openPortal } 
  * one added by the form's own value) and once in Arabic (leave: line manager).
  */
 
+/** Submitted: back on Self portal; the request is opened from My requests. */
 async function requestNumber(page: Page): Promise<string> {
-  await page.waitForURL(/\/requests\//);
-  const n = await page
-    .locator('main')
-    .getByText(/^REQ\d+$/)
-    .first()
-    .textContent();
-  console.log('request number', n);
-  expect(n).toMatch(/^REQ\d+$/);
-  return n!;
+  const { number } = await openSubmitted(page);
+  expect(number).toMatch(/^REQ\d+$/);
+  return number;
 }
 
 /** The approver finds the request in the self portal, opens it and approves. */

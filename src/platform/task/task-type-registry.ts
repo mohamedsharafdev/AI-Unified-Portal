@@ -38,6 +38,11 @@ export interface TaskTypeHandler {
    * (a memo's author picks one of the published flows). NULL: the service's own.
    */
   approvalDefinitionFor?(tx: PoolClient, key: TaskKey): Promise<string | null>;
+  /**
+   * Optional: called in the submit transaction, before the approval starts, so whatever the type
+   * sets then (a memo's official reference) is already there for the first notifications.
+   */
+  beforeWorkflow?(tx: PoolClient, key: TaskKey): Promise<void>;
 }
 
 @Injectable()

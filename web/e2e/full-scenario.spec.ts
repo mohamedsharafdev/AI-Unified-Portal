@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Page, request, test } from '@playwright/test';
-import { expectAccessible, go, openMenuItem, signIn, openServices, openPortal } from './support/portal';
+import { expectAccessible, go, openMenuItem, signIn, openServices, openPortal, openSubmitted } from './support/portal';
 
 /**
  * The owner's end-to-end Case Workflow test (Phase 5), the same steps as
@@ -175,12 +175,7 @@ test('End to end: add an employee, design the service and flow, request, approve
   await noura.getByLabel(/عدد العلب/).fill('2');
   await shot(noura, 'e05-noura-request-ar');
   await noura.getByRole('button', { name: /^إرسال/ }).click();
-  await noura.waitForURL(/\/requests\//);
-  const number = (await noura
-    .locator('main')
-    .getByText(/^REQ\d+$/)
-    .first()
-    .textContent())!;
+  const { number } = await openSubmitted(noura);
   await expectMail(api, 'noura.alshehri@demo.example', new RegExp(`تم استلام طلبك ${number}|We received your request ${number}`));
 
   // 5. Omar: approval needed by email and in Teams; he approves.

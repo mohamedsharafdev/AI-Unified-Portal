@@ -103,6 +103,19 @@ export class CtsController {
   }
 
   /** Memos and cases to link, found by any part of their number, reference or title. */
+  /** The memo's whole record, for its tracking. */
+  @Get('letters/:id/history')
+  history(@Param('id', ParseUUIDPipe) id: string) {
+    return this.memos.history(id);
+  }
+
+  /** A copy, a reminder, a question, or one's own part completed { kind, people?, note?, stageKey? }. */
+  @Post('letters/:id/actions')
+  @HttpCode(200)
+  act(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.memos.act(id, body);
+  }
+
   @Get('link-search')
   linkSearch(@Query('q') q?: string, @Query('memo') memo?: string) {
     return this.memos.linkSearch(q ?? '', memo && /^[0-9a-f-]{36}$/i.test(memo) ? memo : undefined);
@@ -123,6 +136,12 @@ export class CtsController {
   @Delete('letters/:id/links/:taskId')
   removeLink(@Param('id', ParseUUIDPipe) id: string, @Param('taskId', ParseUUIDPipe) taskId: string) {
     return this.memos.removeLink(id, taskId);
+  }
+
+  /** The memo's verification QR code and the page it opens, once it is sent. */
+  @Get('letters/:id/qr')
+  qr(@Param('id', ParseUUIDPipe) id: string) {
+    return this.memos.qr(id);
   }
 
   @Get('letters/:id/preview')

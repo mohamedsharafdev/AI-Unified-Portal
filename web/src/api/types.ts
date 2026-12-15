@@ -156,6 +156,8 @@ export interface TaskView {
   updatedAt: string;
   closedAt: string | null;
   version: number;
+  /** Work for me only: not opened since it reached me. */
+  unread?: boolean;
 }
 
 export interface TaskDetail extends TaskView {
@@ -186,6 +188,8 @@ export interface Counters {
   archived: number;
   todo: number;
   inbox: number;
+  /** Work waiting for me that I have not opened since it reached me (Self portal's number). */
+  unread: number;
 }
 
 export interface InboxItem {
@@ -205,6 +209,8 @@ export interface InboxItem {
   slaStartedAt: string | null;
   slaWarningAt: string | null;
   slaDueAt: string | null;
+  /** Not opened by me since it reached me. */
+  unread?: boolean;
 }
 
 /** The current user's decisions: per day for the last 7 days, and this month's on-time share. */

@@ -85,6 +85,21 @@ export class CtsCorrespondenceHandler implements TaskTypeHandler {
     };
   }
 
+  /**
+   * Sent: the memo takes its official reference now, so every notification and list names it by
+   * that reference from the first approver on (not by its task number).
+   */
+  async beforeWorkflow(tx: PoolClient, key: TaskKey): Promise<void> {
+    // A memo whose department has no code yet is still sent; it takes its reference later, as before.
+    await tx.query('SAVEPOINT cts_reference');
+    try {
+      await tx.query(`SELECT app.cts_assign_reference($1, $2)`, [key.tenantId, key.taskId]);
+      await tx.query('RELEASE SAVEPOINT cts_reference');
+    } catch {
+      await tx.query('ROLLBACK TO SAVEPOINT cts_reference');
+    }
+  }
+
   /** The Studio flow the author chose for this memo; none: the memo service's own flow. */
   async approvalDefinitionFor(tx: PoolClient, key: TaskKey): Promise<string | null> {
     const { rows } = await tx.query<{ workflow_version_id: string | null }>(

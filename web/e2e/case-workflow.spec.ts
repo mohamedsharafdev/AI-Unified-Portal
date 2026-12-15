@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectAccessible, go, signIn, openServices, openPortal } from './support/portal';
+import { expectAccessible, go, signIn, openServices, openPortal, openSubmitted } from './support/portal';
 
 /**
  * Phase 4: a Job Change Request (loaded from its JSON definition through the
@@ -64,19 +64,21 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
     { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Notes from the appraisal meeting.') },
   ]);
   await expect(layla).toHaveURL(/\/services\//);
-  await expect(layla.getByRole('button', { name: 'appraisal.pdf', exact: true })).toBeVisible({ timeout: 20_000 });
-  await expect(layla.getByRole('button', { name: 'notes.txt', exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(layla.getByRole('button', { name: 'appraisal.pdf', exact: true }).first()).toBeVisible({ timeout: 20_000 });
+  await expect(layla.getByRole('button', { name: 'notes.txt', exact: true }).first()).toBeVisible({ timeout: 20_000 });
   // The virus scan runs in the worker; the request can be sent once it is clean.
   await expect(layla.getByText(/Checking for viruses|جارٍ الفحص/)).toHaveCount(0, { timeout: 30_000 });
+  // Beside the form, the request as approvers will read it; a file opens in that place.
+  const preview = layla.getByRole('complementary', { name: 'Preview' });
+  await expect(preview.getByText('Regional sales lead')).toBeVisible();
+  await layla.getByRole('button', { name: 'appraisal.pdf', exact: true }).first().click();
+  await expect(preview.getByRole('region', { name: 'File: appraisal.pdf' })).toBeVisible();
   await shot(layla, '02-draft-with-file');
+  await preview.getByRole('button', { name: 'Close file' }).click();
+  await expect(preview.getByText('Regional sales lead')).toBeVisible();
   await layla.getByRole('button', { name: 'Submit' }).click();
-  await layla.waitForURL(/\/requests\//);
-  const requestPath = new URL(layla.url()).pathname;
-  const number = (await layla
-    .locator('main')
-    .getByText(/^REQ\d+$/)
-    .first()
-    .textContent())!;
+  // Back on Self portal; the request is opened from My requests.
+  const { number, path: requestPath } = await openSubmitted(layla);
 
   // Line manager: must give a recommendation (the stage's field) to approve.
   const omar = await signIn(browser, 'omar', 'en');
@@ -100,6 +102,15 @@ test('Job change request: stage fields, return and resubmit, fulfilment, closure
   // Esc or a click outside the file puts the panel (requester, approvals, activity) back.
   await omar.getByRole('link', { name: 'Open the full page' }).click();
   await expect(omar).toHaveURL(/\/requests\//);
+  // Approving, the request's first file is already open beside it (like the document of a memo),
+  // and stays while the approver works on the request; Esc or its close button puts it away (the browser's PDF reader can keep the keyboard, so the button here).
+  const first = omar.getByRole('region', { name: 'File: appraisal.pdf' });
+  await expect(first).toBeVisible();
+  await shot(omar, '03b-approval-preview');
+  await omar.getByRole('heading', { name: 'Request details' }).click();
+  await expect(first).toBeVisible();
+  await first.getByRole('button', { name: 'Close file' }).click();
+  await expect(first).toHaveCount(0);
   await expect(omar.getByRole('heading', { name: 'Approval path', exact: true })).toBeVisible();
   const notes = omar.getByRole('region', { name: 'Attachments' }).getByRole('button', { name: /^notes\.txt/ });
   await notes.click();
@@ -226,12 +237,7 @@ test('Arabic on a phone: fish quotation with a file, branch manager, procurement
   // The virus scan runs in the worker; the request can be sent once it is clean.
   await expect(layla.getByText(/Checking for viruses|جارٍ الفحص/)).toHaveCount(0, { timeout: 30_000 });
   await layla.getByRole('button', { name: 'إرسال الطلب' }).click();
-  await layla.waitForURL(/\/requests\//);
-  const number = (await layla
-    .locator('main')
-    .getByText(/^REQ\d+$/)
-    .first()
-    .textContent())!;
+  const { number } = await openSubmitted(layla);
   await shot(layla, 'ar-02-submitted');
 
   const omar = await signIn(browser, 'omar', 'ar', vp);

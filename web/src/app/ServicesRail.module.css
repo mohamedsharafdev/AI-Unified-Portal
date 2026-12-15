@@ -282,3 +282,20 @@
     transform: scaleX(-1);
   }
 }
+
+/* Put away: a small round button at the reading-end edge brings the services back. */
+.tab {
+  position: fixed;
+  z-index: 110;
+  top: var(--rail-gap);
+  inset-inline-end: var(--rail-gap);
+  display: none;
+
+  @media (min-width: $mantine-breakpoint-lg) {
+    display: block;
+  }
+
+  & button {
+    box-shadow: 0 8px 20px -12px rgba(15, 42, 92, 0.35);
+  }
+}

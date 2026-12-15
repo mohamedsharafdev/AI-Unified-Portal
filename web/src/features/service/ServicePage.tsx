@@ -62,7 +62,13 @@ export function ServicePage() {
             />
           ) : (
             !scanSettings.isLoading && (
-              <RequestForm key={q.data.serviceVersionId} target={{ kind: 'new', serviceCode: code }} form={q.data.form} initial={prefilled(q.data)} />
+              <RequestForm
+                key={q.data.serviceVersionId}
+                target={{ kind: 'new', serviceCode: code }}
+                form={q.data.form}
+                initial={prefilled(q.data)}
+                title={q.data.name}
+              />
             )
           )}
         </>
@@ -88,7 +94,14 @@ export function DraftPage() {
       {d && !d.sysClassName.startsWith('cts') && d.state === 'draft' && d.form && (
         <>
           <PageHeader back={{ to: '/tasks/draft', label: t('nav.draft') }} eyebrow={t('lists.unnumbered')} title={d.service?.name ?? d.shortDescription} />
-          <RequestForm key={d.id} target={{ kind: 'draft', taskId: d.id }} form={d.form} initial={d.request?.formData ?? {}} companyId={d.companyId} />
+          <RequestForm
+            key={d.id}
+            target={{ kind: 'draft', taskId: d.id }}
+            form={d.form}
+            initial={d.request?.formData ?? {}}
+            companyId={d.companyId}
+            title={d.service?.name ?? d.shortDescription}
+          />
         </>
       )}
     </QueryState>

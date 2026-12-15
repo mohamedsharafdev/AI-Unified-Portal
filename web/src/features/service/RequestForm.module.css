@@ -52,3 +52,26 @@
   flex: 1 1 14rem;
   min-width: 0;
 }
+
+/* Large screens: the form, and beside it the request as approvers will read it (or an opened file). */
+.split {
+  display: grid;
+  gap: var(--mantine-spacing-lg);
+  align-items: start;
+  grid-template-columns: minmax(0, 44rem) minmax(20rem, 1fr);
+
+  & .card {
+    max-width: none;
+  }
+}
+
+/* Smaller screens: an opened file covers the page under the header; closing it returns to the form. */
+.overlay {
+  position: fixed;
+  inset: calc(var(--app-header-height, 64px) + var(--mantine-spacing-xs)) var(--mantine-spacing-xs) var(--mantine-spacing-xs);
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--mantine-shadow-xl);
+  border-radius: var(--mantine-radius-lg);
+}

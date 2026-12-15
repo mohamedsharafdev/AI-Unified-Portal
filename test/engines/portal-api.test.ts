@@ -131,7 +131,7 @@ describe('portal API', () => {
       await backdateClosed(old.id, 200, 120);
 
       const c = await asUser(t, t.carol, () => tasks.counters());
-      expect(c).toEqual({ draft: 1, open: 1, completed: 1, archived: 1, todo: 0, inbox: 0 });
+      expect(c).toEqual({ draft: 1, open: 1, completed: 1, archived: 1, todo: 0, inbox: 0, unread: 0 });
 
       const ids = async (filter: 'draft' | 'open' | 'completed' | 'archived') => (await asUser(t, t.carol, () => tasks.myRequests(filter))).items.map((i) => i.id);
       expect(await ids('draft')).toEqual([draft.id]);

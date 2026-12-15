@@ -192,6 +192,11 @@ describe('Phase 3 gate: a new service with no code change', () => {
     await post('manager', `/workflows/${r.id}/decisions`, { stepId: step.stepId, decision: 'approve' }, 200);
     await pump.drain(t.tenantId);
     expect((await get('alice', `/tasks/${r.id}`)).state).toBe('closed');
+    // Lists ask for many requests' approvals at once; one the user may not see comes back empty.
+    const views = await get('alice', `/workflows/by-tasks?ids=${r.id},00000000-0000-4000-8000-000000000000`);
+    expect(views[r.id].instance.state).toBe('approved');
+    expect(views['00000000-0000-4000-8000-000000000000']).toBeNull();
+    await get('alice', '/workflows/by-tasks?ids=not-an-id', 422);
     (globalThis as Record<string, unknown>).__p3Request = r.id;
   });
 

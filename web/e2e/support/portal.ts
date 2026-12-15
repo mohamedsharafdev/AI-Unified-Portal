@@ -74,6 +74,26 @@ export async function openPortal(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');
 }
 
+/**
+ * After Submit the requester is back on Self portal; the toast names the new request. Opens it
+ * (from My requests) and returns its number and page path.
+ */
+export async function openSubmitted(page: Page): Promise<{ number: string; path: string }> {
+  await page.waitForURL(/\/tasks\/inbox/);
+  const toast = page
+    .locator('.mantine-Notifications-root')
+    .getByText(/[A-Z]+\d{4,}/)
+    .first();
+  await expect(toast).toBeVisible();
+  const number = /([A-Z]+\d{4,})/.exec((await toast.textContent()) ?? '')![1]!;
+  console.log('request number', number);
+  // It is listed under My open requests; the test goes to its full page.
+  await go(page, '/tasks/open');
+  const path = (await page.locator('main a[href^="/requests/"]').filter({ hasText: number }).first().getAttribute('href'))!;
+  await go(page, path);
+  return { number, path };
+}
+
 /** Every service: All services atop the services rail (wide screens), else "Request a service" in the top bar's New menu. */
 export async function openServices(page: Page): Promise<void> {
   const all = page.getByRole('link', { name: /^(All services|كل الخدمات)$/ }).filter({ visible: true });

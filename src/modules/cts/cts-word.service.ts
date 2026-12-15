@@ -19,7 +19,7 @@ const EDITABLE = ['draft', 'returned'];
 export interface FileVersionView {
   id: string;
   versionNo: number;
-  source: 'template' | 'word' | 'upload' | 'restore';
+  source: 'template' | 'word' | 'upload' | 'restore' | 'approval';
   fileName: string;
   sizeBytes: number;
   createdBy: string;
@@ -225,6 +225,8 @@ export class CtsWordService {
     data: Buffer;
     sha256: string;
     createdAt: Date;
+    /** A version made at an approval: the approvals printed on it, as they were then. */
+    approvals?: { userId: string; decidedAt: string }[] | null;
   }> {
     await this.readable(id);
     const { rows } = await currentTx().query<{
@@ -232,8 +234,9 @@ export class CtsWordService {
       data: Buffer;
       sha256: string;
       created_at: Date;
+      approvals: { userId: string; decidedAt: string }[] | null;
     }>(
-      `SELECT file_name, data, sha256, created_at FROM app.cts_file_version
+      `SELECT file_name, data, sha256, created_at, approvals FROM app.cts_file_version
         WHERE tenant_id = $1 AND correspondence_id = $2 AND ($3::int IS NULL OR version_no = $3)
         ORDER BY version_no DESC LIMIT 1`,
       [currentDbContext().tenantId, id, versionNo ?? null],
@@ -250,6 +253,7 @@ export class CtsWordService {
       data: r.data,
       sha256: r.sha256,
       createdAt: r.created_at,
+      approvals: r.approvals,
     };
   }
 
@@ -310,7 +314,10 @@ export class CtsWordService {
    */
   async sign(id: string): Promise<{ referenceNo: string }> {
     await this.editable(id);
-    const { rows } = await currentTx().query<{ ref: string }>(`SELECT app.cts_assign_reference($1, $2) AS ref`, [currentDbContext().tenantId, id]);
+    const { tenantId, userId } = currentDbContext();
+    const { rows } = await currentTx().query<{ ref: string }>(`SELECT app.cts_assign_reference($1, $2) AS ref`, [tenantId, id]);
+    // Kept on the memo's record: who signed it, and when.
+    await currentTx().query(`INSERT INTO app.cts_event (tenant_id, correspondence_id, kind, actor_id) VALUES ($1, $2, 'sign', $3)`, [tenantId, id, userId]);
     return { referenceNo: rows[0]!.ref };
   }
 

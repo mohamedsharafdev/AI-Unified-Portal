@@ -81,8 +81,8 @@ export class ApiClient {
     return { blob: await res.blob(), fileName: star ? decodeURIComponent(star) : (plain ?? 'download') };
   }
 
-  delete(path: string): Promise<void> {
-    return this.request<void>('DELETE', path);
+  delete<T = void>(path: string): Promise<T> {
+    return this.request<T>('DELETE', path);
   }
 
   private async request<T>(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<T> {

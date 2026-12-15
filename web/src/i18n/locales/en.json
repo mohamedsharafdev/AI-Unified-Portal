@@ -37,7 +37,7 @@
     "reports": "Reports",
     "settings": "Settings",
     "admin": "Administration",
-    "waitingCount": "{{n}} waiting for you",
+    "waitingCount": "{{n}} unread",
     "profile": "Profile",
     "lists": "Your lists",
     "actions": "My actions"
@@ -181,7 +181,13 @@
     "retired": "This service has changed since you saved the draft. Start a new request.",
     "required": "Required",
     "fillToSubmit_one": "Fill in {{fields}} to submit.",
-    "fillToSubmit_other": "Fill in {{count}} required fields to submit: {{fields}}."
+    "fillToSubmit_other": "Fill in {{count}} required fields to submit: {{fields}}.",
+    "preview": {
+      "title": "Preview",
+      "hint": "Your request as its approvers will read it",
+      "from": "From {{name}}",
+      "empty": "Your answers show here as you fill in the form. Open a file to read it in this place."
+    }
   },
   "form": {
     "yes": "Yes",
@@ -1264,7 +1270,8 @@
         "approvers": "Approvers",
         "assignee": "Assignee",
         "group": "Group",
-        "user": "Person"
+        "user": "Person",
+        "watchers": "Following (CC)"
       },
       "event": {
         "task.created.v1": "A request is created",
@@ -2376,7 +2383,8 @@
       "name": "View name",
       "save": "Save",
       "saved": "View \"{{name}}\" saved"
-    }
+    },
+    "unread": "Unread"
   },
   "newRequest": {
     "title": "Service Portal",
@@ -2448,7 +2456,9 @@
     "label": "Quick services",
     "all": "All services",
     "fold": "Fold to icons",
-    "unfold": "Show names"
+    "unfold": "Show names",
+    "hide": "Hide services",
+    "show": "Show services"
   },
   "actions": {
     "title": "My actions",
@@ -2681,7 +2691,8 @@
       "typePdf": "PDF file",
       "attachments_one": "{{count}} attachment",
       "attachments_other": "{{count}} attachments",
-      "updating": "Updating…"
+      "updating": "Updating…",
+      "approvedVersion": "Signed"
     },
     "track": {
       "path": "Approval path",
@@ -2778,7 +2789,35 @@
       "whoLater": "Decided when it reaches this stage",
       "returnedTo": "Returned to {{name}}",
       "revising": "Back with the author to correct",
-      "planned": "Starts when sent"
+      "planned": "Starts when sent",
+      "ccHint": "In copy, for information only",
+      "forApproval": "For approval",
+      "round": "Round {{n}}",
+      "details": {
+        "open": "Show the record of {{name}}",
+        "role": "Department",
+        "created": "Written",
+        "reference": "Reference",
+        "stage": "Stage",
+        "purpose": "Purpose",
+        "received": "Received",
+        "opened": "Opened",
+        "decision": "Decision",
+        "decidedAt": "Decided",
+        "by": "By",
+        "onBehalf": "{{by}} on behalf of {{name}}",
+        "comment": "Comment",
+        "action": "Action",
+        "at": "When",
+        "doneAt": "Done"
+      },
+      "signatures": {
+        "title": "Signature history",
+        "by": "Signed by",
+        "onBehalf": "On behalf of",
+        "stage": "Stage",
+        "at": "Date and time"
+      }
     },
     "attach": {
       "title": "Attachments and links",
@@ -3013,6 +3052,46 @@
         "court": "Court",
         "other": "Other"
       }
+    },
+    "cancelDraft": {
+      "button": "Cancel",
+      "title": "Cancel this memo?",
+      "message": "The draft is thrown away and never sent. This cannot be undone.",
+      "confirm": "Cancel memo",
+      "done": "Memo cancelled"
+    },
+    "journal": {
+      "kind": {
+        "transfer": "Sent",
+        "sign": "Signed",
+        "copy": "Copy for information",
+        "remind": "Reminder",
+        "consult": "Opinion asked",
+        "complete": "Completed"
+      },
+      "by": "From {{name}}"
+    },
+    "toolbar": {
+      "label": "Memo tools",
+      "follow": "Follow up",
+      "unfollow": "Stop following up",
+      "followOn": "Flagged to follow up",
+      "followOff": "Follow-up flag removed",
+      "star": "Add to favourites",
+      "unstar": "Remove from favourites",
+      "starOn": "Added to favourites",
+      "starOff": "Removed from favourites",
+      "qr": "QR code",
+      "qrTitle": "Verification QR code",
+      "qrLater": "The QR code is given when the memo is sent.",
+      "qrHint": "Scanning it opens the memo's verification page: anyone can check it is genuine.",
+      "qrAlt": "QR code to verify memo {{reference}}",
+      "copy": "Copy reference and link",
+      "copied": "Reference and link copied",
+      "copyFailed": "Could not copy; select the reference and copy it",
+      "download": "Download",
+      "downloadMemo": "The memo only (PDF)",
+      "downloadAll": "The memo and all attachments (zip)"
     }
   },
   "create": {

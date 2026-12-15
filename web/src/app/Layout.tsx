@@ -92,8 +92,8 @@ export function Layout() {
   const studio = me.roles.some((r) => r.startsWith('studio.'));
   const admin = me.roles.includes('studio.admin');
 
-  // Waiting for you: decisions in your approval inbox plus work assigned to you.
-  const waiting = (c?.inbox ?? 0) + (c?.todo ?? 0);
+  // Self portal's number: work waiting for you that you have not opened yet (decisions and assigned work).
+  const waiting = c?.unread ?? 0;
   const inStudio = location.pathname === '/studio' || (location.pathname.startsWith('/studio/') && !/^\/studio\/(dashboard|settings)/.test(location.pathname));
   const rail: RailLink[] = [
     { to: '/tasks/inbox', label: t('nav.inbox'), icon: IconInbox, count: waiting, match: ['/requests/'] },

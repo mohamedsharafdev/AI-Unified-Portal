@@ -221,7 +221,7 @@ export class NotificationService {
     tx: PoolClient,
     tenantId: string,
     specs: string[],
-    task: { opened_by: string; assigned_to: string | null },
+    task: { id: string; opened_by: string; assigned_to: string | null },
     payload: Record<string, unknown>,
   ): Promise<string[]> {
     const out = new Set<string>();
@@ -237,7 +237,11 @@ export class NotificationService {
         );
         rows.forEach((r) => out.add(r.user_id));
       }
-      else if (s.startsWith('user:')) out.add(s.slice(5));
+      else if (s === 'watchers') {
+        // People who follow the item without acting on it (a memo's CC and copies).
+        const { rows } = await tx.query<{ user_id: string }>(`SELECT app.task_watchers($1, $2) AS user_id`, [tenantId, task.id]);
+        rows.forEach((r) => out.add(r.user_id));
+      } else if (s.startsWith('user:')) out.add(s.slice(5));
       else if (s.startsWith('group:')) {
         const { rows } = await tx.query<{ user_id: string }>(
           `SELECT user_id FROM app.app_group_member WHERE tenant_id = $1 AND group_id = $2`,

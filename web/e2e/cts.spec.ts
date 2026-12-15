@@ -51,7 +51,8 @@ test('Internal memo: write, approve from the inbox, official number, delivered f
     .toBeGreaterThan(0);
   await omar.getByText(subject).first().click();
   const pane = omar.getByRole('complementary');
-  await expect(pane.getByText('Draft', { exact: true })).toBeVisible();
+  // Sent: it carries its official reference from the first approver on.
+  await expect(pane.getByText(/^SAL\/\d{4}\/\d{4}$/)).toBeVisible();
   await expect(pane.getByRole('region', { name: 'The memo as it will be sent' })).toBeVisible();
   await expect(pane.getByRole('button', { name: /^Approve$/ })).toHaveCount(0);
   await pane.getByRole('link', { name: 'Open the memo' }).click();

@@ -189,6 +189,8 @@ export interface InboxItem {
   slaStartedAt: string | null;
   slaWarningAt: string | null;
   slaDueAt: string | null;
+  /** Not opened by the signed-in person since it reached them. */
+  unread: boolean;
 }
 
 /** One decision the current user took, with where the request stands now (GET /workflows/my-actions). */
@@ -875,10 +877,12 @@ export class ApprovalService {
       sla_started_at: Date | null;
       sla_warning_at: Date | null;
       sla_due_at: Date | null;
+      unread: boolean;
     }>(
       `WITH me AS (SELECT $2::uuid AS user_id UNION ALL SELECT unnest(app.delegators_of($1, $2, now())))
        SELECT DISTINCT ON (a.opened_at, a.step_id) a.step_id, a.task_id, t.number, t.short_description, t.sys_class_name, t.opened_by, t.priority,
               s.stage_key, a.opened_at, a.user_id,
+              coalesce(app.task_seen_at(a.tenant_id, a.task_id) < a.opened_at, true) AS unread,
               d.started_at AS sla_started_at, d.warning_at AS sla_warning_at, d.due_at AS sla_due_at,
               (SELECT st ->> 'name' FROM jsonb_array_elements(i.approval_snapshot -> 'stages') st
                 WHERE st ->> 'key' = s.stage_key LIMIT 1) AS stage_name,
@@ -913,6 +917,7 @@ export class ApprovalService {
       slaStartedAt: r.sla_started_at?.toISOString() ?? null,
       slaWarningAt: r.sla_warning_at?.toISOString() ?? null,
       slaDueAt: r.sla_due_at?.toISOString() ?? null,
+      unread: r.unread,
     }));
   }
 
@@ -1033,17 +1038,25 @@ export class ApprovalService {
 
   /** Number of distinct steps waiting for the current user (directly or through an active delegation). */
   async inboxCount(): Promise<number> {
+    return (await this.inboxCounts()).waiting;
+  }
+
+  /** Decisions waiting for the signed-in person, and how many of them they have not opened yet. */
+  async inboxCounts(): Promise<{ waiting: number; unread: number }> {
     const { tenantId, userId } = this.ctx();
-    const { rows } = await currentTx().query<{ n: number }>(
-      `WITH me AS (SELECT $2::uuid AS user_id UNION ALL SELECT unnest(app.delegators_of($1, $2, now())))
-       SELECT count(DISTINCT a.step_id)::int AS n
-         FROM app.approval_step_approver a
-         JOIN me ON me.user_id = a.user_id
-         JOIN app.task t ON t.tenant_id = a.tenant_id AND t.id = a.task_id AND t.deleted_at IS NULL
-        WHERE a.tenant_id = $1 AND a.pending AND t.opened_by <> $2`,
+    const { rows } = await currentTx().query<{ n: number; unread: number }>(
+      `WITH me AS (SELECT $2::uuid AS user_id UNION ALL SELECT unnest(app.delegators_of($1, $2, now()))),
+            w AS (SELECT DISTINCT ON (a.step_id) a.step_id, a.task_id, a.opened_at, a.tenant_id
+                    FROM app.approval_step_approver a
+                    JOIN me ON me.user_id = a.user_id
+                    JOIN app.task t ON t.tenant_id = a.tenant_id AND t.id = a.task_id AND t.deleted_at IS NULL
+                   WHERE a.tenant_id = $1 AND a.pending AND t.opened_by <> $2)
+       SELECT count(*)::int AS n,
+              count(*) FILTER (WHERE coalesce(app.task_seen_at(w.tenant_id, w.task_id) < w.opened_at, true))::int AS unread
+         FROM w`,
       [tenantId, userId],
     );
-    return rows[0]?.n ?? 0;
+    return { waiting: rows[0]?.n ?? 0, unread: rows[0]?.unread ?? 0 };
   }
 
   async forTask(taskId: string): Promise<{

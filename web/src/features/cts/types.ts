@@ -55,7 +55,7 @@ export interface MemoView {
 export interface FileVersion {
   id: string;
   versionNo: number;
-  source: 'template' | 'word' | 'upload' | 'restore';
+  source: 'template' | 'word' | 'upload' | 'restore' | 'approval';
   fileName: string;
   sizeBytes: number;
   createdBy: string;
@@ -83,3 +83,32 @@ export const priorityKey = (p: number): 'urgent' | 'high' | 'normal' => (p === 1
 /** Changes whenever the preview would: the Word version, the printed details, the approvals so far. */
 export const previewStamp = (m: MemoView, decisions = 0): string =>
   JSON.stringify([m.currentVersion?.versionNo, m.subject, m.recipients, m.documentDate, m.classification, m.referenceNo, decisions]);
+
+export type JournalKind = 'transfer' | 'sign' | 'copy' | 'remind' | 'consult' | 'complete';
+
+/** The memo's whole record (GET /cts/letters/:id/history): every approval round, its copies, the journal, who opened it. */
+export interface MemoHistory {
+  stages: { key: string; name: string; nameAr?: string | null }[];
+  steps: {
+    id: string;
+    stageKey: string;
+    stageIndex: number;
+    round: number;
+    state: string;
+    openedAt: string | null;
+    closedAt: string | null;
+    approvers: { userId: string; pending: boolean; openedAt: string | null }[];
+  }[];
+  decisions: { stepId: string; actorId: string; onBehalfOf: string | null; decision: string; comment: string; at: string }[];
+  deliveries: {
+    id: string;
+    userId: string | null;
+    purpose: 'action' | 'info';
+    at: string;
+    readAt: string | null;
+    doneAt: string | null;
+    doneBy: string | null;
+  }[];
+  events: { id: string; kind: JournalKind; actorId: string; people: string[]; purpose: string | null; stageKey: string | null; note: string; at: string }[];
+  opened: { userId: string; taskId: string; at: string }[];
+}

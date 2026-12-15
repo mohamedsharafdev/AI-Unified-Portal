@@ -1,12 +1,11 @@
 import { Button, Group, Popover, Stack, Text, Textarea } from '@mantine/core';
-import { IconCheck, IconCornerUpLeft, IconUserShare, IconX } from '@tabler/icons-react';
+import { IconCheck, IconCornerUpLeft, IconX } from '@tabler/icons-react';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ApprovalStage, CommentAction, CommentMode, Decision } from '../../api/types';
 import { notify } from '../../app/notify';
 import { useSession } from '../../app/session';
 import { errorMessage } from '../../components/QueryState';
-import { UserPicker } from '../service/UserPicker';
 import classes from './MemoDecisionBar.module.css';
 
 /** What a stage asks for when the Studio says nothing: a note to reject or return, none to approve. */
@@ -14,7 +13,8 @@ const DEFAULT_MODE: Record<CommentAction, CommentMode> = { approve: 'off', rejec
 
 /**
  * The approver's decision on a memo, in one row under the page: whose turn, then
- * Approve, Reject, Return and Assign side by side, then Complete and More actions. A comment box floats above
+ * Approve, Reject and Return side by side, then Complete and More actions. Assigning to someone
+ * else is for memos sent without a workflow, not for an approval stage. A comment box floats above
  * an action only where the stage asks for one (none, optional or required, set per action
  * in the Studio), so the row keeps one height and stays in its place.
  */
@@ -24,19 +24,16 @@ export function MemoDecisionBar({
   stage,
   stageName,
   onBehalfOfName,
-  exclude,
   onDone,
   extra,
 }: {
-  /** What follows the four decisions on the same row: Complete and More actions. */
+  /** What follows the three decisions on the same row: Complete and More actions. */
   extra?: ReactNode;
   taskId: string;
   stepId: string;
   stage?: ApprovalStage;
   stageName: string;
   onBehalfOfName: string | null;
-  /** People the memo cannot be reassigned to (the approver, the author). */
-  exclude: string[];
   onDone: () => Promise<void>;
 }) {
   const { t } = useTranslation();
@@ -44,7 +41,6 @@ export function MemoDecisionBar({
   const [open, setOpen] = useState<CommentAction | null>(null);
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState<Decision | null>(null);
-  const [reassignTo, setReassignTo] = useState<string | null>(null);
   // One key per decision attempt, so a retried post is not taken twice.
   const [key, setKey] = useState(() => crypto.randomUUID());
 
@@ -59,11 +55,7 @@ export function MemoDecisionBar({
   const submit = async (decision: Decision) => {
     setBusy(decision);
     try {
-      await api.post(
-        `/workflows/${taskId}/decisions`,
-        { stepId, decision, comment: comment.trim() || undefined, reassignTo: decision === 'reassign' ? reassignTo : undefined },
-        key,
-      );
+      await api.post(`/workflows/${taskId}/decisions`, { stepId, decision, comment: comment.trim() || undefined }, key);
       notify(t(`approval.done.${decision}`), decision === 'reject' ? 'red' : 'green');
       close();
       await onDone();
@@ -154,11 +146,6 @@ export function MemoDecisionBar({
         })}
         {action('return', { label: t('cts.decide.return'), icon: <IconCornerUpLeft size={16} />, variant: 'default' }, () => void submit('return'), {
           loading: busy === 'return',
-        })}
-        {action('assign', { label: t('cts.decide.assign'), icon: <IconUserShare size={16} />, variant: 'default' }, () => void submit('reassign'), {
-          loading: busy === 'reassign',
-          ready: !!reassignTo,
-          extra: <UserPicker label={t('approval.reassignTo')} value={reassignTo} onChange={setReassignTo} required exclude={exclude} />,
         })}
         {extra}
       </Group>

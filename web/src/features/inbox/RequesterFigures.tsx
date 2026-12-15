@@ -1,8 +1,9 @@
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import type { ApprovalView, Page, TaskView } from '../../api/types';
+import type { Page, TaskView } from '../../api/types';
 import { formatNumber, intlLocale } from '../../app/format';
+import { useApprovalViews } from '../../api/useApprovalViews';
 import { useSession } from '../../app/session';
 import { Columns, FigureTile, Legend, Meter, StackBar } from '../../components/Figures';
 import classes from './InboxPage.module.css';
@@ -35,13 +36,10 @@ export function RequesterFigures({ now }: { now: number }) {
   // This month's closed requests, with their outcome.
   const monthStart = new Date(new Date(now).getFullYear(), new Date(now).getMonth(), 1).getTime();
   const month = (done.data?.items ?? []).filter((r) => Date.parse(r.closedAt ?? r.updatedAt) >= monthStart);
-  const outcomes = useQueries({
-    queries: month.map((r) => ({
-      queryKey: ['tasks', 'approval', r.id],
-      queryFn: () => api.get<ApprovalView>(`/workflows/${r.id}`).catch(() => null),
-      staleTime: 60_000,
-    })),
-  });
+  const outcomes = useApprovalViews(
+    month.map((r) => r.id),
+    { staleTime: 60_000 },
+  );
   const rejected = outcomes.filter((o) => o.data?.instance.state === 'rejected').length;
   const approved = month.length - rejected;
   const approvedPct = month.length ? Math.round((approved / month.length) * 100) : null;

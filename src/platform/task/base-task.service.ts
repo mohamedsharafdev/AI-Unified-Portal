@@ -35,6 +35,8 @@ export interface TaskView {
   updatedAt: string;
   closedAt: string | null;
   version: number;
+  /** Work for me (Self portal): not opened by me since it reached me. Only on that list. */
+  unread?: boolean;
 }
 
 export interface TaskService {
@@ -247,7 +249,7 @@ export class BaseTaskService {
     const cur = decodeCursor(after);
     const n = clampLimit(limit);
     const { rows } = await currentTx().query<TaskRow>(
-      `SELECT ${TASK_COLUMNS} FROM app.task t
+      `SELECT ${TASK_COLUMNS}, coalesce(app.task_seen_at(t.tenant_id, t.id) < t.created_at, true) AS unread FROM app.task t
         WHERE t.tenant_id = $1 AND t.deleted_at IS NULL AND t.closed_at IS NULL AND t.state <> 'draft'
           AND (t.assigned_to = $2 OR (t.assigned_to IS NULL AND t.assignment_group_id = ANY ($3::uuid[])))
           AND ($4::timestamptz IS NULL OR (t.created_at, t.id) < ($4::timestamptz, $5::uuid))
@@ -258,9 +260,9 @@ export class BaseTaskService {
   }
 
   /** Badge counts for the portal menu, in one round trip. The approval inbox count comes from ApprovalService. */
-  async counters(): Promise<TaskCounters & { inbox: number }> {
+  async counters(): Promise<TaskCounters & { inbox: number; unread: number }> {
     const { tenantId, userId, groupIds } = userCtx();
-    const { rows } = await currentTx().query<{ draft: number; open: number; completed: number; archived: number; todo: number }>(
+    const { rows } = await currentTx().query<{ draft: number; open: number; completed: number; archived: number; todo: number; todo_unread: number }>(
       `SELECT
          (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL AND t.parent_id IS NULL AND t.state = 'draft') AS draft,
          (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL AND t.parent_id IS NULL
@@ -270,11 +272,46 @@ export class BaseTaskService {
          (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.opened_by = $2 AND t.deleted_at IS NULL AND t.parent_id IS NULL
              AND t.closed_at < now() - make_interval(days => ${COMPLETED_WINDOW_DAYS})) AS archived,
          (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.deleted_at IS NULL AND t.closed_at IS NULL AND t.state <> 'draft'
-             AND (t.assigned_to = $2 OR (t.assigned_to IS NULL AND t.assignment_group_id = ANY ($3::uuid[])))) AS todo`,
+             AND (t.assigned_to = $2 OR (t.assigned_to IS NULL AND t.assignment_group_id = ANY ($3::uuid[])))) AS todo,
+         (SELECT count(*)::int FROM app.task t WHERE t.tenant_id = $1 AND t.deleted_at IS NULL AND t.closed_at IS NULL AND t.state <> 'draft'
+             AND (t.assigned_to = $2 OR (t.assigned_to IS NULL AND t.assignment_group_id = ANY ($3::uuid[])))
+             AND coalesce(app.task_seen_at(t.tenant_id, t.id) < t.created_at, true)) AS todo_unread`,
       [tenantId, userId, groupIds],
     );
-    const inbox = await this.approvals.inboxCount();
-    return { ...rows[0]!, inbox };
+    const { todo_unread, ...counts } = rows[0]!;
+    const inbox = await this.approvals.inboxCounts();
+    // Unread: work waiting for me that I have not opened since it reached me (Self portal's number).
+    return { ...counts, inbox: inbox.waiting, unread: inbox.unread + todo_unread };
+  }
+
+  /** The signed-in person's own marks on an item: follow up (flag) and favourite (star). */
+  async marks(taskId: string): Promise<{ follow: boolean; star: boolean }> {
+    const { tenantId, userId } = userCtx();
+    const { rows } = await currentTx().query<{ kind: string }>(`SELECT kind FROM app.task_mark WHERE tenant_id = $1 AND user_id = $2 AND task_id = $3`, [
+      tenantId,
+      userId,
+      taskId,
+    ]);
+    return { follow: rows.some((r) => r.kind === 'follow'), star: rows.some((r) => r.kind === 'star') };
+  }
+
+  /** Sets or clears one of the person's own marks on an item. */
+  async setMark(taskId: string, kind: string, on: boolean): Promise<{ follow: boolean; star: boolean }> {
+    if (kind !== 'follow' && kind !== 'star') throw invalid('mark_kind_invalid', 'A mark is follow or star');
+    const { tenantId, userId } = userCtx();
+    const tx = currentTx();
+    // The item may be read through its module (a memo in CC): the key is checked, not the task's own policies.
+    if (on) {
+      await tx.query(`INSERT INTO app.task_mark (tenant_id, user_id, task_id, kind) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`, [tenantId, userId, taskId, kind]);
+    } else await tx.query(`DELETE FROM app.task_mark WHERE tenant_id = $1 AND user_id = $2 AND task_id = $3 AND kind = $4`, [tenantId, userId, taskId, kind]);
+    return this.marks(taskId);
+  }
+
+  /** The signed-in person opened an item: it is no longer unread for them, and its tracking shows when. */
+  async markSeen(taskId: string): Promise<void> {
+    const { tenantId } = userCtx();
+    // Only an item the person may open (a memo's copy holders read the memo through its module).
+    await currentTx().query(`SELECT app.task_mark_seen($1, $2)`, [tenantId, taskId]);
   }
 
   /** Discards the caller's own draft (soft delete; the row stays for audit). */
@@ -310,7 +347,9 @@ export class BaseTaskService {
   }
 
   private async startWorkflow(svc: PublishedService, taskId: string, requesterId: string, formData: Record<string, unknown>, handler: TaskTypeHandler): Promise<void> {
-    const chosen = handler.approvalDefinitionFor ? await handler.approvalDefinitionFor(currentTx(), { tenantId: currentDbContext().tenantId, taskId }) : null;
+    const key = { tenantId: currentDbContext().tenantId, taskId };
+    if (handler.beforeWorkflow) await handler.beforeWorkflow(currentTx(), key);
+    const chosen = handler.approvalDefinitionFor ? await handler.approvalDefinitionFor(currentTx(), key) : null;
     const definitionVersionId = chosen ?? svc.approvalDefinitionVersionId;
     if (!definitionVersionId) return;
     await this.approvals.start({ taskId, definitionVersionId, requesterId, context: formData });
@@ -421,6 +460,7 @@ export interface TaskRow {
   version: number;
   /** created_at as exact text, for keyset cursors. */
   cursor_at: string;
+  unread?: boolean;
 }
 
 export function toView(r: TaskRow): TaskView {
@@ -440,6 +480,7 @@ export function toView(r: TaskRow): TaskView {
     updatedAt: r.updated_at.toISOString(),
     closedAt: r.closed_at ? r.closed_at.toISOString() : null,
     version: r.version,
+    ...(r.unread === undefined ? {} : { unread: r.unread }),
   };
 }
 

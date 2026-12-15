@@ -9,7 +9,7 @@ import { compile, ExpressionError } from '../shared/expression/expression';
 import { NOTIFIABLE_EVENTS } from './notification.service';
 import { render, variablesOf } from './template';
 
-const recipient = z.union([z.enum(['requester', 'assignee', 'approvers']), z.string().regex(/^(group|user):[0-9a-f-]{36}$/)]);
+const recipient = z.union([z.enum(['requester', 'assignee', 'approvers', 'watchers']), z.string().regex(/^(group|user):[0-9a-f-]{36}$/)]);
 const body = z.object({
   locale: z.enum(['en', 'ar']),
   subject: z.string().trim().max(300).nullable().optional(),

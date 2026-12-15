@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectAccessible, go, openMenuItem, signIn, openServices, openPortal } from './support/portal';
+import { expectAccessible, go, openMenuItem, signIn, openServices, openPortal, openSubmitted } from './support/portal';
 
 /**
  * Automatic delegation during leave (Phase 5): the Annual leave service hands the
@@ -51,12 +51,7 @@ test('Approved leave hands the requester approvals to the stand-in for those day
   await layla.getByRole('option', { name: /Yousef Rahman/ }).click();
   await shot(layla, 'l02-leave-request');
   await layla.getByRole('button', { name: /^Submit/ }).click();
-  await layla.waitForURL(/\/requests\//);
-  const number = (await layla
-    .locator('main')
-    .getByText(/^REQ\d+$/)
-    .first()
-    .textContent())!;
+  const { number } = await openSubmitted(layla);
 
   const omar = await signIn(browser, 'omar', 'en');
   await openPortal(omar);

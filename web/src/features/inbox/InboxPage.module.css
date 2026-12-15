@@ -843,3 +843,22 @@
     font-weight: 600;
   }
 }
+
+/* Not opened since it reached me: a dot before the number, and a tinted row edge. */
+.unreadDot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 6px;
+  border-radius: 50%;
+  background: var(--mantine-primary-color-filled);
+  vertical-align: middle;
+}
+
+.tr[data-unread] > td:first-child {
+  box-shadow: inset 3px 0 0 var(--mantine-primary-color-filled);
+}
+
+[dir='rtl'] .tr[data-unread] > td:first-child {
+  box-shadow: inset -3px 0 0 var(--mantine-primary-color-filled);
+}

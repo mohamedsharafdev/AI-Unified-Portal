@@ -83,7 +83,8 @@
       "cts_link",
       "cts_reference_sequence",
       "cts_file_version",
-      "cts_edit_session"
+      "cts_edit_session",
+      "cts_event"
     ],
     "platform/studio": [
       "studio_role",
@@ -111,6 +112,10 @@
       "document_template",
       "document_template_version",
       "generated_document"
+    ],
+    "platform/task": [
+      "task_seen",
+      "task_mark"
     ]
   }
 }

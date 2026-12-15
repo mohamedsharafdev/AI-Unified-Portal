@@ -27,7 +27,6 @@ import {
   IconPlus,
   IconArrowForwardUp,
   IconSignature,
-  IconPrinter,
   IconMail,
   IconPlayerPlay,
   IconChevronLeft,
@@ -42,6 +41,7 @@ import {
   IconTimeline,
   IconPaperclip,
   IconLink,
+  IconTrash,
   IconX,
 } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -54,6 +54,8 @@ import type { ApprovalView } from '../../api/types';
 import { formatDate, formatRelative } from '../../app/format';
 import { notify } from '../../app/notify';
 import { useSession } from '../../app/session';
+import { useMarkSeen } from '../../components/useMarkSeen';
+import { ConfirmAction } from '../../components/ConfirmAction';
 import { errorMessage, QueryState } from '../../components/QueryState';
 import { useUserNames } from '../../components/useUserNames';
 import { UserPicker } from '../service/UserPicker';
@@ -62,6 +64,7 @@ import { useMemoFiles } from './useMemoFiles';
 import { MemoDecisionBar } from './MemoDecisionBar';
 import { MemoEmail } from './MemoEmail';
 import { CompleteAction, MoreActions } from './MemoMoreActions';
+import { MemoToolbar } from './MemoToolbar';
 import { MemoTracking } from './MemoTracking';
 import classes from './MemoPage.module.css';
 import { AttachmentView } from './AttachmentView';
@@ -70,10 +73,8 @@ import { MemoTemplatePick } from './MemoTemplatePick';
 import { type DirectAction, MemoWorkflow, type StudioWorkflow, type Transfer, TransferModal, type WorkflowChoice } from './MemoRoute';
 import { Dispatches, IncomingFrom } from './MemoExternal';
 import { RecipientPicker } from './RecipientPicker';
-import { type FileVersion, type MemoView, previewStamp, type Target } from './types';
+import { type FileVersion, type MemoHistory, type MemoView, previewStamp, type Target } from './types';
 import { useRecipientCopy } from './useRecipientCopy';
-
-type LogKind = 'copy' | 'remind' | 'consult' | 'complete';
 
 type Patch = Partial<{
   subject: string;
@@ -117,6 +118,8 @@ export function MemoPage() {
             ? 10_000
             : false,
   });
+  // Opened: no longer unread for this person; the memo's tracking shows when.
+  useMarkSeen(id, memo.data?.id);
   return (
     <QueryState isLoading={memo.isLoading} error={memo.error} retry={() => void memo.refetch()} notFound={t('cts.notFound')}>
       {memo.data && <MemoScreen key={memo.data.id} m={memo.data} />}
@@ -160,12 +163,25 @@ function MemoScreen({ m }: { m: MemoView }) {
   const [emailing, setEmailing] = useState(false);
   const [chosenWorkflow, setWorkflow] = useState<WorkflowChoice>('none');
   const [transfer, setTransfer] = useState<Transfer | null>(null);
-  // Direct actions taken without a Studio workflow, and copies sent by approvers: on the path and in tracking.
-  const [acted, setActed] = useState<{ kind: DirectAction; people: string[]; purpose?: string; at: string }[]>([]);
-  // What was done from the action bar beside a decision (copies, reminders, opinions asked, completing): on the path and in tracking.
-  const [logged, setLogged] = useState<{ kind: LogKind; by: string; to: string[]; at: string; stage?: string; note?: string }[]>([]);
-  const log = (kind: LogKind, to: string[], note?: string) =>
-    setLogged((l) => [...l, { kind, by: me.id, to, at: new Date().toISOString(), stage: approval.data?.myPendingStep?.stageKey, note }]);
+  // The memo's whole record (every round, copies, the journal, who opened it when): its path and tracking.
+  const history = useQuery({
+    // Keyed by the memo's state too, and followed while it is on its way.
+    queryKey: ['cts', 'history', m.id, m.ctsState],
+    queryFn: () => api.get<MemoHistory>(`/cts/letters/${m.id}/history`),
+    refetchInterval: ['awaiting_approval', 'sent'].includes(m.ctsState) ? 15_000 : false,
+  });
+  const events = history.data?.events ?? [];
+  /** An action from the bar beside a decision, kept on the memo's record. */
+  const act = async (kind: 'copy' | 'remind' | 'consult' | 'complete', body: { people?: string[]; units?: string[]; note?: string }) => {
+    try {
+      await api.post(`/cts/letters/${m.id}/actions`, { kind, ...body, note: body.note || undefined, stageKey: approval.data?.myPendingStep?.stageKey });
+      await qc.invalidateQueries({ queryKey: ['cts', 'history', m.id] });
+      return true;
+    } catch (e) {
+      notify(errorMessage(e, t), 'red');
+      return false;
+    }
+  };
   const [direct, setDirect] = useState<DirectAction | null>(null);
   const shown = view >= 0 && view < files.length ? view : -1;
   const [sending, setSending] = useState(false);
@@ -265,6 +281,11 @@ function MemoScreen({ m }: { m: MemoView }) {
     ...(approval.data?.steps.flatMap((s) => s.approvers.map((a) => a.user_id)) ?? []),
     ...(route.data?.flatMap((s) => s.approvers) ?? []),
     ...(transfer?.people ?? []),
+    // Everyone on the memo's record: approvers of every round, who acted for them, copies, the journal.
+    ...(history.data?.steps.flatMap((s) => s.approvers.map((a) => a.userId)) ?? []),
+    ...(history.data?.decisions.flatMap((d) => [d.actorId, d.onBehalfOf]) ?? []),
+    ...(history.data?.deliveries.flatMap((d) => [d.userId, d.doneBy]) ?? []),
+    ...(history.data?.events.flatMap((e) => [e.actorId, ...e.people]) ?? []),
   ]);
 
   const editable = m.editable;
@@ -297,6 +318,27 @@ function MemoScreen({ m }: { m: MemoView }) {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(f.blob);
       a.download = `${(m.referenceNo ?? m.subject).replace(/[\\/:*?"<>|]+/g, '-')}.pdf`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e) {
+      notify(errorMessage(e, t), 'red');
+    }
+  };
+  // The memo with every attachment, in one zip: the memo as PDF first, then the files as attached.
+  const downloadAll = async () => {
+    try {
+      const { zipSync } = await import('fflate');
+      const pdf = await api.file(`/cts/letters/${m.id}/preview`);
+      const base = (m.referenceNo ?? m.subject).replace(/[\\/:*?"<>|]+/g, '-');
+      const entries: Record<string, Uint8Array> = { [`${base}.pdf`]: new Uint8Array(await pdf.blob.arrayBuffer()) };
+      for (const f of files) {
+        let name = f.name;
+        for (let n = 2; entries[name]; n++) name = f.name.replace(/(\.[^.]*)?$/, ` (${n})$1`);
+        entries[name] = new Uint8Array(await f.arrayBuffer());
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([zipSync(entries, { level: 0 })], { type: 'application/zip' }));
+      a.download = `${base}.zip`;
       a.click();
       URL.revokeObjectURL(a.href);
     } catch (e) {
@@ -341,7 +383,8 @@ function MemoScreen({ m }: { m: MemoView }) {
   };
   // Once the memo moves on from you (sent, transferred, decided), you are back where you came from.
   const handedOn = async () => {
-    await refresh();
+    // Straight to Self portal; the lists refresh behind it.
+    void refresh();
     goBack();
   };
   const send = async () => {
@@ -405,12 +448,16 @@ function MemoScreen({ m }: { m: MemoView }) {
         who: st.approvers.map((u) => nameOf(u)).join(' · '),
         tone: 'next' as Tone,
       }))
-    : acted.map((x, i) => ({
-        key: `act-${i}`,
-        label: t(`cts.workflow.action.${x.kind}`),
-        who: x.people.map((u) => nameOf(u)).join(' · '),
-        tone: (x.kind === 'sign' ? 'done' : 'now') as Tone,
-      }));
+    : [];
+  // What was done outside an approval stage (sent, signed, copies, questions, parts completed), as recorded.
+  const journalSteps = events
+    .filter((e) => e.kind !== 'remind')
+    .map((e) => ({
+      key: `ev-${e.id}`,
+      label: t(`cts.journal.kind.${e.kind}`),
+      who: (e.people.length ? e.people : [e.actorId]).map((u) => nameOf(u)).join(' · '),
+      tone: (e.kind === 'transfer' ? 'now' : 'done') as Tone,
+    }));
   const path: { key: string; label: string; who?: string; tone: Tone }[] = [
     { key: 'author', label: draft ? t('cts.track.draftYou') : t('cts.track.written', { name: nameOf(m.author.userId) }), tone: draft ? 'now' : 'done' },
     ...(approval.data?.instance.stages ?? []).map((st) => {
@@ -426,9 +473,7 @@ function MemoScreen({ m }: { m: MemoView }) {
     }),
     // Before sending: the chosen workflow's stages, as they will run.
     ...(draft ? planned : []),
-    ...logged
-      .filter((c) => c.kind !== 'remind')
-      .map((c, i) => ({ key: `log-${i}`, label: t(`cts.more.log.${c.kind}`), who: c.to.join(' · '), tone: 'done' as Tone })),
+    ...journalSteps,
     ...(approval.data || sent || (draft && workflow !== 'none')
       ? [{ key: 'delivery', label: t('cts.track.delivery'), who: toNames || undefined, tone: (sent ? 'done' : 'next') as Tone }]
       : []),
@@ -451,7 +496,7 @@ function MemoScreen({ m }: { m: MemoView }) {
     .flatMap((x) => x.approvers.map((a) => a.user_id))
     .filter((u) => u !== me.id);
   const holderName = holders.length ? holders.map((u) => nameOf(u)).join(lng === 'ar' ? '، ' : ', ') : null;
-  const completed = m.ctsState === 'closed' || logged.some((x) => x.kind === 'complete');
+  const completed = m.ctsState === 'closed' || events.some((x) => x.kind === 'complete' && x.actorId === me.id);
   // Workflow and attachments: at the foot of the details, for the author and every reader alike.
   const detailsTail = (
     <>
@@ -459,6 +504,7 @@ function MemoScreen({ m }: { m: MemoView }) {
       <MemoAttachments
         memoId={m.id}
         editable={editable}
+        canLink={m.author.userId === me.id}
         files={files}
         scanning={scanning}
         onAdd={addFiles}
@@ -478,8 +524,7 @@ function MemoScreen({ m }: { m: MemoView }) {
       loading={finishing}
       onComplete={async (note) => {
         if (mine?.purpose === 'action' && !mine.doneAt) await markDone();
-        log('complete', [nameOf(me.id)], note || undefined);
-        notify(t('cts.more.completedToast'), 'green');
+        if (await act('complete', { note })) notify(t('cts.more.completedToast'), 'green');
       }}
     />
   );
@@ -487,35 +532,22 @@ function MemoScreen({ m }: { m: MemoView }) {
     <MoreActions
       exclude={[me.id]}
       onCopy={
-        draft
-          ? undefined
-          : (to, note) => {
-              log('copy', to, note || undefined);
-              notify(t('cts.decide.copySent'), 'green');
-            }
+        draft ? undefined : (people, units, note) => void act('copy', { people, units, note }).then((ok) => ok && notify(t('cts.decide.copySent'), 'green'))
       }
       remind={{
         holderName,
         onRemind: (x) => {
           if (holderName) {
-            log(
-              'remind',
-              holders.map((u) => nameOf(u)),
-              x || undefined,
-            );
-            notify(t('cts.more.remindSent', { name: holderName }), 'green');
+            void act('remind', { people: holders, note: x }).then((ok) => ok && notify(t('cts.more.remindSent', { name: holderName }), 'green'));
           } else {
-            log('remind', [nameOf(me.id)], formatDate(`${x}T12:00:00Z`, lng));
-            notify(t('cts.more.remindSaved', { date: formatDate(`${x}T12:00:00Z`, lng) }), 'green');
+            const date = formatDate(`${x}T12:00:00Z`, lng);
+            void act('remind', { people: [me.id], note: date }).then((ok) => ok && notify(t('cts.more.remindSaved', { date }), 'green'));
           }
         },
       }}
-      onConsult={(who, q) => {
-        log('consult', [who], q);
-        notify(t('cts.more.consultSent', { name: who }), 'green');
-      }}
-      onPdf={draft || !pendingStep ? undefined : () => void downloadPdf()}
-      onPrint={draft || !pendingStep ? undefined : () => void printPdf()}
+      onConsult={(who, q) =>
+        void act('consult', { people: [who], note: q }).then((ok) => ok && notify(t('cts.more.consultSent', { name: nameOf(who) }), 'green'))
+      }
     />
   );
 
@@ -525,9 +557,6 @@ function MemoScreen({ m }: { m: MemoView }) {
       <Card className={classes.bar} padding="sm">
         <Group justify="space-between" gap="sm">
           <Group gap="sm" wrap="nowrap" className={classes.titleBox}>
-            <ActionIcon variant="default" size="lg" radius="md" aria-label={t('cts.close')} onClick={() => navigate(-1)}>
-              <IconX size={18} />
-            </ActionIcon>
             <div className={classes.titleText}>
               <Group gap={8} wrap="nowrap">
                 <Text fw={700} size="lg" truncate>
@@ -544,6 +573,15 @@ function MemoScreen({ m }: { m: MemoView }) {
               </Group>
             </div>
           </Group>
+          <MemoToolbar
+            memoId={m.id}
+            referenceNo={m.referenceNo}
+            subject={d.subject}
+            onPrint={draft ? undefined : () => void printPdf()}
+            onPdf={draft ? undefined : () => void downloadPdf()}
+            onZip={draft ? undefined : downloadAll}
+            onClose={() => navigate(-1)}
+          />
         </Group>
       </Card>
 
@@ -970,8 +1008,8 @@ function MemoScreen({ m }: { m: MemoView }) {
                         onClick={() => setVersion(latest ? null : String(v.versionNo))}
                       >
                         <span className={classes.versionNo}>v{v.versionNo}</span>
-                        {/* What the version is: a Word file or a PDF. */}
-                        {/\.pdf$/i.test(v.fileName) ? (
+                        {/* What the version is: a Word file, or a PDF (one made at an approval, signed so far). */}
+                        {v.source === 'approval' || /\.pdf$/i.test(v.fileName) ? (
                           <IconFileTypePdf size={20} stroke={1.6} color="var(--app-danger)" aria-label={t('cts.preview.typePdf')} role="img" />
                         ) : (
                           <IconFileTypeDoc size={20} stroke={1.6} color="var(--mantine-color-brand-6)" aria-label={t('cts.preview.typeWord')} role="img" />
@@ -981,6 +1019,7 @@ function MemoScreen({ m }: { m: MemoView }) {
                             {nameOf(v.createdBy)}
                           </Text>
                           <Text size="xs" c="dimmed">
+                            {v.source === 'approval' ? `${t('cts.preview.approvedVersion')} · ` : ''}
                             {formatRelative(v.createdAt, lng)}
                           </Text>
                         </span>
@@ -1005,7 +1044,6 @@ function MemoScreen({ m }: { m: MemoView }) {
                 stage={approval.data.instance.stages.find((s) => s.key === pendingStep.stageKey)}
                 stageName={stageName(pendingStep.stageKey)}
                 onBehalfOfName={pendingStep.onBehalfOf ? nameOf(pendingStep.onBehalfOf) : null}
-                exclude={[me.id, m.author.userId]}
                 onDone={handedOn}
                 extra={
                   <>
@@ -1033,7 +1071,7 @@ function MemoScreen({ m }: { m: MemoView }) {
                             onClick={() =>
                               void signMemo().then((ok) => {
                                 if (!ok) return;
-                                setActed((x) => [...x, { kind: 'sign', people: [me.id], at: new Date().toISOString() }]);
+                                void qc.invalidateQueries({ queryKey: ['cts', 'history', m.id] });
                                 notify(t('cts.workflow.done.sign'), 'green');
                               })
                             }
@@ -1083,22 +1121,7 @@ function MemoScreen({ m }: { m: MemoView }) {
                       </Button>
                     </>
                   )}
-                  {!draft && !(returned && editable) && (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="default"
-                        leftSection={<IconFileTypePdf size={16} />}
-                        aria-label={t('cts.word.downloadPdf')}
-                        onClick={() => void downloadPdf()}
-                      >
-                        PDF
-                      </Button>
-                      <Button size="sm" variant="default" leftSection={<IconPrinter size={16} />} onClick={() => void printPdf()}>
-                        {t('cts.actions.print')}
-                      </Button>
-                    </>
-                  )}
+                  {/* PDF, print and download are in the memo's toolbar at the top. */}
                   {m.referenceNo && sent && (
                     <Button
                       size="sm"
@@ -1110,7 +1133,27 @@ function MemoScreen({ m }: { m: MemoView }) {
                       {t('cts.actions.email')}
                     </Button>
                   )}
-                  {completeButton}
+                  {/* A draft is not completed: it is cancelled (thrown away) before it is sent. */}
+                  {draft && editable ? (
+                    <ConfirmAction
+                      label={t('cts.cancelDraft.button')}
+                      title={t('cts.cancelDraft.title')}
+                      message={t('cts.cancelDraft.message')}
+                      confirmLabel={t('cts.cancelDraft.confirm')}
+                      cancelLabel={t('app.cancel')}
+                      icon={<IconTrash size={16} />}
+                      buttonProps={{ size: 'sm', variant: 'default' }}
+                      onConfirm={async () => {
+                        await api.delete(`/tasks/${m.id}/draft`);
+                        notify(t('cts.cancelDraft.done'));
+                        void qc.invalidateQueries({ queryKey: ['tasks'] });
+                        void qc.invalidateQueries({ queryKey: ['counters'] });
+                        goBack();
+                      }}
+                    />
+                  ) : (
+                    completeButton
+                  )}
                   {moreButton}
                 </Group>
               </>
@@ -1149,35 +1192,9 @@ function MemoScreen({ m }: { m: MemoView }) {
         opened={tracking}
         onClose={() => setTracking(false)}
         memo={m}
-        approval={approval.data}
+        history={history.data}
         nameOf={nameOf}
         planned={chosenFlow ? planned.map((x) => ({ key: x.key, label: x.label, who: x.who })) : []}
-        extra={[
-          ...acted.map((x, i) => ({
-            key: `act-${i}`,
-            label: t(`cts.workflow.action.${x.kind}`),
-            people: x.people.map((u) => ({
-              userId: u,
-              name: nameOf(u),
-              role: x.purpose ? t(`cts.route.purpose.${x.purpose}`) : t(`cts.workflow.action.${x.kind}`),
-              status: x.kind === 'sign' ? t('cts.workflow.signed') : t('cts.tracking.unread'),
-              done: x.kind === 'sign',
-              when: x.at,
-            })),
-          })),
-          ...logged.map((c, i) => ({
-            key: `log-${i}`,
-            afterStage: c.stage,
-            label: t(`cts.more.log.${c.kind}`),
-            people: c.to.map((n) => ({
-              name: n,
-              role: t(`cts.more.by.${c.kind}`, { name: nameOf(c.by) }),
-              status: c.note || t(c.kind === 'complete' ? 'cts.more.completed' : 'cts.tracking.unread'),
-              done: c.kind === 'complete',
-              when: c.at,
-            })),
-          })),
-        ]}
       />
     </div>
   );

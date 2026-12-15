@@ -16,6 +16,13 @@
     --srail-w: 236px;
   }
 
+  /* Put away by the person: only the small button that brings it back. */
+  :global(html[data-srail='hidden']) & {
+    @media (min-width: $mantine-breakpoint-lg) {
+      --srail-w: 44px;
+    }
+  }
+
   /* Folded by the person: icons only. */
   :global(html[data-srail='folded']) & {
     @media (min-width: 90em) {

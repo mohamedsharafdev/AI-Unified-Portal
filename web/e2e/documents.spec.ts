@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page, test } from '@playwright/test';
-import { expectAccessible, go, signIn } from './support/portal';
+import { expectAccessible, go, signIn, openSubmitted } from './support/portal';
 
 /**
  * Word documents: while designing the Leave request service, Huda adds her own Arabic Word letter
@@ -89,8 +89,7 @@ test('Once a leave request is approved and complete, its letter downloads as a P
   await layla.getByLabel(/^Last day/).fill(day(24));
   await layla.getByLabel(/^Notes for your manager/).fill('Travelling with family; Yousef covers my accounts.');
   await layla.getByRole('button', { name: /^Submit/ }).click();
-  await layla.waitForURL(/\/requests\//);
-  const requestPath = new URL(layla.url()).pathname;
+  const { path: requestPath } = await openSubmitted(layla);
 
   const omar = await signIn(browser, 'omar', 'ar');
   await go(omar, requestPath);

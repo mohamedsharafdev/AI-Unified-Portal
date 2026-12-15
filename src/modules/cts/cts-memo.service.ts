@@ -84,6 +84,38 @@ export interface RecipientView {
   dispatch: { at: string; method: string; note: string; byName: string } | null;
 }
 
+export type JournalKind = 'transfer' | 'sign' | 'copy' | 'remind' | 'consult' | 'complete';
+
+const actInput = z
+  .object({
+    kind: z.enum(['copy', 'remind', 'consult', 'complete']),
+    people: z.array(uuid).max(50).default([]),
+    /** A copy to departments goes to each one's head (or the nearest head above). */
+    units: z.array(uuid).max(20).default([]),
+    note: z.string().trim().max(2000).optional(),
+    stageKey: z.string().max(100).optional(),
+  })
+  .strict();
+
+/** The memo's record, as the SQL function cts_history gives it (dates as ISO text). */
+export interface MemoHistory {
+  stages: { key: string; name: string; nameAr?: string | null }[];
+  steps: {
+    id: string;
+    stageKey: string;
+    stageIndex: number;
+    round: number;
+    state: string;
+    openedAt: string | null;
+    closedAt: string | null;
+    approvers: { userId: string; pending: boolean; openedAt: string | null }[];
+  }[];
+  decisions: { stepId: string; actorId: string; onBehalfOf: string | null; decision: string; comment: string; at: string }[];
+  deliveries: { id: string; userId: string | null; purpose: 'action' | 'info'; at: string; readAt: string | null; doneAt: string | null; doneBy: string | null }[];
+  events: { id: string; kind: JournalKind; actorId: string; people: string[]; purpose: string | null; stageKey: string | null; note: string; at: string }[];
+  opened: { userId: string; taskId: string; at: string }[];
+}
+
 export interface LinkView {
   taskId: string;
   /** A memo (opens on the memo page) or a case (a request, on its own page). */
@@ -524,7 +556,8 @@ export class CtsMemoService {
     const file = await this.word.file(id, versionNo);
     const lang = detectLanguage(file.data);
     const values = this.values(memo, lang);
-    const table = await this.signatures(id, lang);
+    // A version made at an approval prints the approvals as they were then.
+    const table = await this.signatures(id, lang, file.approvals ?? undefined);
     // Once sent, the memo carries its verification QR code.
     const code = memo.referenceNo ? await this.verifyCode(id) : null;
     const key = createHash('sha256')
@@ -680,6 +713,15 @@ export class CtsMemoService {
     };
   }
 
+  /** The memo's verification QR (its public verify page), once it is sent: { url, image } (a PNG data URL). */
+  async qr(id: string): Promise<{ url: string; image: string }> {
+    await this.row(id);
+    const code = await this.verifyCode(id);
+    if (!code) throw conflict('cts_not_sent', 'The QR code is given when the memo is sent');
+    const url = verifyUrl(this.portalUrl, code);
+    return { url, image: `data:image/png;base64,${(await qrPng(url)).toString('base64')}` };
+  }
+
   private async verifyCode(id: string): Promise<string | null> {
     const { rows } = await currentTx().query<{ verify_code: string | null }>(
       `SELECT verify_code FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2`,
@@ -689,11 +731,13 @@ export class CtsMemoService {
   }
 
   /** The approvals table: only those who approved, in order (the preparer is at the foot, not in it). */
-  private async signatures(id: string, lang: 'ar' | 'en'): Promise<SignatureTable | undefined> {
-    // Once sent, the approvals frozen on the memo; before that, the approval as it stands.
-    const frozen = await currentTx().query<{
-      approvals: { userId: string; decidedAt: string }[] | null;
-    }>(`SELECT approvals FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2`, [currentDbContext().tenantId, id]);
+  private async signatures(id: string, lang: 'ar' | 'en', asOf?: { userId: string; decidedAt: string }[]): Promise<SignatureTable | undefined> {
+    // A given version's own approvals; else, once sent, the approvals frozen on the memo; before that, the approval as it stands.
+    const frozen = asOf
+      ? { rows: [{ approvals: asOf }] }
+      : await currentTx().query<{
+          approvals: { userId: string; decidedAt: string }[] | null;
+        }>(`SELECT approvals FROM app.cts_correspondence WHERE tenant_id = $1 AND id = $2`, [currentDbContext().tenantId, id]);
     const approved = oneSignatureEach(
       frozen.rows[0]?.approvals?.map((x) => ({ actor_id: x.userId, decided_at: x.decidedAt })) ??
         ((await this.approvals.forTask(id).catch(() => null))?.decisions ?? [])
@@ -812,9 +856,59 @@ export class CtsMemoService {
         WHERE tenant_id = $1 AND id = $2`,
       [tenantId, id, a.purpose, a.comment ?? '', userId],
     );
+    await this.journal(id, 'transfer', { people: a.people, purpose: a.purpose, note: a.comment ?? '' });
     // Out of draft without an approval: the memo's lifecycle gives the reference and delivers it now.
     await tx.query(`UPDATE app.task SET state = 'open' WHERE tenant_id = $1 AND id = $2 AND state = 'draft'`, [tenantId, id]);
     return this.view(id);
+  }
+
+  /** One line in the memo's journal, in the signed-in person's name (row-level security checks they read the memo). */
+  async journal(id: string, kind: JournalKind, e: { people?: string[]; purpose?: string; stageKey?: string; note?: string } = {}): Promise<void> {
+    const { tenantId, userId } = currentDbContext();
+    await currentTx().query(
+      `INSERT INTO app.cts_event (tenant_id, correspondence_id, kind, actor_id, people, purpose, stage_key, note) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [tenantId, id, kind, userId, e.people ?? [], e.purpose ?? null, e.stageKey ?? null, e.note ?? ''],
+    );
+  }
+
+  /**
+   * An action from the bar beside a decision, kept on the memo's record: a copy for information or a
+   * question to people (they can read the memo from then on), a reminder to whoever holds it, or
+   * "complete" for one's own part. { kind, people?, note?, stageKey? }
+   */
+  async act(id: string, input: unknown): Promise<MemoHistory> {
+    const a = parseBody(actInput, input ?? {});
+    const r = await this.row(id);
+    const { userId } = currentDbContext();
+    if (r.cts_state === 'draft') throw conflict('cts_not_sent', 'Send the memo first');
+    const heads = a.units.length
+      ? (
+          await currentTx().query<{ head: string }>(
+            `SELECT (WITH RECURSIVE up AS (
+                       SELECT o.id, o.parent_id, o.head_user_id, 1 AS depth FROM app.org_unit o WHERE o.tenant_id = $1 AND o.id = u.id
+                       UNION ALL
+                       SELECT o.id, o.parent_id, o.head_user_id, up.depth + 1 FROM app.org_unit o JOIN up ON o.tenant_id = $1 AND o.id = up.parent_id)
+                     SELECT up.head_user_id FROM up JOIN app.app_user h ON h.tenant_id = $1 AND h.id = up.head_user_id AND h.active
+                      ORDER BY up.depth LIMIT 1) AS head
+               FROM unnest($2::uuid[]) AS u(id)`,
+            [currentDbContext().tenantId, a.units],
+          )
+        ).rows.flatMap((x) => (x.head ? [x.head] : []))
+      : [];
+    // A reminder may be to oneself (a date to come back to it); the others go to other people.
+    const people = [...new Set([...a.people, ...heads])].filter((u) => a.kind === 'remind' || u !== userId);
+    if (a.kind !== 'complete' && !people.length) throw invalid('cts_people_required', 'Pick at least one person');
+    if (a.kind === 'consult' && !a.note) throw invalid('cts_question_required', 'Write the question');
+    await this.journal(id, a.kind, { people: a.kind === 'complete' ? [] : people, stageKey: a.stageKey, note: a.note ?? '' });
+    return this.history(id);
+  }
+
+  /** The memo's whole record for its tracking: every approval round, its copies, the journal, who opened it when. */
+  async history(id: string): Promise<MemoHistory> {
+    const { tenantId } = currentDbContext();
+    const { rows } = await currentTx().query<{ h: MemoHistory | null }>(`SELECT app.cts_history($1, $2) AS h`, [tenantId, id]);
+    if (!rows[0]?.h) throw notFound('Letter');
+    return rows[0].h;
   }
 
   /**
@@ -898,8 +992,10 @@ export class CtsMemoService {
   /** Links a memo or case the caller can open (a received copy links its memo). Linking twice is fine. */
   async addLink(id: string, input: unknown): Promise<LinkView[]> {
     const { taskId } = parseBody(z.object({ taskId: z.string().uuid() }).strict(), input ?? {});
-    await this.row(id);
+    const memo = await this.row(id);
     const { tenantId, userId } = currentDbContext();
+    // Linking another memo or case is the author's: approvers and readers see the links only.
+    if (memo.opened_by !== userId) throw forbidden('cts_link_author_only', "Only the memo's author links other memos or cases");
     const { rows } = await currentTx().query<{ id: string }>(
       `SELECT coalesce(d.correspondence_id, t.id, c.id) AS id
          FROM (SELECT $2::uuid AS id) x
@@ -934,7 +1030,7 @@ export class CtsMemoService {
   private async row(id: string): Promise<LetterRow> {
     const { tenantId } = currentDbContext();
     const { rows } = await currentTx().query<LetterRow>(
-      `SELECT c.id, t.number, t.state, coalesce(t.priority, dv.priority) AS priority, coalesce(t.short_description, dv.short_description) AS short_description,
+      `SELECT c.id, coalesce(t.number, dv.number) AS number, coalesce(t.state, dv.state) AS state, coalesce(t.priority, dv.priority) AS priority, coalesce(t.short_description, dv.short_description) AS short_description,
               coalesce(t.opened_by, dv.opened_by) AS opened_by, coalesce(t.created_at, c.created_at) AS created_at,
               c.direction, c.cts_state, c.classification, c.document_date::text AS document_date, c.due_at, c.tags, c.reference_no, c.workflow_version_id,
               c.form_data, c.from_unit_id, o.name AS unit_name, o.name_ar AS unit_name_ar, o.short_code AS unit_short_code,
@@ -943,11 +1039,9 @@ export class CtsMemoService {
          LEFT JOIN app.task t ON t.tenant_id = c.tenant_id AND t.id = c.id
          LEFT JOIN app.org_unit o ON o.tenant_id = c.tenant_id AND o.id = c.from_unit_id
          LEFT JOIN app.cts_party fp ON fp.tenant_id = c.tenant_id AND fp.id = c.from_party_id
-         -- A recipient cannot list the letter's task; their delivery task carries its author, priority and subject.
-         LEFT JOIN LATERAL (
-           SELECT dt.opened_by, dt.priority, dt.short_description FROM app.cts_delivery d
-             JOIN app.task dt ON dt.tenant_id = d.tenant_id AND dt.id = d.id
-            WHERE d.tenant_id = c.tenant_id AND d.correspondence_id = c.id LIMIT 1) dv ON t.id IS NULL
+         -- Whoever reads the memo but cannot list its task (a recipient, CC while it is approved, a copy,
+         -- the mail clerk) gets its author, priority and subject through the module's own function.
+         LEFT JOIN LATERAL app.cts_letter_task(c.tenant_id, c.id) dv ON t.id IS NULL
         WHERE c.tenant_id = $1 AND c.id = $2`,
       [tenantId, id],
     );

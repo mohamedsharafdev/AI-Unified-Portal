@@ -1,11 +1,12 @@
 import { Anchor, Button, Card, Skeleton, Text, Title } from '@mantine/core';
 import { IconCircleCheck, IconCircleX } from '@tabler/icons-react';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import type { ApprovalView, Page, TaskView } from '../../api/types';
+import type { Page, TaskView } from '../../api/types';
 import { formatDate } from '../../app/format';
+import { useApprovalViews } from '../../api/useApprovalViews';
 import { useSession } from '../../app/session';
 import { useCtsSummaries } from '../inbox/CtsDirectionChips';
 import classes from './HomePage.module.css';
@@ -52,13 +53,10 @@ export function CompletedCard({ rows, id = 'completed-requests' }: { rows: numbe
     queryFn: () => api.get<Page<TaskView>>('/tasks/mine', { filter: 'completed', limit: rows }),
   });
   const items = done.data?.items ?? [];
-  const outcomes = useQueries({
-    queries: items.map((r) => ({
-      queryKey: ['tasks', 'approval', r.id],
-      queryFn: () => api.get<ApprovalView>(`/workflows/${r.id}`).catch(() => null),
-      staleTime: 60_000,
-    })),
-  });
+  const outcomes = useApprovalViews(
+    items.map((r) => r.id),
+    { staleTime: 60_000 },
+  );
   if (done.data && items.length === 0)
     return (
       <CompactEmpty id={id} title={t('home.completed')} text={t('home.completedEmptyShort')} action={{ to: '/tasks/completed', label: t('home.viewAll') }} />
@@ -112,14 +110,10 @@ export function CompletedCard({ rows, id = 'completed-requests' }: { rows: numbe
 function MyRequests({ items, returned }: { items: TaskView[]; returned: Set<string> }) {
   const quickOpen = useQuickOpen();
   const { t, i18n } = useTranslation();
-  const { api } = useSession();
-  const paths = useQueries({
-    queries: items.map((r) => ({
-      queryKey: ['tasks', 'approval', r.id],
-      queryFn: () => api.get<ApprovalView>(`/workflows/${r.id}`).catch(() => null),
-      staleTime: 30_000,
-    })),
-  });
+  const paths = useApprovalViews(
+    items.map((r) => r.id),
+    { staleTime: 30_000 },
+  );
   // Memos read by their official reference and their own state (sent is not "in review").
   const cts = useCtsSummaries(items.filter((r) => r.sysClassName.startsWith('cts_')).map((r) => r.id));
   if (items.length === 0)

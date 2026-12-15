@@ -127,6 +127,7 @@ export function InboxPage() {
       state: null,
       at: i.openedAt,
       sla: i,
+      unread: i.unread,
     }));
     const w: Item[] = (tasks.data?.pages.flatMap((p) => p.items) ?? []).map((i) => ({
       key: `t:${i.id}`,
@@ -141,6 +142,7 @@ export function InboxPage() {
       priority: i.priority,
       state: i.state,
       at: i.createdAt,
+      unread: i.unread,
       sla: deadlines.data?.[i.id]
         ? { slaStartedAt: deadlines.data[i.id]!.startedAt, slaWarningAt: deadlines.data[i.id]!.warningAt, slaDueAt: deadlines.data[i.id]!.dueAt }
         : null,
@@ -533,6 +535,7 @@ function InboxTable({
                 className={classes.tr}
                 data-selected={openId === i.taskId || undefined}
                 data-checked={quick.selected.has(i.key) || undefined}
+                data-unread={i.unread || undefined}
                 onClick={go}
               >
                 <Table.Td onClick={(e) => e.stopPropagation()}>
@@ -554,6 +557,7 @@ function InboxTable({
                     )}
                     <div className={classes.requestText}>
                       <span className={classes.numberLine}>
+                        {i.unread && <span className={classes.unreadDot} role="img" aria-label={t('inbox.unread')} title={t('inbox.unread')} />}
                         <Link
                           to={`/requests/${i.taskId}`}
                           data-row

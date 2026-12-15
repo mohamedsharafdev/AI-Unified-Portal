@@ -11,13 +11,14 @@ import {
   IconHourglass,
   IconRocket,
 } from '@tabler/icons-react';
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
-import type { ApprovalView, InboxItem, Page, TaskView } from '../api/types';
+import type { InboxItem, Page, TaskView } from '../api/types';
 import { formatNumber, formatRelative } from '../app/format';
 import { notify } from '../app/notify';
+import { useApprovalViews } from '../api/useApprovalViews';
 import { useSession } from '../app/session';
 import { useCtsSummaries } from '../features/inbox/CtsDirectionChips';
 import { CASE } from '../features/inbox/quick';
@@ -95,13 +96,10 @@ export function NotificationsMenu() {
     refetchInterval: 120_000,
   });
   // How each finished request ended, so the note says approved or rejected, not just finished.
-  const outcomes = useQueries({
-    queries: (done.data?.items ?? []).map((r) => ({
-      queryKey: ['tasks', 'approval', r.id],
-      queryFn: () => api.get<ApprovalView>(`/workflows/${r.id}`).catch(() => null),
-      staleTime: 60_000,
-    })),
-  });
+  const outcomes = useApprovalViews(
+    (done.data?.items ?? []).map((r) => r.id),
+    { staleTime: 60_000 },
+  );
   const endedAs = outcomes.map((o) => o.data?.instance.state ?? null).join(',');
   // Your requests sent back to you for changes.
   const returnedIds = useQuery({ queryKey: ['tasks', 'returned'], queryFn: () => api.get<string[]>('/workflows/returned-to-me'), refetchInterval: 120_000 });

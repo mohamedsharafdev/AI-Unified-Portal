@@ -110,7 +110,7 @@
   box-shadow: 0 2px 10px rgb(15 42 92 / 6%);
 
   &[data-tone='done'] {
-    --tone: #1f9d5c;
+    --tone: #177a46;
   }
 
   &[data-tone='now'] {
@@ -198,4 +198,63 @@
 
 .hint {
   padding-top: 8px;
+}
+
+/* A card with a record behind it: a click opens it. */
+.card[data-clickable] {
+  cursor: pointer;
+  text-align: start;
+  transition:
+    box-shadow 120ms ease,
+    border-color 120ms ease;
+
+  &:hover {
+    border-color: var(--mantine-color-brand-4);
+    box-shadow: var(--mantine-shadow-sm);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 2px;
+  }
+}
+
+/* The record behind a card: label and value, one per line. */
+.details {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.detailRow {
+  display: grid;
+  grid-template-columns: minmax(110px, 38%) 1fr;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--app-border);
+  font-size: var(--mantine-font-size-sm);
+
+  &:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  & dt {
+    color: var(--app-text-muted);
+  }
+
+  & dd {
+    margin: 0;
+    font-weight: 500;
+    white-space: pre-wrap;
+  }
+}
+
+/* The signature history under the tree. */
+.signatures {
+  margin-top: var(--mantine-spacing-xl);
+  padding: var(--mantine-spacing-md);
+  border: 1px solid var(--app-border);
+  border-radius: var(--mantine-radius-md);
+  background: var(--app-surface);
 }

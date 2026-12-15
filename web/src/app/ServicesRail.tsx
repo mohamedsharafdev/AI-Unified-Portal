@@ -1,6 +1,6 @@
 import { ActionIcon, Tooltip } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
-import { IconChevronLeft, IconChevronRight, IconLayoutGrid } from '@tabler/icons-react';
+import { IconChevronLeft, IconChevronRight, IconLayoutGrid, IconLayoutSidebarRightCollapse, IconLayoutSidebarRightExpand } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,8 @@ import classes from './ServicesRail.module.css';
 
 /** The user's choice of names or icons only for the quick services rail, kept on this device. */
 const FOLD_KEY = 'portal.servicesRail';
+/** Put away altogether (more room for a request or a memo being approved), kept on this device. */
+const HIDE_KEY = 'portal.servicesRail.hidden';
 
 /**
  * Quick services: a second floating rail on the reading-end side (right in English, left in
@@ -34,16 +36,23 @@ export function ServicesRail() {
     localStorage.setItem(FOLD_KEY, f ? 'folded' : 'open');
     setFoldedState(f);
   };
+  const [hidden, setHiddenState] = useState(() => localStorage.getItem(HIDE_KEY) === '1');
+  const setHidden = (h: boolean) => {
+    if (h) localStorage.setItem(HIDE_KEY, '1');
+    else localStorage.removeItem(HIDE_KEY);
+    setHiddenState(h);
+  };
   const compact = !roomy || folded;
   // Before paint, so the page does not render a frame at the other width.
   useLayoutEffect(() => {
     const root = document.documentElement;
-    if (folded) root.dataset.srail = 'folded';
+    if (hidden) root.dataset.srail = 'hidden';
+    else if (folded) root.dataset.srail = 'folded';
     else delete root.dataset.srail;
     return () => {
       delete root.dataset.srail;
     };
-  }, [folded]);
+  }, [folded, hidden]);
   const groups = useMemo(() => {
     const rank = new Map((popular.data ?? []).map((p, i) => [p.code, i]));
     const byCategory = new Map<string, CatalogItem[]>();
@@ -56,6 +65,19 @@ export function ServicesRail() {
       }));
   }, [services.data, popular.data, language]);
   if (!services.data?.length) return null;
+  const side = language === 'ar' ? 'right' : 'left';
+  // RTL mirrors the sidebar icons: the rail sits on the left in Arabic.
+  const flip = language === 'ar' ? { transform: 'scaleX(-1)' } : undefined;
+  if (hidden)
+    return (
+      <nav aria-label={t('servicesRail.label')} className={classes.tab}>
+        <Tooltip label={t('servicesRail.show')} position={side} withArrow>
+          <ActionIcon variant="default" radius="xl" size={44} onClick={() => setHidden(false)} aria-label={t('servicesRail.show')} aria-expanded={false}>
+            <IconLayoutSidebarRightExpand size={20} style={flip} />
+          </ActionIcon>
+        </Tooltip>
+      </nav>
+    );
 
   return (
     <nav aria-label={t('servicesRail.label')} className={classes.rail} data-compact={compact || undefined}>
@@ -82,6 +104,20 @@ export function ServicesRail() {
             </ActionIcon>
           </Tooltip>
         )}
+        <Tooltip label={t('servicesRail.hide')} position={side} withArrow>
+          <ActionIcon
+            variant="subtle"
+            color="gray"
+            radius="md"
+            size={34}
+            className={classes.fold}
+            onClick={() => setHidden(true)}
+            aria-label={t('servicesRail.hide')}
+            aria-expanded
+          >
+            <IconLayoutSidebarRightCollapse size={18} style={flip} />
+          </ActionIcon>
+        </Tooltip>
       </div>
       <div className={classes.list}>
         {groups.map((g) => (
